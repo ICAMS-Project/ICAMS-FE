@@ -1,4 +1,6 @@
 import type { AxiosInstance } from "axios";
+
+export type UserRole = "User" | "Admin"
 export interface PaginationMeta {
   totalItems: number;
   totalPages: number;
