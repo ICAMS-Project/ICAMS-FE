@@ -91,7 +91,7 @@ export const useLoginMutation = () => {
   const { setAuth } = useAuthStore();
   const from =
     (location.state as { from?: { pathname: string } })?.from?.pathname ||
-    "/profile";
+    "/dashboard";
   return useMutation<AuthResponse, Error, LoginRequest>({
     mutationFn: (data) => authService.login(data),
     onSuccess: (response) => {

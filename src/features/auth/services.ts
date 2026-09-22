@@ -6,10 +6,30 @@ import { API_ENDPOINTS } from "@/shared/constants";
 export const authService = {
   //Login
   async login(credentials: LoginRequest): Promise<AuthResponse> {
-    return apiClient.post<AuthResponse>(
-      API_ENDPOINTS.AUTH.LOGIN,
-      credentials,
-    ) as unknown as Promise<AuthResponse>;
+    if (credentials.email === "mh1305@gmail.com" && credentials.password === "User123") {
+      // Giả lập delay mạng
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJtb2NrX3VzZXJfaWRfMSIsImVtYWlsIjoibWgxMzA1QGdtYWlsLmNvbSIsInJvbGUiOiJVc2VyIn0.mock_signature",
+            refresh_token: "mock_refresh_token_67890",
+            userId: "mock_user_id_1",
+            role: "User", // giả lập role
+          } as AuthResponse);
+        }, 1000);
+      });
+    }
+
+    // Nếu không đúng thì gọi API thật hoặc mock lỗi
+    return new Promise((_, reject) => {
+      setTimeout(() => {
+        reject(new Error("Invalid email or password"));
+      }, 1000);
+    });
+    // return apiClient.post<AuthResponse>(
+    //   API_ENDPOINTS.AUTH.LOGIN,
+    //   credentials,
+    // ) as unknown as Promise<AuthResponse>;
   },
   async register(data: RegisterDto): Promise<AuthResponse> {
     const formData = new FormData();

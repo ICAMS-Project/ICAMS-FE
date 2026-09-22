@@ -77,8 +77,8 @@ const workflow = [
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased overflow-x-hidden">
-      <main className="w-full">
+    <div className="w-full">
+      <main className="w-full flex-1">
         {/* ================= HERO ================= */}
         <section className="relative min-h-[calc(100vh-64px)] flex items-center overflow-hidden border-b">
           {/* Background decoration */}
