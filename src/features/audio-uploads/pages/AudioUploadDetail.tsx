@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 
 import { useAudioUploadDetail } from "../hooks/useAudioUploads";
-import { useAudioSegments } from "@/features/audio-segments/hooks/useAudioSegments";
-import { useSendSttAll, useTranscripts } from "@/features/transcripts/hooks/useTranscripts";
+import { useAudioSegments, useDispatchQueue, useIdentifyAll } from "@/features/audio-segments/hooks/useAudioSegments";
+import { useTranscripts } from "@/features/transcripts/hooks/useTranscripts";
 import { useSpeakers } from "@/features/speakers/hooks/useSpeakers";
 import { 
   useSpeakersByAudioUploadId, 
@@ -53,7 +53,17 @@ export default function AudioUploadDetail() {
 
   const assignMutation = useAssignSpeaker();
   const removeMutation = useRemoveSpeaker();
-  const sendSttAllMutation = useSendSttAll();
+  const dispatchQueueMutation = useDispatchQueue();
+  const identifyAllMutation = useIdentifyAll();
+
+  const handleStartTranscription = () => {
+    if (!id) return;
+    dispatchQueueMutation.mutate(Number(id), {
+      onSuccess: () => {
+        identifyAllMutation.mutate(id);
+      },
+    });
+  };
 
   if (isLoadingUpload) {
     return <div className="flex justify-center py-20"><LoadingSpinner size="lg" /></div>;
@@ -301,8 +311,8 @@ export default function AudioUploadDetail() {
               {uploadTranscripts.length === 0 ? (
                 <div className="bg-background rounded-2xl border border-border p-12 text-center shadow-sm">
                   <p className="text-muted-foreground mb-4">Chưa có văn bản được trích xuất.</p>
-                  <Button onClick={() => sendSttAllMutation.mutate(Number(id))} disabled={sendSttAllMutation.isPending}>
-                    {sendSttAllMutation.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
+                  <Button onClick={handleStartTranscription} disabled={dispatchQueueMutation.isPending || identifyAllMutation.isPending}>
+                    {(dispatchQueueMutation.isPending || identifyAllMutation.isPending) && <Loader2 className="size-4 mr-2 animate-spin" />}
                     Bắt đầu chuyển văn bản
                   </Button>
                 </div>
