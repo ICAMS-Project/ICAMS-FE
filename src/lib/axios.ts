@@ -7,7 +7,7 @@ import { toast } from "sonner";
 //Create axios instance
 const apiClient = axios.create({
   baseURL: env.API_URL,
-  timeout: 15_00000, //15s timeout
+  timeout: 0, // 0 = Không giới hạn thời gian chờ (No timeout) để hỗ trợ tải tệp dung lượng lớn (>800MB)
   withCredentials: true, // cho phép gửi cookie (refresh token) trong các request
 });
 
@@ -56,12 +56,19 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     const hasAccessToken = !!useAuthStore.getState().access_token;
-    const notAuthReqs = !originalRequest.url?.includes("auth");
+    const isExcludedFromRefresh =
+      originalRequest.url?.includes("/auth/login") ||
+      originalRequest.url?.includes("/auth/register") ||
+      originalRequest.url?.includes("/auth/refresh") ||
+      originalRequest.url?.includes("/auth/resend-otp") ||
+      originalRequest.url?.includes("/auth/verify-email") ||
+      originalRequest.url?.includes("/auth/forgot-password") ||
+      originalRequest.url?.includes("/auth/reset-password");
     const is401 = error.response?.status === 401;
     const is403 = error.response?.status === 403;
     const notRetriedYet = !originalRequest._retry;
     // tránh loop vô hạn
-    if ((is401 || is403) && hasAccessToken && notAuthReqs && notRetriedYet) {
+    if ((is401 || is403) && hasAccessToken && !isExcludedFromRefresh && notRetriedYet) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           //Luu resolve va reject vao queue de cho
@@ -77,18 +84,24 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
       try {
+        const storedRefreshToken = useAuthStore.getState().refresh_token;
+        const refreshUrl = `${env.API_URL.replace(/\/+$/, "")}${API_ENDPOINTS.AUTH.REFRESH}`;
         const res = await axios.post(
-          `${env.API_URL}${API_ENDPOINTS.AUTH.REFRESH}`,
-          {},
+          refreshUrl,
+          storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
           { withCredentials: true },
         );
-        const newToken: string =
-          res.data?.data?.access_token ?? res.data?.access_token;
+        const data = res.data?.data ?? res.data;
+        const newToken: string = data?.access_token ?? data?.accessToken;
+        const newRefreshToken: string | undefined =
+          data?.refresh_token ?? data?.refreshToken ?? storedRefreshToken ?? undefined;
         useAuthStore.getState().setAuth({
           access_token: newToken,
+          refresh_token: newRefreshToken,
           userId: useAuthStore.getState().userId ?? undefined,
           role: useAuthStore.getState().role,
           isVerify: useAuthStore.getState().isVerify,
+          user: useAuthStore.getState().user,
         });
         proccessQueue(null, newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
@@ -107,10 +120,10 @@ apiClient.interceptors.response.use(
       error.response?.data?.message ??
       error.message ??
       "Đã có lỗi xảy ra, vui lòng thử lại"; //?? la chap nhan cho rong, rong thi chay qua cai sau
-    error.message = message;
     const isLogoutEndpoint = originalRequest.url?.includes("/auth/logout");
-    if (!isLogoutEndpoint) {
-      toast.error(message);
+    const isAuthEndpoint = originalRequest.url?.includes("/auth");
+    if (!isLogoutEndpoint && !isAuthEndpoint) {
+      toast.error(message, { id: message });
     }
     return Promise.reject(error);
   },

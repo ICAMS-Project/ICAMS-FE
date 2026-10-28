@@ -24,8 +24,8 @@ export default function ManageTranscriptList() {
     <div className="mx-auto w-full max-w-7xl px-4 py-8">
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Biên dịch bản ghi (Transcripts)</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Biên dịch bản ghi (Transcripts)</h1>
+          <p className="text-sm text-muted-foreground mt-1">
             Quản lý các đoạn văn bản được trích xuất từ các bản ghi âm.
           </p>
         </div>

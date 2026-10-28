@@ -1,0 +1,198 @@
+import { useState, useMemo } from "react";
+import { Search, Plus, MessageSquare, Clock, Filter } from "lucide-react";
+import { Input } from "@/shared/components/ui/input";
+import { Button } from "@/shared/components/ui/button";
+import { TicketStatusBadge } from "./TicketStatusBadge";
+import type { TicketRoom, TicketRoomStatus } from "../types";
+import { cn } from "@/lib/utils";
+
+interface TicketRoomListProps {
+  rooms: TicketRoom[];
+  selectedRoomId?: string;
+  onSelectRoom: (room: TicketRoom) => void;
+  onCreateClick: () => void;
+  isLoading?: boolean;
+  statusFilter?: string;
+  onStatusFilterChange?: (status?: string) => void;
+}
+
+const STATUS_FILTERS: { label: string; value?: TicketRoomStatus }[] = [
+  { label: "Tất cả", value: undefined },
+  { label: "Mới mở", value: "open" },
+  { label: "Đang xử lý", value: "in_progress" },
+  { label: "Đã giải quyết", value: "resolved" },
+  { label: "Đã đóng", value: "closed" },
+];
+
+export function TicketRoomList({
+  rooms = [],
+  selectedRoomId,
+  onSelectRoom,
+  onCreateClick,
+  isLoading = false,
+  statusFilter,
+  onStatusFilterChange,
+}: TicketRoomListProps) {
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const filteredRooms = useMemo(() => {
+    return rooms.filter((room) => {
+      // Search text match
+      const matchSearch =
+        !searchTerm.trim() ||
+        room.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        room.id?.toLowerCase().includes(searchTerm.toLowerCase());
+
+      return matchSearch;
+    });
+  }, [rooms, searchTerm]);
+
+  return (
+    <div className="flex h-full w-full flex-col border-r border-border bg-card/60 backdrop-blur-xs select-none">
+      {/* Header */}
+      <div className="p-4 border-b border-border space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <MessageSquare className="size-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-foreground">Hỗ trợ trực tuyến</h2>
+              <p className="text-[10px] text-muted-foreground">
+                {rooms.length} phòng hỗ trợ
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            onClick={onCreateClick}
+            className="h-8 gap-1.5 text-xs font-semibold"
+          >
+            <Plus className="size-3.5" />
+            Tạo mới
+          </Button>
+        </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+          <Input
+            placeholder="Tìm theo tiêu đề, ID..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="h-8 pl-8 text-xs bg-background/80"
+          />
+        </div>
+
+        {/* Filter status pills */}
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+          <Filter className="size-3 text-muted-foreground shrink-0 mr-1" />
+          {STATUS_FILTERS.map((f) => {
+            const active = statusFilter === f.value;
+            return (
+              <button
+                key={f.label}
+                type="button"
+                onClick={() => onStatusFilterChange?.(f.value)}
+                className={cn(
+                  "px-2 py-1 rounded-md text-[11px] font-medium shrink-0 transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* List items */}
+      <div className="flex-1 overflow-y-auto divide-y divide-border/60">
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center p-8 text-center text-xs text-muted-foreground space-y-2">
+            <div className="size-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+            <p>Đang tải danh sách phòng hỗ trợ...</p>
+          </div>
+        ) : filteredRooms.length === 0 ? (
+          <div className="flex flex-col items-center justify-center p-8 text-center text-xs text-muted-foreground space-y-2">
+            <MessageSquare className="size-8 text-muted-foreground/40" />
+            <p className="font-medium text-foreground">Không tìm thấy phòng nào</p>
+            <p className="text-[11px]">
+              {searchTerm
+                ? "Thử thay đổi từ khóa tìm kiếm"
+                : "Nhấn nút 'Tạo mới' để bắt đầu gửi yêu cầu hỗ trợ."}
+            </p>
+          </div>
+        ) : (
+          filteredRooms.map((room, index) => {
+            const targetRoom = (room as any)?.ticketRoom || (room as any)?.room || room;
+            const roomId = targetRoom?.id || (targetRoom as any)?._id || String(index);
+            const isSelected = selectedRoomId === roomId;
+            const formattedDate = targetRoom?.createdAt && !isNaN(new Date(targetRoom.createdAt).getTime())
+              ? new Date(targetRoom.createdAt).toLocaleDateString("vi-VN", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "";
+
+            return (
+              <div
+                key={roomId || index}
+                onClick={() => onSelectRoom(targetRoom)}
+                className={cn(
+                  "group relative flex flex-col gap-1.5 p-3.5 text-left cursor-pointer transition-all duration-150",
+                  isSelected
+                    ? "bg-primary/10 border-l-4 border-l-primary"
+                    : "hover:bg-muted/40 border-l-4 border-l-transparent"
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h3
+                    className={cn(
+                      "text-xs font-bold line-clamp-1 group-hover:text-primary transition-colors",
+                      isSelected ? "text-primary" : "text-foreground"
+                    )}
+                  >
+                    {targetRoom?.title || "Phòng hỗ trợ không tiêu đề"}
+                  </h3>
+                  <TicketStatusBadge
+                    status={targetRoom?.status || "open"}
+                    className="shrink-0 text-[10px] py-0 px-2"
+                  />
+                </div>
+
+                {/* Subtitle / latest snippet */}
+                <p className="text-[11px] text-muted-foreground line-clamp-2">
+                  {room.lastMessage?.content ||
+                    room.initialMessage ||
+                    "Nhấn vào để tham gia trao đổi hỗ trợ..."}
+                </p>
+
+                {/* Footer of card */}
+                <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1">
+                  <span className="flex items-center gap-1 font-mono">
+                    <Clock className="size-3" />
+                    {formattedDate}
+                  </span>
+                  {room.assignedAdmin ? (
+                    <span className="font-semibold text-primary truncate max-w-[120px]">
+                      {(room.assignedAdmin as any).fullName || "Admin"}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground/60 italic">
+                      Chưa gán
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}

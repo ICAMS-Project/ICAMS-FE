@@ -8,8 +8,7 @@ import {
 const productLinks = [
   { label: "Trang chủ", href: "/" },
   { label: "Cuộc họp", href: "/meetings" },
-  { label: "Người tham gia", href: "/speakers" },
-  { label: "Mẫu giọng nói", href: "/voice-samples" },
+  { label: "Hồ sơ giọng nói", href: "/voice-samples" },
   { label: "Biên bản", href: "/minutes" },
 ];
 

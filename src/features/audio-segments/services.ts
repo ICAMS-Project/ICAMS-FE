@@ -28,5 +28,12 @@ export const audioSegmentsService = {
 
   identifyAll: async (audioUploadId: string | number): Promise<void> => {
     await apiClient.post(API_ENDPOINTS.AUDIO_SEGMENTS.IDENTIFY_ALL(audioUploadId));
-  }
+  },
+
+  getByAudioUploadId: async (audioUploadId: string | number): Promise<AudioSegment[]> => {
+    const response = await apiClient.get<AudioSegment[]>(
+      API_ENDPOINTS.AUDIO_SEGMENTS.BY_UPLOAD(audioUploadId)
+    );
+    return response as unknown as AudioSegment[];
+  },
 };

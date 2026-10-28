@@ -2,23 +2,24 @@ import type { AudioUpload } from "@/features/audio-uploads/types";
 import type { AudioSegment } from "@/features/audio-segments/types";
 
 export interface Transcript {
-  id: number;
-  audioUploadId: number;
+  id: string | number;
+  audioUploadId: string | number;
   audioUpload?: AudioUpload;
-  audioSegmentId: number;
+  audioSegmentId: string | number;
   audioSegment?: AudioSegment;
   transcriptText: string;
-  person: string | null;
-  transcriptStorageObjectId?: number;
+  person?: string | null;
+  speaker?: string | null;
+  transcriptStorageObjectId?: string | number;
   createdAt: string;
 }
 
 export interface CreateTranscriptPayload {
-  audioUploadId: number;
-  audioSegmentId: number;
+  audioUploadId: string | number;
+  audioSegmentId: string | number;
   transcriptText: string;
-  person: string | null;
-  transcriptStorageObjectId?: number;
+  person?: string | null;
+  transcriptStorageObjectId?: string | number;
 }
 
 export type UpdateTranscriptPayload = Partial<CreateTranscriptPayload>;

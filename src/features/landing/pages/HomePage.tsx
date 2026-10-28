@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
+import { useAuthStore } from "@/features/auth/store";
 
 const features = [
   {
@@ -76,26 +77,84 @@ const workflow = [
 ];
 
 export default function HomePage() {
-  return (
-    <div className="w-full">
-      <main className="w-full flex-1">
-        {/* ================= HERO ================= */}
-        <section className="relative min-h-[calc(100vh-64px)] flex items-center overflow-hidden border-b">
-          {/* Background decoration */}
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute top-[-150px] right-[-100px] size-[500px] rounded-full bg-primary/10 blur-[120px]" />
-            <div className="absolute bottom-[-200px] left-[-100px] size-[500px] rounded-full bg-primary/5 blur-[120px]" />
+  const access_token = useAuthStore((state) => state.access_token);
+  const targetRoute = access_token ? "/meetings" : "/login";
 
+  return (
+    <div className="relative min-h-screen w-full bg-background">
+
+      {/* ================= HERO ================= */}
+      <main className="w-full flex-1">
+
+        <section
+          className="
+            relative
+            min-h-screen
+            flex
+            items-center
+            overflow-hidden
+            border-b
+            bg-background
+          "
+        >
+          {/* =====================================
+              HERO BACKGROUND
+              Grid chạy từ đầu màn hình
+          ====================================== */}
+          <div className="absolute inset-0 pointer-events-none">
+
+            {/* Glow góc phải */}
             <div
               className="
-                absolute inset-0 opacity-[0.03]
+                absolute
+                -right-[100px]
+                -top-[150px]
+                size-[600px]
+                rounded-full
+                bg-primary/10
+                blur-[120px]
+              "
+            />
+
+            {/* Glow góc trái dưới */}
+            <div
+              className="
+                absolute
+                -bottom-[200px]
+                -left-[100px]
+                size-[500px]
+                rounded-full
+                bg-primary/5
+                blur-[120px]
+              "
+            />
+
+            {/* Grid */}
+            <div
+              className="
+                absolute
+                inset-0
+                opacity-[0.05]
                 [background-image:linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)]
                 [background-size:60px_60px]
               "
             />
           </div>
 
-          <div className="relative z-10 w-full px-6 sm:px-10 lg:px-16 py-20 lg:py-28">
+          <div
+  className="
+    relative
+    z-10
+    w-full
+    px-6
+    pt-28
+    pb-20
+    sm:px-10
+    lg:px-16
+    lg:pt-32
+    lg:pb-28
+  "
+>
             <div className="grid lg:grid-cols-2 gap-16 lg:gap-20 items-center">
               {/* LEFT */}
 <div className="max-w-3xl">
@@ -154,7 +213,7 @@ export default function HomePage() {
         font-bold
       "
     >
-      <Link to="/meetings">
+      <Link to={targetRoute}>
         Bắt đầu cuộc họp
         <ArrowRight className="ml-2 size-4" />
       </Link>
@@ -171,7 +230,7 @@ export default function HomePage() {
         font-bold
       "
     >
-      <Link to="/meetings">
+      <Link to={targetRoute}>
         Xem cuộc họp
       </Link>
     </Button>
@@ -611,7 +670,7 @@ export default function HomePage() {
           hover:shadow-xl
         "
       >
-        <Link to="/meetings">
+        <Link to={targetRoute}>
           Bắt đầu ngay
 
           <ArrowRight

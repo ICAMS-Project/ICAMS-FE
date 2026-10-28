@@ -15,7 +15,7 @@ import {
 import { useAudioUploadDetail } from "../hooks/useAudioUploads";
 import { useAudioSegments, useDispatchQueue, useIdentifyAll } from "@/features/audio-segments/hooks/useAudioSegments";
 import { useTranscripts } from "@/features/transcripts/hooks/useTranscripts";
-import { useSpeakers } from "@/features/speakers/hooks/useSpeakers";
+import { useUsers } from "@/features/users/hooks";
 import { 
   useSpeakersByAudioUploadId, 
   useAssignSpeaker, 
@@ -39,7 +39,7 @@ export default function AudioUploadDetail() {
 
   // Segment Audio state
   const segmentAudioRef = useRef<HTMLAudioElement>(null);
-  const [playingSegmentId, setPlayingSegmentId] = useState<number | null>(null);
+  const [playingSegmentId, setPlayingSegmentId] = useState<string | number | null>(null);
 
   // Speaker state
   const [selectedSpeakerId, setSelectedSpeakerId] = useState<string>("");
@@ -49,7 +49,7 @@ export default function AudioUploadDetail() {
   const { data: allSegments } = useAudioSegments();
   const { data: allTranscripts } = useTranscripts();
   const { data: assignedSpeakers, isLoading: isLoadingSpeakers } = useSpeakersByAudioUploadId(id || "");
-  const { data: allSpeakers } = useSpeakers();
+  const { data: users } = useUsers();
 
   const assignMutation = useAssignSpeaker();
   const removeMutation = useRemoveSpeaker();
@@ -77,7 +77,7 @@ export default function AudioUploadDetail() {
     );
   }
 
-  const uploadTranscripts = allTranscripts?.filter(t => t.audioUploadId === Number(id)) || [];
+  const uploadTranscripts = allTranscripts?.filter(t => String(t.audioUploadId) === String(id)) || [];
 
   const togglePlay = () => {
     if (audioRef.current) {
@@ -101,7 +101,7 @@ export default function AudioUploadDetail() {
     }
   };
 
-  const playSegment = (transcriptId: number, url: string | undefined) => {
+  const playSegment = (transcriptId: string | number, url: string | undefined) => {
     if (!url || !segmentAudioRef.current) return;
     
     // Pause main audio if playing
@@ -251,7 +251,7 @@ export default function AudioUploadDetail() {
                 </div>
                 <div className="flex justify-between text-xs font-semibold text-muted-foreground">
                   <span className="text-primary">{formatTime(currentTime)}</span>
-                  <span>{formatTime(upload.durationSeconds)}</span>
+                  <span>{formatTime(upload.durationSeconds || 0)}</span>
                 </div>
                 
                 <div className="flex items-center justify-between pt-2">
@@ -378,10 +378,10 @@ export default function AudioUploadDetail() {
                   value={selectedSpeakerId}
                   onChange={(e) => setSelectedSpeakerId(e.target.value)}
                 >
-                  <option value="" disabled>-- Chọn diễn giả để gán --</option>
-                  {allSpeakers?.map(speaker => (
-                    <option key={speaker.id} value={speaker.id}>
-                      {speaker.fullName} ({speaker.email})
+                  <option value="" disabled>-- Chọn người dùng để gán --</option>
+                  {users?.map(user => (
+                    <option key={user.id} value={user.id}>
+                      {user.fullName} ({user.email})
                     </option>
                   ))}
                 </select>

@@ -51,3 +51,11 @@ export const useIdentifyAll = () => {
     mutationFn: (audioUploadId: string | number) => audioSegmentsService.identifyAll(audioUploadId),
   });
 };
+
+export const useAudioSegmentsByUpload = (audioUploadId?: string | number) => {
+  return useQuery({
+    queryKey: ["audio-segments", "by-upload", audioUploadId],
+    queryFn: () => audioSegmentsService.getByAudioUploadId(audioUploadId!),
+    enabled: !!audioUploadId,
+  });
+};

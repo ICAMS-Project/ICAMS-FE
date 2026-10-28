@@ -15,7 +15,7 @@ import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { ConfirmationModal } from "@/shared/components/common/ConfirmationModal";
 import { ErrorState } from "@/shared/components/common/ErrorState";
 
-import { useSpeakers } from "@/features/speakers/hooks/useSpeakers";
+import { useUsers } from "@/features/users/hooks";
 import { 
   useSpeakersByAudioUploadId, 
   useAssignSpeaker, 
@@ -39,7 +39,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
 
   const { data: upload, isLoading: isLoadingUpload, error: errorUpload } = useAudioUploadDetail(id || "");
   const { data: assignedSpeakers, isLoading: isLoadingSpeakers } = useSpeakersByAudioUploadId(id || "");
-  const { data: allSpeakers } = useSpeakers();
+  const { data: users } = useUsers();
   const { data: allSegments } = useAudioSegments();
   const uploadSegments = allSegments?.filter(s => s.audioUploadId === Number(id)) || [];
   
@@ -353,10 +353,10 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                       value={selectedSpeakerId}
                       onChange={(e) => setSelectedSpeakerId(e.target.value)}
                     >
-                      <option value="" disabled>-- Chọn diễn giả để gán --</option>
-                      {allSpeakers?.map(speaker => (
-                        <option key={speaker.id} value={speaker.id}>
-                          {speaker.fullName} ({speaker.email})
+                      <option value="" disabled>-- Chọn người dùng để gán --</option>
+                      {users?.map(user => (
+                        <option key={user.id} value={user.id}>
+                          {user.fullName} ({user.email})
                         </option>
                       ))}
                     </select>

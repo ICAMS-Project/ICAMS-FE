@@ -1,38 +1,26 @@
-
 import { Mic } from "lucide-react";
 import { LoginForm } from "../components/LoginForm";
-import { Button } from "@/shared/components/ui/button";
 import { AuthVisualCard } from "../components/AuthVisualCard";
+import { AuthBackground } from "../components/AuthBackground";
 
 export default function LoginPage() {
   return (
     <div
       className="
         relative
-        min-h-[calc(100vh-64px)]
+        min-h-screen
         w-full
         flex
         items-center
         justify-center
         bg-background
         p-4
+        pt-24
+        overflow-hidden
       "
     >
-      {/* Background decoration */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div
-          className="
-            absolute
-            left-1/2 top-1/2
-            size-[800px]
-            -translate-x-1/2
-            -translate-y-1/2
-            rounded-full
-            bg-primary/5
-            blur-[120px]
-          "
-        />
-      </div>
+      {/* Background decoration with falling tags & ambient glow */}
+      <AuthBackground />
 
       {/* Centered Card Layout */}
       <div
@@ -41,14 +29,21 @@ export default function LoginPage() {
           z-10
           flex
           w-full
-          max-w-[1100px]
+          max-w-[860px]
           flex-col
           overflow-hidden
           rounded-3xl
           border
-          bg-card/40
-          shadow-2xl
-          backdrop-blur-xl
+          border-border/80
+          bg-card/85
+          shadow-[0_20px_70px_-10px_rgba(0,0,0,0.1)]
+          backdrop-blur-2xl
+          ring-1
+          ring-black/[0.04]
+          dark:border-white/10
+          dark:bg-card/75
+          dark:shadow-[0_20px_70px_-10px_rgba(0,0,0,0.6)]
+          dark:ring-white/[0.08]
           lg:flex-row
         "
       >
@@ -63,62 +58,60 @@ export default function LoginPage() {
             flex-col
             justify-between
             bg-muted/30
-            p-8
-            sm:p-10
+            p-5
+            sm:p-6
             lg:w-1/2
-            xl:p-12
           "
         >
           {/* Top */}
           <div className="space-y-8">
-  {/* Brand */}
-  <div className="flex items-center gap-3">
-    <div
-      className="
-        flex size-10
-        items-center
-        justify-center
-        rounded-xl
-        bg-foreground
-        text-background
-      "
-    >
-      <Mic className="size-[18px]" />
-    </div>
+            {/* Brand */}
+            <div className="flex items-center gap-3">
+              <div
+                className="
+                  flex size-10
+                  items-center
+                  justify-center
+                  rounded-xl
+                  bg-foreground
+                  text-background
+                "
+              >
+                <Mic className="size-[18px]" />
+              </div>
 
-    <span
-      className="
-        text-lg
-        font-bold
-        tracking-[-0.02em]
-        text-foreground
-      "
-    >
-      ICAMS
-    </span>
-  </div>
+              <span
+                className="
+                  text-lg
+                  font-bold
+                  tracking-[-0.02em]
+                  text-foreground
+                "
+              >
+                ICAMS
+              </span>
+            </div>
 
-  {/* Hero copy */}
-  <div className="space-y-5">
-    <h1
-      className="
-        max-w-[480px]
-        text-4xl
-        font-black
-        leading-[1.08]
-        tracking-[-0.04em]
-        text-foreground
-        xl:text-[44px]
-      "
-    >
-      Mọi cuộc họp,
-      <br />
-
-      <span className="text-primary">
-        luôn trong tầm tay.
-      </span>
-</h1>
-</div>
+            {/* Hero copy */}
+            <div className="space-y-5">
+              <h1
+                className="
+                  max-w-[480px]
+                  text-3xl
+                  font-black
+                  leading-[1.08]
+                  tracking-[-0.04em]
+                  text-foreground
+                  xl:text-[36px]
+                "
+              >
+                Mọi cuộc họp,
+                <br />
+                <span className="text-primary">
+                  luôn trong tầm tay.
+                </span>
+              </h1>
+            </div>
 
             <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
               Chuyển đổi âm thanh thành biên bản có cấu trúc, phân công công việc
@@ -140,15 +133,14 @@ export default function LoginPage() {
             flex-col
             justify-center
             bg-card
-            p-8
-            sm:p-12
+            p-5
+            sm:p-6
             lg:w-1/2
-            xl:p-16
           "
         >
-          <div className="mx-auto w-full max-w-[400px]">
+          <div className="mx-auto w-full max-w-[360px]">
             <div className="mb-8">
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
                 Chào mừng trở lại
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -158,40 +150,6 @@ export default function LoginPage() {
 
             {/* Form */}
             <LoginForm />
-
-            <div className="relative my-8">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">
-                  Hoặc tiếp tục với
-                </span>
-              </div>
-            </div>
-
-            {/* Google Login */}
-            <Button
-              variant="outline"
-              className="w-full h-11 rounded-xl font-medium"
-            >
-              <svg
-                className="mr-2 size-4"
-                aria-hidden="true"
-                focusable="false"
-                data-prefix="fab"
-                data-icon="google"
-                role="img"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 488 512"
-              >
-                <path
-                  fill="currentColor"
-                  d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"
-                ></path>
-              </svg>
-              Google
-            </Button>
           </div>
         </div>
       </div>

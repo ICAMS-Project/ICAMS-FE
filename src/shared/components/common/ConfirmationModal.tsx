@@ -9,6 +9,7 @@ import {
   DialogFooter,
 } from "@/shared/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/shared/i18n";
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -26,13 +27,16 @@ export function ConfirmationModal({
   isOpen,
   title,
   description,
-  confirmLabel = "Xác nhận",
-  cancelLabel = "Hủy",
+  confirmLabel,
+  cancelLabel,
   variant = "default",
   onConfirm,
   onCancel,
   isPending,
 }: ConfirmationModalProps) {
+  const { t } = useTranslation();
+  const displayConfirmLabel = confirmLabel || t("common.confirm");
+  const displayCancelLabel = cancelLabel || t("common.cancel");
   const handleOpenChange = (open: boolean) => {
     if (!open && !isPending) {
       onCancel();
@@ -63,7 +67,7 @@ export function ConfirmationModal({
             onClick={onCancel}
             disabled={isPending}
           >
-            {cancelLabel}
+            {displayCancelLabel}
           </Button>
           <Button
             variant={variant === "destructive" ? "destructive" : "default"}
@@ -71,7 +75,7 @@ export function ConfirmationModal({
             onClick={onConfirm}
             disabled={isPending}
           >
-            {isPending ? "Đang xử lý..." : confirmLabel}
+            {isPending ? t("common.processing") : displayConfirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

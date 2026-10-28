@@ -1,0 +1,243 @@
+import { useState, useMemo } from "react";
+import {
+  FileEdit,
+  Plus,
+  Clock,
+  RefreshCw,
+  Eye,
+  CheckCheck,
+} from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { RevisionStatusBadge } from "./RevisionStatusBadge";
+import { CreateRevisionModal } from "./CreateRevisionModal";
+import { EditRevisionModal } from "./EditRevisionModal";
+import { RevisionDetailModal } from "./RevisionDetailModal";
+import { useRequestRevisions, useUpdateRequestRevision } from "../hooks";
+import type { RequestRevision } from "../types";
+import { cn } from "@/lib/utils";
+
+export interface MeetingRevisionsCardProps {
+  meetingRecordId: string;
+  meetingTitle?: string;
+  managers?: Array<{ id: string; fullName?: string; email?: string }>;
+  secretaries?: Array<{ id: string; fullName?: string; email?: string }>;
+  canCreate?: boolean;
+  className?: string;
+}
+
+export function MeetingRevisionsCard({
+  meetingRecordId,
+  meetingTitle,
+  managers,
+  secretaries,
+  canCreate = true,
+  className,
+}: MeetingRevisionsCardProps) {
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedRevision, setSelectedRevision] =
+    useState<RequestRevision | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+
+  const { data: revisions = [], isLoading } = useRequestRevisions({
+    meetingRecordId,
+  });
+
+  const updateMutation = useUpdateRequestRevision();
+
+  const sortedRevisions = useMemo(() => {
+    return [...revisions].sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return timeB - timeA;
+    });
+  }, [revisions]);
+
+  const pendingCount = useMemo(() => {
+    return revisions.filter((r) => r.status === "pending" || r.status === "in_progress").length;
+  }, [revisions]);
+
+  return (
+    <div
+      className={cn(
+        "rounded-2xl border border-border bg-card p-4 shadow-xs space-y-4",
+        className
+      )}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="size-8 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-600">
+            <FileEdit className="size-4" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold text-foreground">
+                Yêu cầu chỉnh sửa biên bản
+              </h4>
+              {revisions.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground border border-border">
+                  {revisions.length}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {pendingCount > 0
+                ? `Có ${pendingCount} yêu cầu đang chờ Quản lý phê duyệt`
+                : "Thư ký gửi yêu cầu chỉnh sửa biên bản đến Quản lý xét duyệt"}
+            </p>
+          </div>
+        </div>
+
+        {canCreate && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setIsCreateOpen(true)}
+            className="h-8 text-xs font-semibold gap-1.5 rounded-xl border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>Thêm yêu cầu</span>
+          </Button>
+        )}
+      </div>
+
+      {/* Content List */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-6 text-xs text-muted-foreground gap-2">
+          <RefreshCw className="size-3.5 animate-spin" />
+          <span>Đang tải danh sách yêu cầu chỉnh sửa...</span>
+        </div>
+      ) : sortedRevisions.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border/80 p-5 text-center space-y-2 bg-muted/20">
+          <FileEdit className="size-6 text-muted-foreground mx-auto opacity-50" />
+          <p className="text-xs font-medium text-foreground">
+            Chưa có yêu cầu chỉnh sửa nào
+          </p>
+          <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
+            Nếu biên bản AI tóm tắt cần bổ sung thông tin hoặc điều chỉnh quyết định, Thư ký có thể tạo yêu cầu gửi Quản lý (Manager) tại đây.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {sortedRevisions.map((rev) => {
+            const managerName =
+              (rev.manager as any)?.fullName ||
+              (rev.manager as any)?.email ||
+              "Quản lý";
+            const secretaryName =
+              (rev.secretary as any)?.fullName ||
+              (rev.secretary as any)?.email ||
+              "Thư ký";
+            const dateStr = rev.createdAt
+              ? new Date(rev.createdAt).toLocaleDateString("vi-VN")
+              : "";
+
+            return (
+              <div
+                key={rev.id}
+                className="group relative rounded-xl border border-border/80 bg-background/60 p-3 hover:bg-muted/30 transition-colors text-xs space-y-2"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <RevisionStatusBadge status={rev.status} />
+                    <span className="text-[11px] text-muted-foreground">
+                      Thư ký gửi: <strong className="text-foreground">{secretaryName}</strong> • Gửi Quản lý: <strong className="text-foreground">{managerName}</strong>
+                    </span>
+                  </div>
+
+                  {dateStr && (
+                    <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-1 font-mono">
+                      <Clock className="size-2.5" />
+                      {dateStr}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-foreground text-xs leading-relaxed whitespace-pre-wrap line-clamp-2">
+                  {rev.content}
+                </p>
+
+                {/* Actions bottom bar */}
+                <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    {rev.status === "pending" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateMutation.mutate({
+                            id: rev.id,
+                            data: { status: "in_progress" },
+                          })
+                        }
+                        className="text-[10px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
+                      >
+                        Bắt đầu sửa
+                      </button>
+                    )}
+                    {rev.status === "in_progress" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateMutation.mutate({
+                            id: rev.id,
+                            data: { status: "completed" },
+                          })
+                        }
+                        className="text-[10px] font-semibold text-teal-600 hover:underline inline-flex items-center gap-1"
+                      >
+                        <CheckCheck className="size-3" />
+                        Đã sửa xong
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRevision(rev);
+                        setIsDetailOpen(true);
+                      }}
+                      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px]"
+                    >
+                      <Eye className="size-3" />
+                      <span>Chi tiết</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Modals */}
+      <CreateRevisionModal
+        open={isCreateOpen}
+        onOpenChange={setIsCreateOpen}
+        meetingRecordId={meetingRecordId}
+        meetingTitle={meetingTitle}
+        managers={managers}
+        secretaries={secretaries}
+      />
+
+      <RevisionDetailModal
+        revision={selectedRevision}
+        open={isDetailOpen}
+        onOpenChange={setIsDetailOpen}
+        onEditClick={(rev) => {
+          setSelectedRevision(rev);
+          setIsEditOpen(true);
+        }}
+      />
+
+      <EditRevisionModal
+        revision={selectedRevision}
+        open={isEditOpen}
+        onOpenChange={setIsEditOpen}
+      />
+    </div>
+  );
+}

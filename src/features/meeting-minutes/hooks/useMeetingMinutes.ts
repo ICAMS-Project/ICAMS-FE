@@ -11,11 +11,44 @@ export const useMeetingMinutes = () => {
   });
 };
 
+export const useMyMeetingMinutes = () => {
+  return useQuery({
+    queryKey: QUERY_KEYS.MEETING_MINUTES_MY,
+    queryFn: meetingMinuteService.getMyMinutes,
+  });
+};
+
 export const useMeetingMinuteDetail = (id: string | number) => {
   return useQuery({
     queryKey: QUERY_KEYS.MEETING_MINUTE_DETAIL(id),
     queryFn: () => meetingMinuteService.getById(id),
     enabled: !!id,
+  });
+};
+
+export const useMeetingMinuteByUpload = (audioUploadId?: string | number) => {
+  return useQuery({
+    queryKey: QUERY_KEYS.MEETING_MINUTES_BY_UPLOAD(audioUploadId || ""),
+    queryFn: () => meetingMinuteService.getByAudioUploadId(audioUploadId!),
+    enabled: !!audioUploadId,
+  });
+};
+
+export const useSummaryMeetingMinute = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      audioUploadId,
+      sse = false,
+    }: {
+      audioUploadId: string | number;
+      sse?: boolean;
+    }) => meetingMinuteService.summary(audioUploadId, sse),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
+    },
   });
 };
 
@@ -28,8 +61,8 @@ export const useGenerateMeetingMinute = () => {
       toast.success("Đã gửi yêu cầu tạo biên bản họp", {
         description: "Vui lòng chờ trong giây lát...",
       });
-      // Invalidate to fetch new minutes when generated (might need polling or socket in real life)
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
     },
     onError: () => {
       toast.error("Lỗi khi tạo biên bản họp", {
@@ -48,6 +81,7 @@ export const useUpdateMeetingMinute = () => {
     onSuccess: (_, variables) => {
       toast.success("Cập nhật biên bản họp thành công");
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTE_DETAIL(variables.id) });
     },
     onError: () => {
@@ -64,6 +98,7 @@ export const useDeleteMeetingMinute = () => {
     onSuccess: () => {
       toast.success("Xóa biên bản họp thành công");
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
     },
     onError: () => {
       toast.error("Lỗi khi xóa biên bản họp");

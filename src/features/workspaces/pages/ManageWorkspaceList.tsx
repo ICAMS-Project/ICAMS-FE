@@ -1,0 +1,279 @@
+import { useState, useMemo } from "react";
+import { useLocation } from "react-router-dom";
+import { FolderPlus, Search, SlidersHorizontal, RefreshCw, ArrowUpDown } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { useWorkspaces, useMyWorkspaces } from "../hooks";
+import { WorkspaceCard } from "../components/WorkspaceCard";
+import { CreateWorkspaceModal } from "../components/CreateWorkspaceModal";
+import { EditWorkspaceModal } from "../components/EditWorkspaceModal";
+import { DeleteWorkspaceModal } from "../components/DeleteWorkspaceModal";
+import { AssignUserModal } from "../components/AssignUserModal";
+import type { Workspace } from "../types";
+
+export default function ManageWorkspaceList() {
+  const location = useLocation();
+  const isAdminPath = location.pathname.startsWith("/admin");
+  const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
+
+  // Khi ở trang người dùng (/workspaces), gọi API GET /workspaces/my-workspaces để chỉ lấy workspace mà tài khoản này được gán vào
+  // Khi ở trang quản trị hệ thống (/admin/workspaces), gọi API GET /workspaces để lấy tất cả workspace
+  const myWorkspacesQuery = useMyWorkspaces();
+  const allWorkspacesQuery = useWorkspaces();
+  const { data: workspaces = [], isLoading, refetch, isFetching } = isAdminPath
+    ? allWorkspacesQuery
+    : myWorkspacesQuery;
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState<
+    "createdAt_desc" | "createdAt_asc" | "name_asc" | "name_desc"
+  >("createdAt_desc");
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedWorkspaceForEdit, setSelectedWorkspaceForEdit] =
+    useState<Workspace | null>(null);
+  const [selectedWorkspaceForDelete, setSelectedWorkspaceForDelete] =
+    useState<Workspace | null>(null);
+  const [selectedWorkspaceForAssign, setSelectedWorkspaceForAssign] =
+    useState<Workspace | null>(null);
+
+  const filteredWorkspaces = useMemo(() => {
+    return workspaces
+      .filter((ws) => {
+        const matchSearch =
+          ws.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (ws.description && ws.description.toLowerCase().includes(searchTerm.toLowerCase()));
+        const matchStatus =
+          statusFilter === "ALL" || ws.isActive === statusFilter.toLowerCase();
+        return matchSearch && matchStatus;
+      })
+      .sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+
+        if (sortBy === "createdAt_asc") {
+          return timeA - timeB;
+        }
+        if (sortBy === "name_asc") {
+          return a.name.localeCompare(b.name, "vi", { sensitivity: "base" });
+        }
+        if (sortBy === "name_desc") {
+          return b.name.localeCompare(a.name, "vi", { sensitivity: "base" });
+        }
+        // "createdAt_desc": Giảm dần theo thời gian tạo, mới tạo nhất để trên đầu
+        if (timeB !== timeA) {
+          return timeB - timeA;
+        }
+        return (b.id || "").localeCompare(a.id || "");
+      });
+  }, [workspaces, searchTerm, statusFilter, sortBy]);
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {isAdminPath ? "Quản lý Không gian làm việc" : "Không gian làm việc của tôi"}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {isAdminPath
+              ? "Xem danh sách toàn bộ Workspace tổ chức, quản lý thành viên và phân quyền phiên họp."
+              : "Danh sách các Không gian làm việc tài khoản của bạn được gán vào và tham gia phiên họp."}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="text-xs h-9"
+          >
+            <RefreshCw className={`mr-2 size-3.5 ${isFetching ? "animate-spin" : ""}`} />
+            Làm mới
+          </Button>
+
+          <Button
+            size="sm"
+            onClick={() => setIsCreateOpen(true)}
+            className="shadow-sm text-xs h-9"
+          >
+            <FolderPlus className="mr-2 size-3.5" />
+            Tạo Workspace mới
+          </Button>
+        </div>
+      </div>
+
+      {/* Workspace Quick KPI Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
+          <span className="text-[11px] font-medium text-muted-foreground">Tổng Workspace</span>
+          <p className="text-xl font-extrabold text-foreground mt-0.5">{workspaces.length}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
+          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Đang hoạt động</span>
+          <p className="text-xl font-extrabold text-foreground mt-0.5">
+            {workspaces.filter((w) => w.isActive === "active").length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
+          <span className="text-[11px] font-medium text-muted-foreground">Tạm dừng</span>
+          <p className="text-xl font-extrabold text-foreground mt-0.5">
+            {workspaces.filter((w) => w.isActive !== "active").length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
+          <span className="text-[11px] font-medium text-primary">Tổng lượt gán user</span>
+          <p className="text-xl font-extrabold text-foreground mt-0.5">
+            {workspaces.reduce((acc, w) => acc + (w.workspaceUsers?.length || 0), 0)}
+          </p>
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="rounded-2xl border border-border/80 bg-card/90 backdrop-blur-md p-4 shadow-xs flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Tìm theo tên Workspace, mô tả..."
+            className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-4 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ArrowUpDown className="size-3.5" />
+            <span>Sắp xếp:</span>
+          </div>
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(
+                e.target.value as "createdAt_desc" | "createdAt_asc" | "name_asc" | "name_desc"
+              )
+            }
+            className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
+          >
+            <option value="createdAt_desc">Mới nhất (Giảm dần)</option>
+            <option value="createdAt_asc">Cũ nhất (Tăng dần)</option>
+            <option value="name_asc">Tên (A → Z)</option>
+            <option value="name_desc">Tên (Z → A)</option>
+          </select>
+
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground sm:ml-1">
+            <SlidersHorizontal className="size-3.5" />
+            <span>Trạng thái:</span>
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
+          >
+            <option value="ALL">Tất cả ({workspaces.length})</option>
+            <option value="ACTIVE">
+              Đang hoạt động ({workspaces.filter((w) => w.isActive === "active").length})
+            </option>
+            <option value="INACTIVE">
+              Tạm dừng ({workspaces.filter((w) => w.isActive !== "active").length})
+            </option>
+          </select>
+        </div>
+      </div>
+
+      {/* Standalone Workspace Folders on Screen (Pure Folder Icons) */}
+      {isLoading ? (
+        <div className="flex flex-wrap gap-6 sm:gap-8 pt-2">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div key={n} className="flex flex-col items-center w-32 sm:w-36 animate-pulse space-y-2.5 p-1.5">
+              <div className="size-24 sm:size-28 rounded-2xl bg-muted/50 border border-border/40" />
+              <div className="h-3.5 w-20 rounded bg-muted/70" />
+              <div className="h-2.5 w-14 rounded bg-muted/40" />
+            </div>
+          ))}
+        </div>
+      ) : filteredWorkspaces.length > 0 ? (
+        <div className="flex flex-wrap gap-6 sm:gap-8 pt-2">
+          {filteredWorkspaces.map((ws) => (
+            <WorkspaceCard
+              key={ws.id}
+              workspace={ws}
+              basePath={basePath}
+              onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
+              onEdit={(target) => setSelectedWorkspaceForEdit(target)}
+              onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center p-12 text-center border border-dashed border-border rounded-3xl bg-muted/10">
+          <div className="p-3 rounded-2xl bg-primary/10 text-primary border border-primary/20 mb-3">
+            <FolderPlus className="size-8" />
+          </div>
+          <h3 className="text-sm font-bold text-foreground">
+            {searchTerm
+              ? "Không tìm thấy Không gian làm việc nào"
+              : isAdminPath
+              ? "Chưa có Không gian làm việc nào trong hệ thống"
+              : "Bạn chưa được gán vào Không gian làm việc nào"}
+          </h3>
+          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+            {searchTerm
+              ? "Không có Workspace nào khớp với từ khóa tìm kiếm của bạn."
+              : isAdminPath
+              ? "Hệ thống chưa có Workspace nào. Hãy tạo Workspace đầu tiên ngay bây giờ!"
+              : "Tài khoản của bạn hiện chưa được gán vào Workspace nào. Bạn có thể tạo Workspace mới hoặc liên hệ Quản trị viên để được cấp quyền."}
+          </p>
+          {!searchTerm && (
+            <Button
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              className="mt-4 text-xs shadow-sm"
+            >
+              <FolderPlus className="mr-2 size-3.5" />
+              Tạo Workspace đầu tiên
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Modals */}
+      <CreateWorkspaceModal
+        open={isCreateOpen}
+        onOpenChange={setIsCreateOpen}
+      />
+
+      <EditWorkspaceModal
+        workspace={selectedWorkspaceForEdit}
+        open={!!selectedWorkspaceForEdit}
+        onOpenChange={(open) => {
+          if (!open) setSelectedWorkspaceForEdit(null);
+        }}
+      />
+
+      <DeleteWorkspaceModal
+        workspace={selectedWorkspaceForDelete}
+        open={!!selectedWorkspaceForDelete}
+        onOpenChange={(open) => {
+          if (!open) setSelectedWorkspaceForDelete(null);
+        }}
+      />
+
+      {selectedWorkspaceForAssign && (
+        <AssignUserModal
+          workspaceId={selectedWorkspaceForAssign.id}
+          workspaceName={selectedWorkspaceForAssign.name}
+          existingUsers={selectedWorkspaceForAssign.workspaceUsers}
+          open={!!selectedWorkspaceForAssign}
+          onOpenChange={(open) => {
+            if (!open) setSelectedWorkspaceForAssign(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

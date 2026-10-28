@@ -1,13 +1,12 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { X, Play, FileAudio, Clock, Activity, Calendar, Trash2 } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
-import { useVoiceSampleDetail } from "../hooks/useVoiceSamples";
+import { Button } from "@/shared/components/ui/button";
+import { useVoiceSampleDetail, useDeleteVoiceSample } from "../hooks/useVoiceSamples";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { ErrorState } from "@/shared/components/common/ErrorState";
+import { ConfirmationModal } from "@/shared/components/common/ConfirmationModal";
+import { useState } from "react";
+import { useTranslation } from "@/shared/i18n";
 
 interface VoiceSampleDetailModalProps {
   id: string | number | null;
@@ -15,80 +14,152 @@ interface VoiceSampleDetailModalProps {
 }
 
 export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalProps) {
+  const { t, language } = useTranslation();
   const { data: sample, isLoading, error } = useVoiceSampleDetail(id || "");
+  const deleteMutation = useDeleteVoiceSample();
+  const [deleteId, setDeleteId] = useState<string | number | null>(null);
+
+  const handleClose = () => {
+    onClose();
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteId) {
+      deleteMutation.mutate(deleteId, {
+        onSuccess: () => {
+          setDeleteId(null);
+          onClose();
+        }
+      });
+    }
+  };
 
   return (
-    <Dialog open={id !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Chi tiết mẫu giọng nói</DialogTitle>
-        </DialogHeader>
-        
-        <div className="py-4">
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <LoadingSpinner />
+    <div className="bg-background rounded-xl border border-border shadow-lg w-full lg:w-[400px] shrink-0 h-fit flex flex-col overflow-hidden">
+      <div className="p-4 flex justify-end">
+        <button 
+          onClick={handleClose}
+          className="size-8 flex items-center justify-center rounded-full hover:bg-muted/50 text-muted-foreground transition-colors"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+
+      <div className="px-6 pb-6 overflow-y-auto">
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <LoadingSpinner />
+          </div>
+        ) : error ? (
+          <ErrorState message="Có lỗi xảy ra khi tải thông tin." />
+        ) : sample ? (
+          <div className="space-y-6">
+            {/* Header info */}
+            <div className="flex items-center gap-4">
+              <div className="size-16 shrink-0 rounded-2xl bg-blue-50 text-blue-600 font-bold text-2xl flex items-center justify-center">
+                <FileAudio className="size-8" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg font-bold text-foreground leading-tight truncate" title={sample.storageObject?.originalFileName}>
+                  {sample.storageObject?.originalFileName || `Mẫu giọng nói #${sample.id}`}
+                </h3>
+                <p className="text-sm text-muted-foreground mb-1.5 truncate">
+                  {sample.user?.fullName || sample.speaker?.fullName || "Người dùng"}
+                </p>
+                <Badge className={`shadow-none gap-1 px-2 py-0.5 rounded-md border ${
+                  sample.sampleStatus?.toLowerCase() === "completed" 
+                    ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100' 
+                    : sample.sampleStatus?.toLowerCase() === "deleted"
+                      ? 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100'
+                      : 'bg-blue-50 text-blue-600 border-blue-100 hover:bg-blue-100'
+                }`}>
+                  <Activity className="size-3" />
+                  {sample.sampleStatus?.toLowerCase() === "completed"
+                    ? t("common.completed")
+                    : sample.sampleStatus?.toLowerCase() === "pending"
+                      ? t("common.pending")
+                      : sample.sampleStatus?.toLowerCase() === "deleted"
+                        ? "Deleted"
+                        : sample.sampleStatus}
+                </Badge>
+              </div>
             </div>
-          ) : error ? (
-            <ErrorState 
-              message="Có lỗi xảy ra khi tải thông tin chi tiết. Vui lòng thử lại sau."
-            />
-          ) : sample ? (
-            <div className="space-y-4 text-sm">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="font-semibold text-muted-foreground">ID Bản ghi</div>
-                <div className="col-span-2">{sample.id}</div>
-                
-                <div className="font-semibold text-muted-foreground">Diễn giả</div>
-                <div className="col-span-2 font-medium">
-                  {sample.speaker?.fullName} 
-                  <span className="text-xs text-muted-foreground block">{sample.speaker?.email}</span>
+
+            {/* Info Cards */}
+            <div className="space-y-3">
+              <div className="border border-border/50 rounded-xl p-4 space-y-4 bg-background">
+                <div className="flex items-start gap-3">
+                  <div className="size-8 rounded-full bg-muted/50 flex items-center justify-center text-muted-foreground shrink-0"><Clock className="size-4" /></div>
+                  <div>
+                    <div className="text-xs text-muted-foreground mb-0.5">{t("common.duration")}</div>
+                    <div className="text-sm font-semibold">{sample.durationSeconds} {t("voiceProfiles.seconds")}</div>
+                  </div>
                 </div>
-
-                <div className="font-semibold text-muted-foreground">Trạng thái</div>
-                <div className="col-span-2">
-                  <Badge variant={sample.sampleStatus === "COMPLETED" ? "default" : "outline"}>
-                    {sample.sampleStatus}
-                  </Badge>
+                <div className="flex items-start gap-3">
+                  <div className="size-8 rounded-full bg-muted/50 flex items-center justify-center text-muted-foreground shrink-0"><Calendar className="size-4" /></div>
+                  <div>
+                    <div className="text-xs text-muted-foreground mb-0.5">{t("common.createdAt")}</div>
+                    <div className="text-sm font-semibold">
+                      {new Date(sample.createdAt).toLocaleDateString(language === "vi" ? 'vi-VN' : 'en-US', {
+                        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                      })}
+                    </div>
+                  </div>
                 </div>
-
-                <div className="font-semibold text-muted-foreground">Tên file</div>
-                <div className="col-span-2 break-all">
-                  {sample.storageObject?.originalFileName}
-                </div>
-
-                <div className="font-semibold text-muted-foreground">Dung lượng</div>
-                <div className="col-span-2">
-                  {sample.storageObject?.fileSize ? (Number(sample.storageObject.fileSize) / 1024).toFixed(2) + " KB" : "N/A"}
-                </div>
-
-                <div className="font-semibold text-muted-foreground">Thời lượng</div>
-                <div className="col-span-2">{sample.durationSeconds} giây</div>
-
-                <div className="font-semibold text-muted-foreground">Ngày tạo</div>
-                <div className="col-span-2">
-                  {sample.createdAt ? new Intl.DateTimeFormat('vi-VN', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  }).format(new Date(sample.createdAt)) : "N/A"}
+                <div className="flex items-start gap-3">
+                  <div className="size-8 rounded-full bg-muted/50 flex items-center justify-center text-muted-foreground shrink-0"><FileAudio className="size-4" /></div>
+                  <div>
+                    <div className="text-xs text-muted-foreground mb-0.5">{t("voiceProfiles.fileSize")}</div>
+                    <div className="text-sm font-semibold">
+                      {sample.storageObject?.fileSize ? (Number(sample.storageObject.fileSize) / 1024).toFixed(2) + " KB" : "N/A"}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="mt-4 pt-4 border-t">
-                <p className="font-semibold text-muted-foreground mb-2">Nghe thử</p>
-                <audio controls src={sample.url} className="w-full" />
+              <div className="border border-border/50 rounded-xl p-4 bg-background">
+                <div className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <Play className="size-4 text-primary" />
+                  {t("voiceProfiles.listen")}
+                </div>
+                <audio controls src={sample.url} className="w-full h-10" />
               </div>
             </div>
-          ) : (
-            <div className="text-center text-muted-foreground py-8">
-              Không tìm thấy thông tin
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+
+            {/* Bottom Actions */}
+            {sample.sampleStatus?.toLowerCase() !== "deleted" ? (
+              <div className="flex gap-3 pt-4">
+                <Button 
+                  variant="outline" 
+                  className="flex-1 h-11 rounded-xl text-red-600 border-red-200 bg-red-50 hover:bg-red-100 hover:text-red-700"
+                  onClick={() => setDeleteId(sample.id)}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" /> {t("voiceProfiles.deleteSample")}
+                </Button>
+              </div>
+            ) : (
+              <div className="pt-4">
+                <div className="w-full py-2.5 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-xs font-semibold text-amber-700 dark:text-amber-400">
+                  Hồ sơ này đã chuyển sang trạng thái Deleted
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="text-center text-muted-foreground py-8">
+            {t("common.notFound")}
+          </div>
+        )}
+      </div>
+
+      <ConfirmationModal
+          isOpen={deleteId !== null}
+          title={t("voiceProfiles.deleteSample")}
+          description={t("voiceProfiles.deleteConfirm")}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteId(null)}
+          isPending={deleteMutation.isPending}
+      />
+    </div>
   );
 }

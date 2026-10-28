@@ -13,15 +13,19 @@ export default function ManageAudioSegmentList() {
   };
 
   const sortedSegments = segments
-    ? [...segments].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    ? [...segments].sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return timeB - timeA;
+      })
     : [];
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8">
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Phân tích bản ghi</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Phân tích bản ghi</h1>
+          <p className="text-sm text-muted-foreground mt-1">
             Quản lý các phân đoạn âm thanh đã được chia nhỏ và nhận diện người nói.
           </p>
         </div>

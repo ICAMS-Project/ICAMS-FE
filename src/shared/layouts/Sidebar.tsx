@@ -2,28 +2,30 @@ import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   FolderOpen,
-  CalendarDays,
-  Users,
   Mic,
   History,
   Settings,
   LogOut,
+  Headphones,
+  FileEdit,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLogoutMutation } from "@/features/auth/hooks/useAuthMutation";
-
-const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Workspaces", href: "/workspaces", icon: FolderOpen },
-  { name: "Meetings", href: "/audio-uploads", icon: CalendarDays },
-  { name: "Participants", href: "/speakers", icon: Users },
-  { name: "Voice Profiles", href: "/voice-samples", icon: Mic },
-  { name: "History", href: "/history", icon: History },
-  { name: "Organization / Settings", href: "/admin", icon: Settings },
-];
+import { useTranslation } from "@/shared/i18n";
 
 export function Sidebar() {
+  const { t } = useTranslation();
   const location = useLocation();
+
+  const navigation = [
+    { name: t("nav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
+    { name: t("nav.workspaces"), href: "/workspaces", icon: FolderOpen },
+    { name: "Yêu cầu sửa đổi", href: "/revisions", icon: FileEdit },
+    { name: t("nav.voiceProfiles"), href: "/voice-samples", icon: Mic },
+    { name: t("nav.history"), href: "/history", icon: History },
+    { name: "Hỗ trợ (Tickets)", href: "/tickets", icon: Headphones },
+    { name: t("nav.settings"), href: "/profile", icon: Settings },
+  ];
 
   const isActive = (href: string) => {
     if (href === "/dashboard") {
@@ -90,7 +92,7 @@ export function Sidebar() {
           className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-destructive transition-all duration-200 hover:bg-destructive/10"
         >
           <LogOut className="size-5 shrink-0" />
-          Đăng xuất
+          {logoutMutation.isPending ? t("auth.loggingOut") : t("auth.logout")}
         </button>
       </div>
     </div>

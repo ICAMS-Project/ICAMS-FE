@@ -26,10 +26,10 @@ export default function ManageAudioUploadCreate() {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Quay lại
         </Link>
-        <h1 className="text-4xl font-black tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Tải lên bản ghi cuộc họp
         </h1>
-        <p className="text-muted-foreground mt-3 max-w-2xl text-base">
+        <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
           Tải file âm thanh hoặc video lên hệ thống để lưu trữ và tự động phân tích thành văn bản (nếu có hỗ trợ).
         </p>
       </div>

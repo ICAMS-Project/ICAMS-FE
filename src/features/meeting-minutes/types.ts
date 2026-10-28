@@ -1,20 +1,34 @@
 import type { AudioUpload } from "@/features/audio-uploads/types";
 
 export interface ActionItem {
-  id: number;
-  meetingMinutesId: number;
+  id: string | number;
+  meetingMinutesId?: string | number;
   description: string;
-  startTime: string;
-  deadline: string;
-  status: string;
-  personResponsible: string;
-  createdAt: string;
+  personResponsible?: string | null;
+  startTime?: string | null;
+  deadline?: string | null;
+  status: string; // "pending" | "completed" | string
+  createdAt?: string;
+}
+
+export interface MeetingMinuteMeeting {
+  id: string;
+  title: string;
+  status?: string;
+  scheduledStart?: string;
+  createdAt?: string;
+  description?: string;
+  updatedAt?: string;
+  creatorId?: string;
+  workspaceId?: string;
 }
 
 export interface MeetingMinute {
-  id: number;
-  audioUploadId: number;
-  audioUpload: AudioUpload;
+  id: string | number;
+  audioUploadId: string | number;
+  audioUpload?: AudioUpload;
+  meetingId?: string;
+  meeting?: MeetingMinuteMeeting;
   title: string;
   participants: string;
   summary: string;
@@ -23,14 +37,54 @@ export interface MeetingMinute {
   status: string;
   generatedAt: string;
   actionItems: ActionItem[];
+  version?: number;
 }
 
 export interface UpdateMeetingMinuteDto {
-  audioUploadId?: number;
+  audioUploadId?: string | number;
+  meetingId?: string;
   title?: string;
   participants?: string;
   summary?: string;
   keyDecisions?: string;
   conclusions?: string;
   status?: string;
+  version?: number;
+  actionItems?: ActionItem[];
+}
+
+export interface MeetingMinutesSummaryPayload {
+  "audio-upload-id": string;
+}
+
+export interface MeetingMinutesSummaryEvent {
+  event: "start" | "progress" | "complete" | "error";
+  stage?: string;
+  percent?: number;
+  message?: string;
+  timestamp?: string;
+  data?: {
+    status?: string;
+    success?: boolean;
+    message?: string;
+    audioUploadId?: string;
+    audio_upload_id?: string;
+    meetingId?: string;
+    meeting_id?: string;
+    alreadyCompleted?: boolean;
+    title?: string;
+    participants?: string;
+    summary?: string;
+    keyDecisions?: string;
+    key_decisions?: string;
+    conclusions?: string;
+    meeting_minutes?: MeetingMinute;
+    meetingMinutes?: MeetingMinute;
+    action_items?: ActionItem[];
+    actionItems?: ActionItem[];
+    action_items_count?: number;
+    actionItemsCount?: number;
+    completedAt?: string;
+    [key: string]: unknown;
+  };
 }

@@ -3,7 +3,7 @@ import { PublicHeader } from "./PublicHeader";
 
 export function PublicLayout() {
   return (
-    <div className="min-h-screen w-full bg-background flex flex-col relative pt-20">
+    <div className="min-h-screen w-full bg-background flex flex-col relative">
       <PublicHeader />
       <main className="flex-1 w-full flex flex-col items-center justify-center">
         <Outlet />

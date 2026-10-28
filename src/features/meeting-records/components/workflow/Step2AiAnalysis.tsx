@@ -1,0 +1,593 @@
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Sparkles,
+  CheckCircle2,
+  Loader2,
+  ArrowRight,
+  ArrowLeft,
+  AlertCircle,
+  RotateCcw,
+} from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { transcriptsService } from "@/features/transcripts/services";
+import { meetingMinuteService } from "@/features/meeting-minutes/services";
+import { QUERY_KEYS } from "@/shared/constants";
+
+interface Step2AiAnalysisProps {
+  meetingTitle: string;
+  audioFileName?: string;
+  onGoToReview: () => void;
+  audioUploadId?: string;
+  onBackToStep1?: () => void;
+  isInitialComplete?: boolean;
+  autoStart?: boolean;
+}
+
+export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
+  meetingTitle,
+  audioFileName = "reviewNhomLan1.m4a",
+  onGoToReview,
+  audioUploadId,
+  onBackToStep1,
+  isInitialComplete = false,
+  autoStart = true,
+}) => {
+  const queryClient = useQueryClient();
+  const [hasStarted, setHasStarted] = useState(isInitialComplete);
+  const [progress, setProgress] = useState(isInitialComplete ? 100 : 0);
+  const [statusMessage, setStatusMessage] = useState(
+    isInitialComplete
+      ? "Phân tích AI hoàn tất 100%!"
+      : "Đang kết nối hệ thống AI để phân tích & nhận diện người nói..."
+  );
+  const [isDone, setIsDone] = useState(isInitialComplete);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isReanalyzing, setIsReanalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abortCtrlRef = useRef<AbortController | null>(null);
+
+  const [prevInitialComplete, setPrevInitialComplete] = useState(isInitialComplete);
+  if (isInitialComplete !== prevInitialComplete) {
+    setPrevInitialComplete(isInitialComplete);
+    if (isInitialComplete && !isReanalyzing) {
+      setIsDone(true);
+      setProgress(100);
+      setHasStarted(true);
+    }
+  }
+
+  const runAiAnalysis = useCallback(
+    (options?: { reanalyze?: boolean }) => {
+      const isReanalyze = Boolean(options?.reanalyze);
+      if (!isReanalyze && (isInitialComplete || isDone)) return;
+
+      if (!audioUploadId) {
+        setError(
+          "Không tìm thấy mã tải lên bản ghi âm (audioUploadId). Vui lòng quay lại Bước 1 để tải file lên."
+        );
+        setIsAnalyzing(false);
+        setIsReanalyzing(false);
+        return;
+      }
+
+      // Abort any previous in-flight request before starting a new one
+      if (abortCtrlRef.current) {
+        abortCtrlRef.current.abort();
+      }
+      const abortCtrl = new AbortController();
+      abortCtrlRef.current = abortCtrl;
+
+      setHasStarted(true);
+      setIsAnalyzing(true);
+      setError(null);
+      setProgress(15);
+      setStatusMessage("Đọc dữ liệu DB lấy audio segments và profiles người tham gia...");
+
+      transcriptsService
+        .analyzeWithSSE({
+          audioUploadId,
+          reanalyze: isReanalyze,
+          signal: abortCtrl.signal,
+          onProgress: (p, msg, stage) => {
+            setProgress((prev) => Math.max(prev, p));
+            if (msg) {
+              setStatusMessage(msg);
+            } else if (stage) {
+              setStatusMessage(stage);
+            }
+          },
+          onMessage: (data) => {
+            console.log("AI Analyze SSE event:", data);
+          },
+          onComplete: (result: unknown) => {
+            console.log("AI Analyze completed:", result);
+            setProgress(100);
+            setIsAnalyzing(false);
+            const resObj = result as { message?: string } | undefined;
+            setStatusMessage(
+              resObj?.message || "Phân tích sinh trắc học & nhận diện người nói hoàn tất 100%!"
+            );
+
+            // Invalidate caches to ensure Step 3 fetches freshly analyzed data
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS });
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS });
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+
+            // Trigger summary in background without blocking UI transition
+            if (audioUploadId) {
+              meetingMinuteService
+                .summary(String(audioUploadId))
+                .then(() => {
+                  queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
+                  queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
+                })
+                .catch((e) => {
+                  console.warn("Summary generation background:", e);
+                });
+            }
+
+            // Transition to complete view smoothly
+            setTimeout(() => {
+              setIsReanalyzing(false);
+              setIsDone(true);
+            }, 600);
+          },
+          onError: (err: unknown) => {
+            const errorObj = err as { name?: string; message?: string } | undefined;
+            if (errorObj?.name === "AbortError" || errorObj?.message?.includes("aborted")) {
+              console.log("AI analysis aborted:", errorObj.message);
+              setIsAnalyzing(false);
+              setIsReanalyzing(false);
+              return;
+            }
+            console.error("AI analysis error:", err);
+            setIsAnalyzing(false);
+            setIsReanalyzing(false);
+            setError(errorObj?.message || "Quá trình phân tích AI gặp sự cố. Vui lòng thử lại!");
+          },
+        })
+        .catch((err: unknown) => {
+          const errorObj = err as { name?: string; message?: string } | undefined;
+          if (errorObj?.name === "AbortError" || errorObj?.message?.includes("aborted")) {
+            setIsAnalyzing(false);
+            setIsReanalyzing(false);
+            return;
+          }
+          setIsAnalyzing(false);
+          setIsReanalyzing(false);
+          setError(errorObj?.message || "Không thể kết nối đến hệ thống AI.");
+        });
+    },
+    [audioUploadId, isInitialComplete, isDone, queryClient]
+  );
+
+  const handleReanalyze = () => {
+    setIsReanalyzing(true);
+    setIsDone(false);
+    setHasStarted(true);
+    setIsAnalyzing(true);
+    setError(null);
+    setProgress(15);
+    setStatusMessage("Đọc dữ liệu DB lấy audio segments và profiles người tham gia...");
+    runAiAnalysis({ reanalyze: true });
+  };
+
+  // Auto-start AI analysis when step mounts with a valid audioUploadId and not already complete
+  useEffect(() => {
+    if (!autoStart || isInitialComplete || isDone || isReanalyzing || !audioUploadId) {
+      return;
+    }
+
+    // Small delay (100ms) prevents React StrictMode's immediate mount/unmount cycle in dev from aborting the fetch
+    const timer = setTimeout(() => {
+      runAiAnalysis();
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      abortCtrlRef.current?.abort();
+    };
+  }, [audioUploadId, autoStart, isInitialComplete, isDone, isReanalyzing, runAiAnalysis]);
+
+  // If complete, show Image 4 screen
+  if (isDone) {
+    return (
+      <div className="max-w-xl mx-auto py-8 animate-in fade-in zoom-in-95 duration-300">
+        <div className="bg-card border border-border/80 rounded-3xl p-8 sm:p-10 shadow-xs text-center space-y-6">
+          {/* Big Green Checkmark Icon */}
+          <div className="size-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-2xs">
+            <CheckCircle2 className="size-9 stroke-[2.2]" />
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-2xl font-black tracking-tight text-foreground">
+              Phân Tích AI Hoàn Tất 100%!
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
+              Đoạn hội thoại của các diễn giả và bản thảo biên bản cuộc họp đã
+              được trích xuất thành công. Bây giờ bạn có thể xem lại, chỉnh sửa
+              hoặc phê duyệt biên bản chính thức.
+            </p>
+          </div>
+
+          {/* Meeting Metadata Summary Box */}
+          <div className="bg-slate-50 dark:bg-muted/30 border border-border/80 rounded-2xl p-4 text-xs space-y-2.5 text-left">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Cuộc họp:</span>
+              <span className="font-bold text-foreground text-right truncate">
+                {meetingTitle || "Cuộc họp"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Trạng thái:</span>
+              <span className="font-semibold text-blue-600 dark:text-blue-400">
+                Chờ thẩm định & phê duyệt
+              </span>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleReanalyze}
+              className="w-full sm:w-auto min-w-[200px] h-11 border-border/80 text-foreground hover:bg-muted font-semibold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <RotateCcw className="size-4 text-blue-600 dark:text-blue-400" />
+              <span>Phân Tích Lại Bằng AI</span>
+            </Button>
+
+            <Button
+              type="button"
+              onClick={onGoToReview}
+              className="w-full sm:w-auto min-w-[240px] h-11 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <span>Xem Kết Quả & Thẩm Định Biên Bản</span>
+              <ArrowRight className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Otherwise, show Image 2 processing screen
+  const _isStage4Done = progress >= 100;
+  void _isStage4Done;
+
+  return (
+    <div className="max-w-2xl mx-auto py-6 animate-in fade-in duration-200">
+      <div className="bg-card border border-border/80 rounded-3xl p-6 sm:p-10 shadow-xs space-y-7">
+        {/* Sparkle Icon */}
+        <div className="size-16 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto shadow-2xs">
+          <Sparkles className="size-8" />
+        </div>
+
+        {/* Title & Subtitle */}
+        <div className="text-center space-y-1.5">
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+            Hệ Thống AI Đang Phân Tích Cuộc Họp
+          </h2>
+          <p className="text-xs text-muted-foreground font-mono">
+            {audioFileName} • Đang xử lý trên cụm máy chủ AI
+          </p>
+        </div>
+
+        {/* Progress Bar Container */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold">
+            <span className="text-muted-foreground">
+              {statusMessage || "Tiến trình xử lý"}
+            </span>
+            <span className="text-blue-600 dark:text-blue-400">{progress}%</span>
+          </div>
+          <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-blue-600 rounded-full transition-all duration-500 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Error message if upload/processing failed */}
+        {error && (
+          <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/20 text-xs text-destructive flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {onBackToStep1 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onBackToStep1}
+                  className="h-8 text-xs font-semibold rounded-xl"
+                >
+                  <ArrowLeft className="size-3 mr-1" />
+                  Về bước 1
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => runAiAnalysis({ reanalyze: true })}
+                className="h-8 text-xs font-semibold rounded-xl text-destructive hover:bg-destructive/10"
+              >
+                Thử lại
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* 4 Pipeline Stages matching Swagger API in Image 1 */}
+        <div className="space-y-3">
+          {/* Stage 1: Đọc DB lấy audio segments và profiles */}
+          <div
+            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+              !hasStarted
+                ? "bg-card border-border/80"
+                : progress >= 25
+                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
+                : "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              {!hasStarted ? (
+                <div className="size-5 rounded-full border-2 border-blue-500/40 shrink-0" />
+              ) : progress >= 25 ? (
+                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : (
+                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+              )}
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  1. Đọc DB lấy audio segments và voice profiles
+                </p>
+                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                  Fetch DB audio segments & speaker profiles
+                </p>
+              </div>
+            </div>
+            <span
+              className={`text-xs font-semibold shrink-0 ${
+                !hasStarted
+                  ? "text-muted-foreground"
+                  : progress >= 25
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-blue-600 dark:text-blue-400 animate-pulse"
+              }`}
+            >
+              {!hasStarted ? "Sẵn sàng" : progress >= 25 ? "Hoàn tất" : "Đang đọc DB..."}
+            </span>
+          </div>
+
+          {/* Stage 2: Gửi task lên RabbitMQ Identification */}
+          <div
+            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+              !hasStarted
+                ? "bg-muted/30 border-border/70 opacity-60"
+                : progress >= 50
+                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
+                : progress >= 25
+                ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
+                : "bg-muted/30 border-border/70 opacity-60"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              {!hasStarted ? (
+                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              ) : progress >= 50 ? (
+                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : progress >= 25 ? (
+                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+              ) : (
+                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              )}
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  2. Gửi task lên RabbitMQ Identification
+                </p>
+                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                  Queue task to RabbitMQ broker
+                </p>
+              </div>
+            </div>
+            <span
+              className={`text-xs font-semibold shrink-0 ${
+                !hasStarted
+                  ? "text-muted-foreground"
+                  : progress >= 50
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : progress >= 25
+                  ? "text-blue-600 dark:text-blue-400 animate-pulse"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {!hasStarted
+                ? "Chờ xử lý"
+                : progress >= 50
+                ? "Hoàn tất"
+                : progress >= 25
+                ? "Đang gửi task..."
+                : "Chờ xử lý"}
+            </span>
+          </div>
+
+          {/* Stage 3: Đợi và nhận kết quả từ AI lại Identification-result */}
+          <div
+            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+              !hasStarted
+                ? "bg-muted/30 border-border/70 opacity-60"
+                : progress >= 75
+                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
+                : progress >= 50
+                ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
+                : "bg-muted/30 border-border/70 opacity-60"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              {!hasStarted ? (
+                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              ) : progress >= 75 ? (
+                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : progress >= 50 ? (
+                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+              ) : (
+                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              )}
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  3. Đợi & nhận kết quả từ AI (Identification-result)
+                </p>
+                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                  Biometric speaker diarization & voice matching
+                </p>
+              </div>
+            </div>
+            <span
+              className={`text-xs font-semibold shrink-0 ${
+                !hasStarted
+                  ? "text-muted-foreground"
+                  : progress >= 75
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : progress >= 50
+                  ? "text-blue-600 dark:text-blue-400 animate-pulse"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {!hasStarted
+                ? "Chờ xử lý"
+                : progress >= 75
+                ? "Hoàn tất"
+                : progress >= 50
+                ? "Đang nhận dạng giọng..."
+                : "Chờ xử lý"}
+            </span>
+          </div>
+
+          {/* Stage 4: Tự động lưu person vào bảng audio_segments -> Bắn event complete */}
+          <div
+            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+              !hasStarted
+                ? "bg-muted/30 border-border/70 opacity-60"
+                : progress >= 100
+                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
+                : progress >= 75
+                ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
+                : "bg-muted/30 border-border/70 opacity-60"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              {!hasStarted ? (
+                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              ) : progress >= 100 ? (
+                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : progress >= 75 ? (
+                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+              ) : (
+                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              )}
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  4. Tự động lưu person vào bảng audio_segments & hoàn tất
+                </p>
+                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                  Save speaker identities & emit complete event
+                </p>
+              </div>
+            </div>
+            <span
+              className={`text-xs font-semibold shrink-0 ${
+                !hasStarted
+                  ? "text-muted-foreground"
+                  : progress >= 100
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : progress >= 75
+                  ? "text-blue-600 dark:text-blue-400 animate-pulse"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {!hasStarted
+                ? "Chờ xử lý"
+                : progress >= 100
+                ? "Hoàn tất"
+                : progress >= 75
+                ? "Đang lưu kết quả..."
+                : "Chờ xử lý"}
+            </span>
+          </div>
+        </div>
+
+        {/* Main Action Area */}
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+          {onBackToStep1 && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onBackToStep1}
+              disabled={isAnalyzing}
+              className="h-11 px-5 rounded-xl font-semibold text-xs cursor-pointer"
+            >
+              <ArrowLeft className="size-4 mr-1.5" />
+              Quay lại Bước 1
+            </Button>
+          )}
+
+          {!hasStarted ? (
+            <Button
+              type="button"
+              onClick={() => runAiAnalysis()}
+              className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all"
+            >
+              <Sparkles className="size-4" />
+              <span>Bắt đầu phân tích AI</span>
+              <ArrowRight className="size-4" />
+            </Button>
+          ) : isAnalyzing && progress < 100 ? (
+            <Button
+              type="button"
+              disabled
+              className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-blue-600/80 text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 cursor-not-allowed"
+            >
+              <Loader2 className="size-4 animate-spin" />
+              <span>AI đang phân tích ({progress}%)...</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => setIsDone(true)}
+              className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all"
+            >
+              <CheckCircle2 className="size-4" />
+              <span>Xem kết quả phân tích</span>
+              <ArrowRight className="size-4" />
+            </Button>
+          )}
+        </div>
+
+        {/* Quick Complete / Skip Button */}
+        <div className="pt-1 flex justify-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setProgress(100);
+              setIsDone(true);
+            }}
+            className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            Bỏ qua chờ đợi, xem kết quả ngay →
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};

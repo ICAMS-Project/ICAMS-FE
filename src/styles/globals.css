@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -38,7 +38,7 @@
   --sidebar-accent-foreground: oklch(0.3250 0 0);
   --sidebar-border: oklch(0.9401 0 0);
   --sidebar-ring: oklch(0.7731 0 0);
-  --font-sans: Inter, sans-serif;
+  --font-sans: "Inter Variable", "Inter", Arial, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: monospace;
   --radius: 0.5rem;
@@ -93,7 +93,7 @@
   --sidebar-accent-foreground: oklch(0.7905 0.0126 259.8241);
   --sidebar-border: oklch(0.9401 0 0);
   --sidebar-ring: oklch(0.7731 0 0);
-  --font-sans: Inter, sans-serif;
+  --font-sans: "Inter Variable", "Inter", Arial, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: monospace;
   --radius: 0.5rem;
@@ -181,4 +181,53 @@
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
   }
+  /* Hide browser native password reveal icon (Edge, IE) */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none !important;
+  }
+}
+
+@keyframes tagFloatFall {
+  0% {
+    transform: translate3d(0, -90px, 0) rotate(var(--tag-rot-start, -3deg));
+    opacity: 0;
+  }
+  6% {
+    opacity: var(--tag-opacity, 0.9);
+  }
+  50% {
+    transform: translate3d(var(--tag-sway, 25px), 55vh, 0) rotate(var(--tag-rot-mid, 4deg));
+  }
+  94% {
+    opacity: var(--tag-opacity, 0.9);
+  }
+  100% {
+    transform: translate3d(0, 118vh, 0) rotate(var(--tag-rot-end, -2deg));
+    opacity: 0;
+  }
+}
+.animate-falling-tag {
+  animation: tagFloatFall linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Modern sleek custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
 }

@@ -1,26 +1,26 @@
 import type { AudioUpload } from "@/features/audio-uploads/types";
 
 export interface AudioSegment {
-  id: number;
-  audioUploadId: number;
+  id: string | number;
+  audioUploadId: string | number;
   audioUpload?: AudioUpload;
-  segmentStorageObjectId?: number;
+  segmentStorageObjectId?: string | number;
   segmentStorageObject?: {
-    id: number;
-    bucketName: string;
-    objectKey: string;
-    originalFileName: string;
-    fileType: string | null;
-    mimeType: string | null;
-    fileSize: string | null;
-    uploadedBy: string | null;
-    createdAt: string;
-    url: string;
+    id: string | number;
+    bucketName?: string;
+    objectKey?: string;
+    originalFileName?: string;
+    fileType?: string | null;
+    mimeType?: string | null;
+    fileSize?: string | number | null;
+    uploadedBy?: string | null;
+    createdAt?: string;
+    url?: string;
   };
-  startTime: string;
-  endTime: string;
-  confidenceScore: string;
-  createdAt: string;
-  person: string | null;
+  startTime?: number | string;
+  endTime?: number | string;
+  confidenceScore?: number | string;
+  createdAt?: string;
+  person?: string | null;
   url?: string;
 }

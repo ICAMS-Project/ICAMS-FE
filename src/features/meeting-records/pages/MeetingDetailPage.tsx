@@ -1,0 +1,605 @@
+import { useState, useMemo } from "react";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Loader2, UserPlus } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { QUERY_KEYS } from "@/shared/constants";
+import {
+  MeetingWorkflowStepper,
+  type WorkflowStep,
+} from "../components/workflow/MeetingWorkflowStepper";
+import {
+  Step1Upload,
+  type Step1FormData,
+  type ParticipantItem,
+} from "../components/workflow/Step1Upload";
+import { Step2AiAnalysis } from "../components/workflow/Step2AiAnalysis";
+import { Step3ReviewApprove } from "../components/workflow/Step3ReviewApprove";
+import { AddMeetingRecordUserModal } from "../components/AddMeetingRecordUserModal";
+import { useMeetingRecordDetail, useMeetingRecordUsers } from "../hooks";
+import { useWorkspaceDetail } from "@/features/workspaces/hooks";
+import { audioUploadService } from "@/features/audio-uploads/services";
+import { useAuthStore } from "@/features/auth/store";
+import { isSecretary, isManager, isSystemAdmin } from "@/shared/utils/role";
+import { getMeetingAudioInfo } from "../utils/audio";
+import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { useMeetingMinutes } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
+import { toast } from "sonner";
+
+const PRIORITY_MAP: Record<string, number> = {
+  manager: 1,
+  secretary: 2,
+  participant: 3,
+};
+
+const getParticipantsList = (
+  workspaceData: unknown,
+  meetingMembers: { userId: string; meetingRole?: string | null; user?: { fullName?: string; email?: string; profilePicture?: string; avatar?: string } }[]
+): ParticipantItem[] => {
+  const ws = workspaceData as { workspaceUsers?: { userId: string; workspaceRole: string; user?: { fullName?: string; email?: string; profilePicture?: string; avatar?: string } }[] } | undefined;
+  const wsUsers = ws?.workspaceUsers || [];
+
+  const meetingMemberMap = new Map<string, (typeof meetingMembers)[0]>();
+  meetingMembers.forEach((mu) => {
+    meetingMemberMap.set(mu.userId, mu);
+  });
+
+  const getRole = (userId: string, wsRole: string) => {
+    const assigned = meetingMemberMap.get(userId);
+    if (assigned?.meetingRole) {
+      return assigned.meetingRole;
+    }
+    if (wsRole === "Mana" || wsRole === "admin") {
+      return "Quản trị viên (Admin)";
+    }
+    return "Thành viên";
+  };
+
+  let list: ParticipantItem[];
+
+  if (wsUsers.length > 0) {
+    list = wsUsers.map((wu) => {
+      const userObj = wu.user;
+      const name = userObj?.fullName || userObj?.email || "Thành viên";
+      const roleLabel = getRole(wu.userId, wu.workspaceRole);
+
+      return {
+        id: wu.userId,
+        name,
+        role: roleLabel,
+        email: userObj?.email,
+        avatarUrl: userObj?.profilePicture || userObj?.avatar,
+      };
+    });
+  } else {
+    list = meetingMembers.map((mu) => {
+      const userObj = mu.user;
+      const name = userObj?.fullName || userObj?.email || "Thành viên";
+
+      return {
+        id: mu.userId,
+        name,
+        role: mu.meetingRole || "Participant",
+        email: userObj?.email,
+        avatarUrl: userObj?.profilePicture || userObj?.avatar,
+      };
+    });
+  }
+
+  return [...list].sort((a, b) => {
+    const pA = PRIORITY_MAP[a.role.toLowerCase()] || 99;
+    const pB = PRIORITY_MAP[b.role.toLowerCase()] || 99;
+    return pA - pB;
+  });
+};
+
+export default function MeetingDetailPage() {
+  const { meetingId, id, workspaceId } = useParams<{
+    meetingId?: string;
+    id?: string;
+    workspaceId?: string;
+  }>();
+  const currentMeetingId = meetingId || id || "";
+
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const isAdminPath = location.pathname.startsWith("/admin");
+
+  const [currentStep, setCurrentStep] = useState<WorkflowStep>(1);
+  const [isAiComplete, setIsAiComplete] = useState(false);
+  const [isManageUsersOpen, setIsManageUsersOpen] = useState(false);
+
+  // User Auth & Meeting Role Verification
+  const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
+  const currentUserSystemRole = useAuthStore((s) => s.role);
+
+  // Queries
+  const { data: meetingDetail, isLoading: isLoadingMeeting } =
+    useMeetingRecordDetail(currentMeetingId);
+  const { data: meetingUsersData } = useMeetingRecordUsers(currentMeetingId);
+  const { data: voiceSamples } = useVoiceSamples();
+  const { data: allMeetingMinutes } = useMeetingMinutes();
+
+  // Extract structured audio info from meetingDetail (presigned audioUrl, storage, etc.)
+  const audioInfo = useMemo(() => getMeetingAudioInfo(meetingDetail), [meetingDetail]);
+
+  const meetingMembers = useMemo(() => {
+    return (
+      meetingUsersData?.meetingUsers ||
+      meetingDetail?.meetingUsers ||
+      []
+    );
+  }, [meetingUsersData, meetingDetail]);
+
+  // Determine current user's role in this meeting
+  const currentUserMeetingMember = useMemo(() => {
+    if (!currentUserId || meetingMembers.length === 0) return null;
+    return meetingMembers.find(
+      (m) => String(m.userId) === String(currentUserId)
+    );
+  }, [currentUserId, meetingMembers]);
+
+  const currentUserMeetingRole = currentUserMeetingMember?.meetingRole || null;
+  const isUserSecretary = isSecretary(currentUserMeetingRole);
+  const isUserManager =
+    !isUserSecretary &&
+    (isManager(currentUserMeetingRole) ||
+      (meetingDetail?.creatorId && String(meetingDetail.creatorId) === String(currentUserId)) ||
+      isSystemAdmin(currentUserSystemRole));
+  const canUpload = isUserSecretary || isSystemAdmin(currentUserSystemRole);
+
+  // Find assigned secretary name if present
+  const secretaryMember = useMemo(() => {
+    return meetingMembers.find((m) => isSecretary(m.meetingRole));
+  }, [meetingMembers]);
+
+  const secretaryName = useMemo(() => {
+    if (!secretaryMember) return null;
+    return (
+      secretaryMember.user?.fullName ||
+      secretaryMember.user?.email ||
+      "Thư ký đã phân công"
+    );
+  }, [secretaryMember]);
+
+  const targetWorkspaceId =
+    workspaceId || meetingDetail?.workspaceId || meetingDetail?.workspace?.id || "";
+
+  const { data: workspaceData } =
+    useWorkspaceDetail(targetWorkspaceId);
+
+  // Extract participants: STRICTLY from current workspace, with meeting role if assigned!
+  const participants: ParticipantItem[] = useMemo(() => {
+    return getParticipantsList(workspaceData, meetingMembers);
+  }, [workspaceData, meetingMembers]);
+
+  // Audio Upload & AI Analysis State
+  const [isAudioUploaded, setIsAudioUploaded] = useState(false);
+  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadMessage, setUploadMessage] = useState("");
+  const [uploadStage, setUploadStage] = useState("");
+  const [audioUploadId, setAudioUploadId] = useState<string>("");
+
+  const activeAudioUploadId = useMemo(() => {
+    if (audioUploadId) return audioUploadId;
+    if (audioInfo.latestUploadId) return audioInfo.latestUploadId;
+    const detail = meetingDetail as Record<string, unknown> | undefined;
+    if (detail?.audioUploadId) return String(detail.audioUploadId);
+    if (detail?.audioUpload && typeof detail.audioUpload === "object" && "id" in detail.audioUpload) {
+      return String((detail.audioUpload as { id: unknown }).id);
+    }
+    if (detail?.audio_upload_id) return String(detail.audio_upload_id);
+    const uploads = Array.isArray(detail?.audioUploads) ? detail.audioUploads : [];
+    if (uploads.length > 0 && uploads[0] && typeof uploads[0] === "object" && "id" in uploads[0]) {
+      return String((uploads[0] as { id: unknown }).id);
+    }
+    return "";
+  }, [audioUploadId, audioInfo.latestUploadId, meetingDetail]);
+
+  const hasMeetingMinutesForThisMeeting = useMemo(() => {
+    if (!allMeetingMinutes || !Array.isArray(allMeetingMinutes)) return false;
+    const targetMeetingId = String(currentMeetingId || "").trim();
+    const targetAudioUploadId = String(activeAudioUploadId || "").trim();
+
+    return allMeetingMinutes.some((m) => {
+      const mMeetingId = String(m.meetingId || m.meeting?.id || "").trim();
+      const mAudioUploadId = String(m.audioUploadId || m.audioUpload?.id || "").trim();
+
+      if (targetMeetingId && mMeetingId && mMeetingId === targetMeetingId) return true;
+      if (targetAudioUploadId && mAudioUploadId && mAudioUploadId === targetAudioUploadId) return true;
+      return false;
+    });
+  }, [allMeetingMinutes, currentMeetingId, activeAudioUploadId]);
+
+  const isStep1Done = Boolean(isAudioUploaded || audioInfo.hasAudio);
+  const isStep2Done = Boolean(
+    isAiComplete ||
+    hasMeetingMinutesForThisMeeting ||
+    currentStep >= 3 ||
+    audioInfo.processingStatus === "completed"
+  );
+
+  const startAnalysis = () => {
+    if (!canUpload) {
+      toast.error(
+        "Quyền truy cập bị từ chối: Chỉ Thư ký cuộc họp (Secretary) mới có quyền tải lên bản ghi âm và bắt đầu xử lý AI!"
+      );
+      return;
+    }
+
+    const rawFile = formData.audioFile?.file;
+    if (!rawFile) {
+      toast.warning("Vui lòng chọn file ghi âm cuộc họp trước khi bấm Tải bản ghi!");
+      return;
+    }
+
+    if (!currentMeetingId) {
+      toast.error("Không tìm thấy thông tin cuộc họp để liên kết file!");
+      return;
+    }
+
+    if (formData.selectedParticipantIds.length === 0) {
+      toast.warning(
+        "Vui lòng chọn ít nhất một người tham gia cuộc họp để AI phân tích giọng nói!"
+      );
+      return;
+    }
+
+    // Kiểm tra xem tất cả người được chọn đã có voice profile chưa
+    if (voiceSamples && Array.isArray(voiceSamples)) {
+      const selectedParts = participants.filter((p) =>
+        formData.selectedParticipantIds.includes(p.id)
+      );
+
+      const missing = selectedParts.filter((p) => {
+        const pId = String(p.id).trim();
+        const pEmail = (p.email || "").trim().toLowerCase();
+
+        return !voiceSamples.some((s) => {
+          if (s.sampleStatus?.toLowerCase() === "deleted") return false;
+          const sUserId = s.userId ? String(s.userId).trim() : "";
+          const sObjUserId = s.user?.id ? String(s.user.id).trim() : "";
+          const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
+          const sSpeakerObjId = s.speaker?.id ? String(s.speaker.id).trim() : "";
+
+          if (
+            (sUserId && sUserId === pId) ||
+            (sObjUserId && sObjUserId === pId) ||
+            (sSpeakerId && sSpeakerId === pId) ||
+            (sSpeakerObjId && sSpeakerObjId === pId)
+          ) {
+            return true;
+          }
+
+          if (pEmail) {
+            const sEmail = (s.user?.email || s.speaker?.email || "").trim().toLowerCase();
+            if (sEmail && sEmail === pEmail) {
+              return true;
+            }
+          }
+
+          return false;
+        });
+      });
+
+      if (missing.length > 0) {
+        const missingNames = missing.map((m) => m.name).join(", ");
+        toast.error(
+          `Không thể tải lên: Có ${missing.length} người tham gia chưa có mẫu giọng nói (Voice Profile): ${missingNames}. Vui lòng tạo mẫu giọng cho họ hoặc bỏ chọn trước khi tiếp tục!`
+        );
+        return;
+      }
+    }
+
+    // Keep user on Step 1 while uploading and processing with real SSE!
+    setIsUploadingAudio(true);
+    setUploadProgress(0);
+    setUploadMessage("Bắt đầu xử lý file ghi âm...");
+    setUploadStage("start");
+
+    audioUploadService
+      .uploadWithSSE({
+        file: rawFile,
+        meetingId: currentMeetingId,
+        onProgress: (p, msg, stage) => {
+          setUploadProgress(p);
+          if (msg) setUploadMessage(msg);
+          if (stage) setUploadStage(stage);
+        },
+        onMessage: (data) => {
+          console.log("Audio Upload SSE data:", data);
+        },
+        onComplete: (completedData: unknown) => {
+          const comp = completedData as Record<string, unknown> | undefined;
+          const compData = comp?.data as Record<string, unknown> | undefined;
+          const compAudio = (compData?.audioUpload || comp?.audioUpload) as Record<string, unknown> | undefined;
+          const id =
+            compAudio?.id ||
+            compData?.audioUploadId ||
+            comp?.audioUploadId ||
+            compData?.id ||
+            comp?.id ||
+            "";
+          if (id) {
+            setAudioUploadId(String(id));
+          }
+          setIsUploadingAudio(false);
+          setIsAudioUploaded(true);
+          setUploadProgress(100);
+          const successMsg =
+            String(compData?.message || comp?.message || "Đã upload audio và gửi task lên RabbitMQ. AI đang xử lý ngầm và sẵn sàng để phân tích.");
+          setUploadMessage(successMsg);
+          toast.success("Tải lên bản ghi thành công! Nhấn 'Chuyển sang bước Phân tích AI' để tiếp tục.");
+
+          // Invalidate cache to refetch updated meeting detail with presigned audioUrl
+          queryClient.invalidateQueries({
+            queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(currentMeetingId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: QUERY_KEYS.MEETING_RECORDS,
+          });
+          if (targetWorkspaceId) {
+            queryClient.invalidateQueries({
+              queryKey: QUERY_KEYS.WORKSPACE_MEETING_RECORDS(targetWorkspaceId),
+            });
+          }
+        },
+        onError: (err: unknown) => {
+          console.error("Audio upload error:", err);
+          setIsUploadingAudio(false);
+          const msg = (err instanceof Error ? err.message : (err as { message?: string })?.message) || "Tải lên bản ghi thất bại. Vui lòng thử lại!";
+          toast.error(msg);
+        },
+      })
+      .catch((err) => {
+        console.error("Upload stream failure:", err);
+        setIsUploadingAudio(false);
+      });
+  };
+
+  const handleStepChange = (targetStep: WorkflowStep) => {
+    if (targetStep > 1 && !isAudioUploaded && !audioInfo.hasAudio) {
+      toast.warning(
+        "Vui lòng tải lên file ghi âm cuộc họp trước khi chuyển sang bước tiếp theo!"
+      );
+      return;
+    }
+    setCurrentStep(targetStep);
+  };
+
+  // Step 1 Form Data
+  const [formData, setFormData] = useState<Step1FormData>({
+    title: "",
+    date: "",
+    workspaceName: "",
+    startTime: "10:00",
+    description: "",
+    audioFile: null,
+    selectedParticipantIds: [],
+  });
+
+  // Sync original meeting record details & audio into form during render
+  const [prevMeetingDetail, setPrevMeetingDetail] = useState(meetingDetail);
+  if (meetingDetail && meetingDetail !== prevMeetingDetail) {
+    setPrevMeetingDetail(meetingDetail);
+    const scheduled = meetingDetail.scheduledStart
+      ? new Date(meetingDetail.scheduledStart)
+      : null;
+
+    // Reliable local YYYY-MM-DD format
+    const dateStr = scheduled ? scheduled.toLocaleDateString("en-CA") : "";
+    const startHours = scheduled ? String(scheduled.getHours()).padStart(2, "0") : "10";
+    const startMinutes = scheduled ? String(scheduled.getMinutes()).padStart(2, "0") : "00";
+    const startTimeStr = `${startHours}:${startMinutes}`;
+
+    const wsName = workspaceData?.name || meetingDetail.workspace?.name || "";
+
+    setFormData((prev) => ({
+      ...prev,
+      title: meetingDetail.title || prev.title,
+      date: dateStr || prev.date,
+      startTime: startTimeStr,
+      description: meetingDetail.description ?? prev.description,
+      workspaceName: wsName || prev.workspaceName,
+      audioFile: prev.audioFile?.file
+        ? prev.audioFile
+        : audioInfo.hasAudio
+        ? {
+            name: audioInfo.fileName || "Bản ghi âm cuộc họp",
+            size: audioInfo.fileSize,
+            duration: audioInfo.formattedDuration,
+          }
+        : prev.audioFile,
+    }));
+  }
+
+  // Sync workspace name when workspace loads
+  const [prevWorkspaceName, setPrevWorkspaceName] = useState(workspaceData?.name);
+  if (workspaceData?.name && workspaceData.name !== prevWorkspaceName) {
+    setPrevWorkspaceName(workspaceData.name);
+    setFormData((prev) => ({
+      ...prev,
+      workspaceName: workspaceData.name,
+    }));
+  }
+
+  // Sync selected participant IDs from meeting users
+  const [prevMembersLen, setPrevMembersLen] = useState(0);
+  if (meetingMembers.length > 0 && meetingMembers.length !== prevMembersLen) {
+    setPrevMembersLen(meetingMembers.length);
+    setFormData((prev) => ({
+      ...prev,
+      selectedParticipantIds: meetingMembers.map((m) => m.userId),
+    }));
+  }
+
+  // Sync audio uploaded status
+  const [prevHasAudio, setPrevHasAudio] = useState(audioInfo.hasAudio);
+  if (audioInfo.hasAudio && !prevHasAudio) {
+    setPrevHasAudio(true);
+    setIsAudioUploaded(true);
+    if (audioInfo.latestUploadId) {
+      setAudioUploadId(audioInfo.latestUploadId);
+    }
+  }
+
+
+  const backUrl = targetWorkspaceId
+    ? isAdminPath
+      ? `/admin/workspaces/${targetWorkspaceId}`
+      : `/workspaces/${targetWorkspaceId}`
+    : isAdminPath
+    ? "/admin/workspaces"
+    : "/workspaces";
+
+  const isLoading = isLoadingMeeting && !meetingDetail;
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto animate-in fade-in duration-200">
+      {/* Top Header & Navigation */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/70">
+        <div className="space-y-1">
+          <Link
+            to={backUrl}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group mb-0.5"
+          >
+            <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
+            <span>
+              Quay lại Không gian làm việc
+              {formData.workspaceName ? ` (${formData.workspaceName})` : ""}
+            </span>
+          </Link>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {formData.title || "Chi Tiết Cuộc Họp"}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Quy trình 3 bước xử lý: Tải file ghi âm • Phân tích AI sinh trắc học • Thẩm định và duyệt biên bản.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {currentUserMeetingRole ? (
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border ${
+                isUserSecretary
+                  ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                  : currentUserMeetingRole.toLowerCase() === "manager"
+                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                  : "bg-muted text-muted-foreground border-border"
+              }`}
+            >
+              <span>Vai trò: {currentUserMeetingRole}</span>
+              {isUserSecretary && <span>(Được quyền Up)</span>}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+              Chưa tham gia cuộc họp
+            </span>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsManageUsersOpen(true)}
+            className="text-xs font-semibold rounded-xl gap-1.5"
+            title="Quản lý thành viên & phân công Thư ký"
+          >
+            <UserPlus className="size-3.5" />
+            <span>Thành viên</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(backUrl)}
+            className="text-xs font-semibold rounded-xl"
+          >
+            Hủy thao tác
+          </Button>
+        </div>
+      </div>
+
+      {/* Stepper (3 Steps matching Screenshots) */}
+      <MeetingWorkflowStepper
+        currentStep={currentStep}
+        onStepChange={handleStepChange}
+        isAudioUploaded={isStep1Done}
+        isAiComplete={isStep2Done}
+      />
+
+      {/* Loading state for initial meeting record fetch */}
+      {isLoading && (
+        <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="size-6 animate-spin text-primary" />
+          <span>Đang tải thông tin cuộc họp...</span>
+        </div>
+      )}
+
+      {/* ================= STEP 1: TẢI FILE GHI ÂM (IMAGE 1) ================= */}
+      {currentStep === 1 && !isLoading && (
+        <Step1Upload
+          formData={formData}
+          setFormData={setFormData}
+          availableParticipants={participants}
+          onStartAnalysis={startAnalysis}
+          canUpload={canUpload}
+          userMeetingRole={currentUserMeetingRole}
+          secretaryName={secretaryName}
+          onOpenManageUsers={() => setIsManageUsersOpen(true)}
+          isUploading={isUploadingAudio}
+          uploadProgress={uploadProgress}
+          uploadMessage={uploadMessage}
+          uploadStage={uploadStage}
+          isAudioUploaded={isStep1Done}
+          onGoToStep2={() => setCurrentStep(2)}
+          audioInfo={audioInfo}
+          audioUrl={audioInfo.audioUrl}
+        />
+      )}
+
+      {/* ================= STEP 2: PHÂN TÍCH AI (IMAGE 2 & IMAGE 3) ================= */}
+      {currentStep === 2 && (
+        <Step2AiAnalysis
+          meetingTitle={formData.title}
+          audioFileName={formData.audioFile?.name || audioInfo.fileName || "reviewNhomLan1.wav"}
+          audioUploadId={activeAudioUploadId}
+          onBackToStep1={() => setCurrentStep(1)}
+          isInitialComplete={isStep2Done}
+          autoStart={!isStep2Done}
+          onGoToReview={() => {
+            setIsAiComplete(true);
+            setCurrentStep(3);
+          }}
+        />
+      )}
+
+      {/* ================= STEP 3: THẨM ĐỊNH & DUYỆT (IMAGE 4) ================= */}
+      {currentStep === 3 && (
+        <Step3ReviewApprove
+          meetingId={currentMeetingId}
+          meetingTitle={formData.title}
+          audioFileName={formData.audioFile?.name || audioInfo.fileName || "reviewNhomLan1.wav"}
+          workspaceName={formData.workspaceName}
+          audioUrl={audioInfo.audioUrl}
+          durationSeconds={audioInfo.durationSeconds}
+          audioUploadId={activeAudioUploadId}
+          participants={participants}
+          userMeetingRole={currentUserMeetingRole}
+          isSecretary={isUserSecretary}
+          isManager={isUserManager}
+        />
+      )}
+
+      {/* Manage Members Modal */}
+      <AddMeetingRecordUserModal
+        meetingRecordId={currentMeetingId}
+        meetingTitle={formData.title}
+        workspaceId={targetWorkspaceId}
+        open={isManageUsersOpen}
+        onOpenChange={setIsManageUsersOpen}
+      />
+    </div>
+  );
+}

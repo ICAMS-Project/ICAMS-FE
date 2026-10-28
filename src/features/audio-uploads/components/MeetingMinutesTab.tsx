@@ -29,7 +29,10 @@ export function MeetingMinutesTab({ upload, isCompleted }: MeetingMinutesTabProp
     );
   }
 
-  const relatedMinutes = minutes?.filter((m) => m.audioUploadId === upload.id) || [];
+  const relatedMinutes =
+    minutes?.filter(
+      (m) => String(m.audioUploadId || "").trim() === String(upload.id || "").trim()
+    ) || [];
   const latestMinute = relatedMinutes.length > 0 ? relatedMinutes[relatedMinutes.length - 1] : null;
 
   if (!latestMinute) {
@@ -133,7 +136,7 @@ export function MeetingMinutesTab({ upload, isCompleted }: MeetingMinutesTabProp
                 {decisionsList.length > 0 ? decisionsList.map((decision, idx) => (
                   <div key={idx} className="flex items-center gap-3 bg-muted/10 border border-border rounded-xl px-4 py-3 text-sm text-foreground group shadow-sm transition-colors hover:bg-muted/30">
                     <Check className="size-4 text-green-600 shrink-0" />
-                    <span className="flex-1">{decision.replace(/^[-\*]\s*/, '')}</span>
+                    <span className="flex-1">{decision.replace(/^[-*]\s*/, '')}</span>
                     <button className="text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
                       <X className="size-4" />
                     </button>
@@ -158,7 +161,7 @@ export function MeetingMinutesTab({ upload, isCompleted }: MeetingMinutesTabProp
                 {conclusionsList.length > 0 ? conclusionsList.map((conclusion, idx) => (
                   <div key={idx} className="flex items-center gap-3 bg-muted/10 border border-border rounded-xl px-4 py-3 text-sm text-foreground group shadow-sm transition-colors hover:bg-muted/30">
                     <div className="size-1.5 rounded-full bg-primary shrink-0" />
-                    <span className="flex-1">{conclusion.replace(/^[-\*]\s*/, '')}</span>
+                    <span className="flex-1">{conclusion.replace(/^[-*]\s*/, '')}</span>
                     <button className="text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
                       <X className="size-4" />
                     </button>

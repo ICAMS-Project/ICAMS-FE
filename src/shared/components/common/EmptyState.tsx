@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/shared/i18n";
 
 interface EmptyStateProps {
   title?: string;
@@ -8,11 +9,15 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({
-  title = "Không có dữ liệu",
-  description = "Chưa có dữ liệu nào để hiển thị.",
+  title,
+  description,
   className,
   children,
 }: EmptyStateProps) {
+  const { t } = useTranslation();
+  const displayTitle = title || t("common.empty");
+  const displayDesc = description || t("common.noData");
+
   return (
     <div
       className={cn(
@@ -35,9 +40,9 @@ export function EmptyState({
           />
         </svg>
       </div>
-      <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+      <h3 className="text-lg font-semibold text-foreground">{displayTitle}</h3>
       <p className="mt-1 text-sm text-muted-foreground max-w-sm">
-        {description}
+        {displayDesc}
       </p>
       {children && <div className="mt-4">{children}</div>}
     </div>

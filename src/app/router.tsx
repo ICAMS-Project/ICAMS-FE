@@ -1,23 +1,32 @@
 import LoginPage from "@/features/auth/pages/LoginPage";
 import NotFoundPage from "@/features/auth/pages/NotFoundPage";
 import RegisterPage from "@/features/auth/pages/RegisterPage";
+import ForgotPasswordPage from "@/features/auth/pages/ForgotPasswordPage";
+import ProfilePage from "@/features/auth/pages/ProfilePage";
 import UnauthorizedPage from "@/features/auth/pages/UnauthorizedPage";
 import HomePage from "@/features/landing/pages/HomePage";
 import { GuestRoute } from "@/shared/components/common/GuestRoute";
 import { UserLayout } from "@/shared/layouts/UserLayout";
 import { PublicLayout } from "@/shared/layouts/PublicLayout";
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
-import ManageSpeakerList from "@/features/speakers/pages/ManageSpeakerList";
-import ManageSpeakerCreate from "@/features/speakers/pages/ManageSpeakerCreate";
-import ManageSpeakerEdit from "@/features/speakers/pages/ManageSpeakerEdit";
 import ManageVoiceSampleList from "@/features/voice-samples/pages/ManageVoiceSampleList";
 import ManageVoiceSampleUpload from "@/features/voice-samples/pages/ManageVoiceSampleUpload";
 import ManageAudioUploadList from "@/features/audio-uploads/pages/ManageAudioUploadList";
-import ManageAudioUploadCreate from "@/features/audio-uploads/pages/ManageAudioUploadCreate";
-import AudioUploadDetail from "@/features/audio-uploads/pages/AudioUploadDetail";
 import ManageAudioSegmentList from "@/features/audio-segments/pages/ManageAudioSegmentList";
 import ManageTranscriptList from "@/features/transcripts/pages/ManageTranscriptList";
+import { AdminLayout } from "@/shared/layouts/AdminLayout";
+import AdminDashboardPage from "@/features/admin/pages/AdminDashboardPage";
+import AdminUsersPage from "@/features/admin/pages/AdminUsersPage";
+import AdminRolesPage from "@/features/admin/pages/AdminRolesPage";
+import AdminLogsPage from "@/features/admin/pages/AdminLogsPage";
+import AdminSettingsPage from "@/features/admin/pages/AdminSettingsPage";
+import ManageWorkspaceList from "@/features/workspaces/pages/ManageWorkspaceList";
+import WorkspaceDetail from "@/features/workspaces/pages/WorkspaceDetail";
+import { MeetingDetailPage } from "@/features/meeting-records";
+import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
+import { RequestRevisionsPage } from "@/features/request-revisions";
+
 export const router = createBrowserRouter([
   // Public Routes (No Sidebar, has Pill Header)
   {
@@ -40,6 +49,14 @@ export const router = createBrowserRouter([
           </GuestRoute>
         ),
       },
+      {
+        path: "forgot-password",
+        element: (
+          <GuestRoute>
+            <ForgotPasswordPage />
+          </GuestRoute>
+        ),
+      },
       { path: "unauthorized", element: <UnauthorizedPage /> },
     ],
   },
@@ -49,15 +66,36 @@ export const router = createBrowserRouter([
     element: <UserLayout />,
     children: [
       {
+        path: "profile",
+        element: <ProfilePage />,
+      },
+      {
         path: "dashboard",
         element: <div className="p-8 text-2xl font-bold">Dashboard (WIP)</div>, // Placeholder for actual dashboard
       },
       {
-        path: "speakers",
+        path: "workspaces",
         children: [
-          { index: true, element: <ManageSpeakerList /> },
-          { path: "create", element: <ManageSpeakerCreate /> },
-          { path: ":id/edit", element: <ManageSpeakerEdit /> },
+          { index: true, element: <ManageWorkspaceList /> },
+          { path: ":id", element: <WorkspaceDetail /> },
+          { path: ":workspaceId/meetings/:meetingId", element: <MeetingDetailPage /> },
+        ],
+      },
+      {
+        path: "meetings",
+        children: [
+          { path: ":meetingId", element: <MeetingDetailPage /> },
+        ],
+      },
+      {
+        path: "speakers",
+        element: <Navigate to="/voice-samples" replace />,
+      },
+      {
+        path: "profiles",
+        children: [
+          { index: true, element: <ManageVoiceSampleList /> },
+          { path: "upload", element: <ManageVoiceSampleUpload /> },
         ],
       },
       {
@@ -69,11 +107,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "audio-uploads",
-        children: [
-          { index: true, element: <ManageAudioUploadList /> },
-          { path: "upload", element: <ManageAudioUploadCreate /> },
-          { path: ":id", element: <AudioUploadDetail /> },
-        ],
+        element: <Navigate to="/workspaces" replace />,
       },
       {
         path: "audio-segments",
@@ -87,9 +121,74 @@ export const router = createBrowserRouter([
           { index: true, element: <ManageTranscriptList /> },
         ],
       },
+      {
+        path: "tickets",
+        children: [
+          { index: true, element: <TicketRoomsPage /> },
+          { path: ":id", element: <TicketDetailPage /> },
+        ],
+      },
+      {
+        path: "ticket-rooms",
+        element: <Navigate to="/tickets" replace />,
+      },
+      {
+        path: "revisions",
+        element: <RequestRevisionsPage />,
+      },
+      {
+        path: "request-revisions",
+        element: <Navigate to="/revisions" replace />,
+      },
     ],
   },
   
+  // Admin Routes (Exclusive for System Admin)
+  {
+    path: "admin",
+    element: <AdminLayout />,
+    children: [
+      { index: true, element: <AdminDashboardPage /> },
+      { path: "dashboard", element: <AdminDashboardPage /> },
+      { path: "users", element: <AdminUsersPage /> },
+      { path: "roles", element: <AdminRolesPage /> },
+      { path: "logs", element: <AdminLogsPage /> },
+      { path: "settings", element: <AdminSettingsPage /> },
+      {
+        path: "revisions",
+        element: <RequestRevisionsPage />,
+      },
+      {
+        path: "tickets",
+        children: [
+          { index: true, element: <TicketRoomsPage /> },
+          { path: ":id", element: <TicketDetailPage /> },
+        ],
+      },
+      {
+        path: "ticket-rooms",
+        element: <Navigate to="/admin/tickets" replace />,
+      },
+      {
+        path: "workspaces",
+        children: [
+          { index: true, element: <ManageWorkspaceList /> },
+          { path: ":id", element: <WorkspaceDetail /> },
+          { path: ":workspaceId/meetings/:meetingId", element: <MeetingDetailPage /> },
+        ],
+      },
+      {
+        path: "meetings",
+        children: [
+          { path: ":meetingId", element: <MeetingDetailPage /> },
+        ],
+      },
+      { path: "voice-models", element: <ManageVoiceSampleList /> },
+      { path: "voice-models/upload", element: <ManageVoiceSampleUpload /> },
+      { path: "audio-pipeline", element: <ManageAudioUploadList /> },
+    ],
+  },
+
   // 404 fallback
   { path: "*", element: <NotFoundPage /> },
 ]);

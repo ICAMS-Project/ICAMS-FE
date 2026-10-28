@@ -11,17 +11,31 @@ export interface StorageObject {
 }
 
 export interface AudioUpload {
-  id: number;
-  storageObjectId: number;
-  storageObject: StorageObject;
-  durationSeconds: number;
-  processingStatus: string;
-  uploadedAt: string;
-  url: string;
+  id: string | number;
+  storageObjectId?: string | number;
+  storageObject?: StorageObject;
+  durationSeconds?: number;
+  processingStatus?: string;
+  uploadedAt?: string;
+  url?: string;
+  meetingId?: string;
 }
 
 export type AudioUploadListResponse = AudioUpload[];
 
 export interface UploadAudioMeetingDto {
   file: File;
+  meetingId?: string;
+}
+
+export interface UploadAudioProgressEvent {
+  progress?: number;
+  percentage?: number;
+  percent?: number;
+  message?: string;
+  step?: number;
+  stage?: string;
+  status?: string;
+  isComplete?: boolean;
+  data?: unknown;
 }

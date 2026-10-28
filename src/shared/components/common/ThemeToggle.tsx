@@ -2,19 +2,22 @@ import { Moon, Sun } from "lucide-react";
 
 import { Button } from "@/shared/components/ui/button";
 import { useThemeStore } from "@/app/store";
+import { useTranslation } from "@/shared/i18n";
 
 /**
  * Nút bật/tắt Dark Mode.
  */
 export function ThemeToggle() {
   const { theme, toggleTheme } = useThemeStore();
+  const { t } = useTranslation();
 
   return (
     <Button
       variant="ghost"
       size="icon"
       onClick={toggleTheme}
-      aria-label="Chuyển đổi giao diện sáng/tối"
+      title={theme === "light" ? t("theme.switchToDark") : t("theme.switchToLight")}
+      aria-label={theme === "light" ? t("theme.switchToDark") : t("theme.switchToLight")}
     >
       {theme === "light" ? (
         <Moon className="h-5 w-5" />

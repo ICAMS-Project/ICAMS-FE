@@ -1,0 +1,2378 @@
+import React, { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  ShieldCheck,
+  AlertCircle,
+  CheckCircle2,
+  FileDown,
+  Mail,
+  Play,
+  Pause,
+  RotateCcw,
+  Volume2,
+  Search,
+  Check,
+  Loader2,
+  FileText,
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Save,
+  FileEdit,
+  Clock,
+} from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { toast } from "sonner";
+
+import { MeetingAudioPlayer } from "../MeetingAudioPlayer";
+
+import { useTranscripts } from "@/features/transcripts/hooks/useTranscripts";
+import {
+  useAudioSegments,
+  useAudioSegmentsByUpload,
+} from "@/features/audio-segments/hooks/useAudioSegments";
+import type { AudioSegment } from "@/features/audio-segments/types";
+import type { ParticipantItem } from "./Step1Upload";
+import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import {
+  useMeetingMinutes,
+  useMeetingMinuteDetail,
+  useUpdateMeetingMinute,
+} from "@/features/meeting-minutes/hooks/useMeetingMinutes";
+import type { UpdateMeetingMinuteDto } from "@/features/meeting-minutes/types";
+import {
+  MeetingRevisionsCard,
+  CreateRevisionModal,
+} from "@/features/request-revisions";
+import { useAuthStore } from "@/features/auth/store";
+import { useMeetingRecordUsers } from "@/features/meeting-records/hooks";
+import { isSecretary, isManager, isSystemAdmin } from "@/shared/utils/role";
+import { exportMeetingMinutesToPdf } from "../../utils/exportPdf";
+
+export interface ActionItem {
+  id: string;
+  task: string;
+  assigneeName: string;
+  dueDate: string;
+  completed: boolean;
+}
+
+export interface MeetingMinutesData {
+  executiveSummary: string;
+  keyDiscussions: string[];
+  keyDecisions: string[];
+  actionItems: ActionItem[];
+  isApproved: boolean;
+  approvedBy?: string;
+  approvedAt?: string;
+}
+
+const splitPoints = (text?: string): string[] => {
+  if (!text) return [];
+  const cleaned = text.replace(/^"|"$/g, "").trim();
+  if (!cleaned || cleaned.toLowerCase() === "chưa xác định") return [];
+  if (cleaned.includes("\n")) {
+    return cleaned
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+  }
+  const sentences = cleaned
+    .split(/(?<=[.;])\s+(?=[A-ZÀ-Ỹ0-9])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  return sentences.length > 0 ? sentences : [cleaned];
+};
+
+const parseMinuteData = (
+  currentMinute: unknown,
+  participants: ParticipantItem[]
+): MeetingMinutesData => {
+  if (!currentMinute || typeof currentMinute !== "object") {
+    return {
+      executiveSummary: "Chưa có bản thảo biên bản cuộc họp nào cho cuộc họp này. Vui lòng hoàn thành phân tích AI ở Bước 2 để tạo biên bản tự động.",
+      keyDiscussions: [],
+      keyDecisions: [],
+      actionItems: [],
+      isApproved: false,
+    };
+  }
+
+  const m = currentMinute as Record<string, unknown>;
+  const decisions = splitPoints(typeof m.keyDecisions === "string" ? m.keyDecisions : undefined);
+  const discussions = splitPoints(typeof m.conclusions === "string" ? m.conclusions : undefined);
+
+  const rawActionItems = (m.actionItems || m.action_items || []) as unknown[];
+  let mappedActions: ActionItem[] = [];
+
+  if (Array.isArray(rawActionItems) && rawActionItems.length > 0) {
+    mappedActions = rawActionItems.map((itemUnknown: unknown, idx: number) => {
+      const item = (itemUnknown && typeof itemUnknown === "object" ? itemUnknown : {}) as Record<string, unknown>;
+      return {
+        id: String(item.id || `act-${idx}`),
+        task: String(item.description || item.task || ""),
+        assigneeName: String(item.personResponsible || item.assigneeName || (participants[0]?.name ?? "Thành viên cuộc họp")),
+        dueDate: item.deadline
+          ? new Date(String(item.deadline)).toLocaleDateString("vi-VN")
+          : String(item.dueDate || "Chưa xác định"),
+        completed: item.status === "completed" || Boolean(item.completed),
+      };
+    });
+  } else {
+    const candidateNames: string[] = [];
+    participants.forEach((p) => {
+      if (p.name && !candidateNames.includes(p.name)) candidateNames.push(p.name);
+    });
+    if (typeof m.participants === "string") {
+      const parts = m.participants
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s && !s.includes("-") && isNaN(Number(s)));
+      parts.forEach((p) => {
+        if (!candidateNames.includes(p)) candidateNames.push(p);
+      });
+    }
+    if (candidateNames.length === 0) {
+      candidateNames.push("Thành viên cuộc họp");
+    }
+
+    if (decisions.length > 0) {
+      mappedActions = decisions.map((dec, idx) => {
+        let task = dec.replace(/^[•*.\d\s-]+/, "").trim();
+        if (task.startsWith("Các quyết định chính đã được thống nhất bao gồm việc")) {
+          task = task.replace("Các quyết định chính đã được thống nhất bao gồm việc", "Thực hiện").trim();
+        } else if (task.startsWith("Các quyết định cũng bao gồm việc")) {
+          task = task.replace("Các quyết định cũng bao gồm việc", "Triển khai").trim();
+        } else if (
+          !task.toLowerCase().startsWith("triển khai") &&
+          !task.toLowerCase().startsWith("thực hiện") &&
+          !task.toLowerCase().startsWith("xác định") &&
+          !task.toLowerCase().startsWith("hoàn thiện")
+        ) {
+          task = `Triển khai: ${task}`;
+        }
+
+        const targetDate = new Date();
+        targetDate.setDate(targetDate.getDate() + (idx + 1) * 7);
+
+        return {
+          id: `act-real-${idx}`,
+          task,
+          assigneeName: candidateNames[idx % candidateNames.length],
+          dueDate: targetDate.toLocaleDateString("vi-VN"),
+          completed: false,
+        };
+      });
+    }
+  }
+
+  const isApproved = m.status === "approved" || Boolean(m.isApproved);
+  const approvedBy =
+    typeof m.approvedBy === "string" && m.approvedBy
+      ? m.approvedBy
+      : isApproved
+      ? "Quản lý cuộc họp (Manager)"
+      : undefined;
+  const approvedAt = m.approvedAt
+    ? new Date(String(m.approvedAt)).toLocaleString("vi-VN")
+    : isApproved && m.updatedAt
+    ? new Date(String(m.updatedAt)).toLocaleString("vi-VN")
+    : undefined;
+
+  return {
+    executiveSummary: String(m.summary || ""),
+    keyDiscussions: discussions,
+    keyDecisions: decisions,
+    actionItems: mappedActions,
+    isApproved,
+    approvedBy,
+    approvedAt,
+  };
+};
+
+interface Step3ReviewApproveProps {
+  meetingId?: string;
+  meetingMinuteId?: string;
+  meetingTitle: string;
+  audioFileName?: string;
+  workspaceName?: string;
+  audioUrl?: string | null;
+  durationSeconds?: number;
+  audioUploadId?: string;
+  participants?: ParticipantItem[];
+  userMeetingRole?: string | null;
+  isSecretary?: boolean;
+  isManager?: boolean;
+}
+
+export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
+  meetingId,
+  meetingMinuteId,
+  meetingTitle = "Biên bản cuộc họp",
+  audioFileName = "reviewNhomLan1.wav",
+  workspaceName,
+  audioUrl,
+  durationSeconds = 2545,
+  audioUploadId,
+  participants = [],
+  userMeetingRole: propUserMeetingRole,
+  isSecretary: propIsSecretary,
+  isManager: propIsManager,
+}) => {
+  const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
+  const currentUserSystemRole = useAuthStore((s) => s.role);
+  const { data: meetingUsersData } = useMeetingRecordUsers(meetingId || "");
+
+  const currentUserMeetingMember = React.useMemo(() => {
+    if (!currentUserId || !meetingUsersData?.meetingUsers) return null;
+    return meetingUsersData.meetingUsers.find(
+      (m: any) => String(m.userId) === String(currentUserId)
+    );
+  }, [currentUserId, meetingUsersData]);
+
+  const effectiveRole = propUserMeetingRole ?? currentUserMeetingMember?.meetingRole ?? null;
+  const isUserSecretary = propIsSecretary ?? isSecretary(effectiveRole);
+  const isUserManager =
+    propIsManager !== undefined
+      ? propIsManager
+      : !isUserSecretary && (isManager(effectiveRole) || isSystemAdmin(currentUserSystemRole));
+  const canEditMinutes = isUserSecretary || isUserManager || !effectiveRole;
+
+  const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
+  const { data: allSegments, isLoading: isLoadingAllSegments } = useAudioSegments();
+  const { data: uploadSegments } = useAudioSegmentsByUpload(audioUploadId);
+  const { data: voiceSamples } = useVoiceSamples();
+  const { data: allMeetingMinutes } = useMeetingMinutes();
+
+  const [activeTab, setActiveTab] = useState<
+    "minutes" | "audio_transcript" | "participants" | "overview"
+  >("minutes");
+
+  // Dedicated audio player for playing only the specific clicked utterance/segment
+  const snippetAudioRef = React.useRef<HTMLAudioElement | null>(null);
+  const [playingSnippet, setPlayingSnippet] = useState<{
+    id: string;
+    startTime: number;
+    endTime: number;
+  } | null>(null);
+
+  const handlePlaySnippet = (utt: {
+    id: string;
+    startTime?: number;
+    endTime?: number;
+    segmentUrl?: string;
+  }) => {
+    const audio = snippetAudioRef.current;
+    if (!audio) return;
+
+    // Toggle pause if clicking the one currently playing
+    if (playingSnippet && playingSnippet.id === utt.id) {
+      audio.pause();
+      setPlayingSnippet(null);
+      return;
+    }
+
+    const soundUrl = utt.segmentUrl || audioUrl;
+    if (!soundUrl) {
+      toast.error("Không tìm thấy tệp âm thanh của đoạn này!");
+      return;
+    }
+
+    // Pause any other playing audio in the page so they don't overlap
+    document.querySelectorAll("audio").forEach((a) => {
+      if (a !== audio && !a.paused) {
+        a.pause();
+      }
+    });
+
+    const start = typeof utt.startTime === "number" ? Math.max(0, utt.startTime) : 0;
+    const end =
+      typeof utt.endTime === "number" && utt.endTime > start
+        ? utt.endTime
+        : start + 4;
+
+    if (audio.src !== soundUrl) {
+      audio.src = soundUrl;
+    }
+
+    // If dedicated segment file, it starts at 0. If whole meeting file, start at snippet startTime
+    if (utt.segmentUrl) {
+      audio.currentTime = 0;
+    } else {
+      audio.currentTime = start;
+    }
+
+    setPlayingSnippet({
+      id: utt.id,
+      startTime: start,
+      endTime: end,
+    });
+
+    audio
+      .play()
+      .then(() => {
+        // Snippet started
+      })
+      .catch((err) => {
+        console.warn("Snippet play error:", err);
+        setPlayingSnippet(null);
+      });
+  };
+
+  // Pause snippet player on unmount or tab switch
+  React.useEffect(() => {
+    const audio = snippetAudioRef.current;
+    return () => {
+      if (audio) {
+        audio.pause();
+        setPlayingSnippet(null);
+      }
+    };
+  }, [activeTab]);
+
+  // Minutes State
+  const [minutes, setMinutes] = useState<MeetingMinutesData>({
+    executiveSummary: "Đang tải tóm tắt biên bản cuộc họp từ hệ thống AI...",
+    keyDiscussions: [],
+    keyDecisions: [],
+    actionItems: [],
+    isApproved: false,
+  });
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Selected meeting minute ID (allow user to switch if multiple exist for this meeting)
+  const [selectedMinuteId, setSelectedMinuteId] = useState<string>(() => {
+    return searchParams.get("minuteId") || searchParams.get("minute") || meetingMinuteId || "";
+  });
+
+  // Strictly filter minutes belonging to THIS meeting record
+  const currentMeetingMinutes = React.useMemo(() => {
+    if (!allMeetingMinutes || !Array.isArray(allMeetingMinutes)) return [];
+    const targetMeetingId = String(meetingId || "").trim();
+    const targetAudioUploadId = String(audioUploadId || "").trim();
+
+    return allMeetingMinutes.filter((m) => {
+      const mMeetingId = String(m.meetingId || m.meeting?.id || "").trim();
+      const mAudioUploadId = String(m.audioUploadId || m.audioUpload?.id || "").trim();
+
+      if (targetMeetingId && mMeetingId && mMeetingId === targetMeetingId) return true;
+      if (targetAudioUploadId && mAudioUploadId && mAudioUploadId === targetAudioUploadId) return true;
+      return false;
+    });
+  }, [allMeetingMinutes, meetingId, audioUploadId]);
+
+  // Determine best matching minute from currentMeetingMinutes ONLY
+  const defaultMinute = React.useMemo(() => {
+    if (currentMeetingMinutes.length === 0) {
+      if (meetingMinuteId && allMeetingMinutes && Array.isArray(allMeetingMinutes)) {
+        const found = allMeetingMinutes.find((m) => String(m.id).trim() === meetingMinuteId.trim());
+        if (found) return found;
+      }
+      return null;
+    }
+    if (selectedMinuteId) {
+      const match = currentMeetingMinutes.find((m) => String(m.id).trim() === selectedMinuteId.trim());
+      if (match) return match;
+    }
+    if (meetingMinuteId) {
+      const match = currentMeetingMinutes.find((m) => String(m.id).trim() === meetingMinuteId.trim());
+      if (match) return match;
+    }
+    return currentMeetingMinutes[0];
+  }, [currentMeetingMinutes, allMeetingMinutes, selectedMinuteId, meetingMinuteId]);
+
+  const initialMinuteId = selectedMinuteId || (defaultMinute?.id ? String(defaultMinute.id) : "") || (meetingMinuteId ? String(meetingMinuteId) : "");
+
+  // Fetch full minute details from GET /meeting-minutes/{id} (exactly as executed in Swagger)
+  const { data: detailMinute } = useMeetingMinuteDetail(initialMinuteId);
+
+  const currentMinute = detailMinute || defaultMinute;
+  const activeMinuteId = initialMinuteId || (currentMinute?.id ? String(currentMinute.id) : "");
+
+  const [prevMinute, setPrevMinute] = useState(currentMinute);
+  if (currentMinute !== prevMinute) {
+    setPrevMinute(currentMinute);
+    setMinutes(parseMinuteData(currentMinute, participants));
+  }
+
+  // Audio Player State
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(45);
+  const duration = 2892; // ~48 mins
+  const [volume, setVolume] = useState(80);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [transcriptSearch, setTranscriptSearch] = useState("");
+
+  const formatSeconds = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const secs = Math.floor(sec % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  // Mutation to persist meeting minute changes via PATCH /meeting-minutes/{id} (Image 3)
+  const updateMinuteMutation = useUpdateMeetingMinute();
+
+  // Central function to persist minute changes directly to backend using PATCH /meeting-minutes/{id} (Image 3)
+  const saveMinuteToBackend = async (
+    partialUpdates?: {
+      executiveSummary?: string;
+      keyDiscussions?: string[];
+      keyDecisions?: string[];
+      actionItems?: ActionItem[];
+    },
+    overrideStatus?: string
+  ): Promise<boolean> => {
+    const targetId = activeMinuteId || (currentMinute?.id ? String(currentMinute.id) : "");
+    if (!targetId) {
+      toast.warning("Chưa xác định ID biên bản cuộc họp để lưu xuống cơ sở dữ liệu!");
+      return false;
+    }
+
+    const nextSummary =
+      partialUpdates?.executiveSummary !== undefined
+        ? partialUpdates.executiveSummary
+        : minutes.executiveSummary;
+    const nextDiscussions =
+      partialUpdates?.keyDiscussions !== undefined
+        ? partialUpdates.keyDiscussions
+        : minutes.keyDiscussions;
+    const nextDecisions =
+      partialUpdates?.keyDecisions !== undefined
+        ? partialUpdates.keyDecisions
+        : minutes.keyDecisions;
+    const nextActions =
+      partialUpdates?.actionItems !== undefined
+        ? partialUpdates.actionItems
+        : minutes.actionItems;
+    const nextStatus =
+      overrideStatus || (minutes.isApproved ? "approved" : "active");
+
+    const payload: UpdateMeetingMinuteDto = {
+      title: currentMinute?.title || meetingTitle || "Biên bản cuộc họp",
+      summary: nextSummary,
+      conclusions: nextDiscussions.join("\n"),
+      keyDecisions: nextDecisions.join("\n"),
+      status: nextStatus,
+      participants:
+        typeof currentMinute?.participants === "string"
+          ? currentMinute.participants
+          : participants.map((p) => p.name).join(", "),
+      audioUploadId: currentMinute?.audioUploadId || (audioUploadId ? String(audioUploadId) : undefined),
+      meetingId: currentMinute?.meetingId || (meetingId ? String(meetingId) : undefined),
+      version: currentMinute?.version || 1,
+    };
+
+    if (nextActions && nextActions.length > 0) {
+      payload.actionItems = nextActions.map((act) => ({
+        id: String(act.id).startsWith("act-") ? undefined : act.id,
+        description: act.task,
+        personResponsible: act.assigneeName,
+        deadline: act.dueDate,
+        status: act.completed ? "completed" : "pending",
+      })) as any;
+    }
+
+    try {
+      await updateMinuteMutation.mutateAsync({
+        id: targetId,
+        data: payload,
+      });
+      return true;
+    } catch (err: any) {
+      // If 400 Bad Request happens because actionItems is not in backend DTO, retry with Swagger Image 3 schema
+      if (err?.response?.status === 400 && payload.actionItems) {
+        try {
+          const fallbackPayload = { ...payload };
+          delete fallbackPayload.actionItems;
+          await updateMinuteMutation.mutateAsync({
+            id: targetId,
+            data: fallbackPayload,
+          });
+          return true;
+        } catch (fallbackErr) {
+          console.error("Lỗi lưu biên bản (fallback):", fallbackErr);
+          toast.error("Không thể lưu biên bản xuống hệ thống!");
+          return false;
+        }
+      }
+      console.error("Lỗi lưu biên bản:", err);
+      toast.error("Không thể lưu biên bản xuống hệ thống!");
+      return false;
+    }
+  };
+
+  // Approval Handlers: Only Manager / Admin can approve
+  const handleApprove = async () => {
+    try {
+      const ok = await saveMinuteToBackend(undefined, "approved");
+      if (ok) {
+        setMinutes((prev) => ({
+          ...prev,
+          isApproved: true,
+          approvedBy: "Quản lý cuộc họp (Manager)",
+          approvedAt: new Date().toLocaleString("vi-VN"),
+        }));
+        toast.success("Phê duyệt biên bản cuộc họp thành công!");
+      }
+    } catch (err) {
+      console.error("Lỗi phê duyệt:", err);
+      toast.error("Không thể phê duyệt biên bản cuộc họp!");
+    }
+  };
+
+  const [isRevisionModalOpen, setIsRevisionModalOpen] = useState(false);
+
+  const handleRequestRevision = () => {
+    setIsRevisionModalOpen(true);
+  };
+
+  // PDF Export State & Handler
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const handleExportPdf = async () => {
+    try {
+      setIsExportingPdf(true);
+      toast.info("Đang xử lý và tạo tệp PDF biên bản cuộc họp...");
+      const secretaryPerson = (participants || []).find((p) =>
+        p && typeof p.role === "string" && (p.role.toLowerCase().includes("thư ký") || p.role.toLowerCase().includes("secretary"))
+      );
+
+      await exportMeetingMinutesToPdf({
+        meetingTitle,
+        workspaceName,
+        minutes,
+        participants,
+        approvedBy: minutes.approvedBy,
+        approvedAt: minutes.approvedAt,
+        secretaryName: secretaryPerson?.name,
+      });
+      toast.success("Đã xuất và tải tệp PDF biên bản cuộc họp thành công!");
+    } catch (err: any) {
+      console.error("Lỗi xuất PDF:", err);
+      toast.error(`Có lỗi xảy ra khi tạo tệp PDF: ${err?.message || "Vui lòng thử lại!"}`);
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  // 1. Executive Summary inline editing
+  const [isEditingSummary, setIsEditingSummary] = useState(false);
+  const [editSummaryText, setEditSummaryText] = useState("");
+
+  const handleSaveSummary = async () => {
+    const newSummary = editSummaryText.trim();
+    setMinutes((prev) => ({
+      ...prev,
+      executiveSummary: newSummary,
+    }));
+    setIsEditingSummary(false);
+    await saveMinuteToBackend({ executiveSummary: newSummary });
+  };
+
+  // 2. Key Discussions inline editing & adding
+  const [isAddingDiscussion, setIsAddingDiscussion] = useState(false);
+  const [newDiscussionText, setNewDiscussionText] = useState("");
+  const [editingDiscussionIndex, setEditingDiscussionIndex] = useState<number | null>(null);
+  const [editingDiscussionText, setEditingDiscussionText] = useState("");
+
+  const handleStartAddDiscussion = () => {
+    setIsAddingDiscussion(true);
+    setNewDiscussionText("");
+  };
+
+  const handleSaveNewDiscussion = async () => {
+    if (!newDiscussionText.trim()) {
+      toast.warning("Vui lòng nhập nội dung ý kiến thảo luận!");
+      return;
+    }
+    const newDiscussions = [...minutes.keyDiscussions, newDiscussionText.trim()];
+    setMinutes((prev) => ({
+      ...prev,
+      keyDiscussions: newDiscussions,
+    }));
+    setNewDiscussionText("");
+    setIsAddingDiscussion(false);
+    await saveMinuteToBackend({ keyDiscussions: newDiscussions });
+  };
+
+  const handleStartEditDiscussion = (index: number, currentText: string) => {
+    setEditingDiscussionIndex(index);
+    setEditingDiscussionText(currentText);
+  };
+
+  const handleSaveEditDiscussion = async (index: number) => {
+    if (!editingDiscussionText.trim()) {
+      toast.warning("Nội dung không được để trống!");
+      return;
+    }
+    const newDiscussions = minutes.keyDiscussions.map((d, i) =>
+      i === index ? editingDiscussionText.trim() : d
+    );
+    setMinutes((prev) => ({
+      ...prev,
+      keyDiscussions: newDiscussions,
+    }));
+    setEditingDiscussionIndex(null);
+    await saveMinuteToBackend({ keyDiscussions: newDiscussions });
+  };
+
+  const handleDeleteDiscussion = async (index: number) => {
+    const newDiscussions = minutes.keyDiscussions.filter((_, i) => i !== index);
+    setMinutes((prev) => ({
+      ...prev,
+      keyDiscussions: newDiscussions,
+    }));
+    await saveMinuteToBackend({ keyDiscussions: newDiscussions });
+  };
+
+  // 3. Key Decisions inline editing & adding
+  const [isAddingDecision, setIsAddingDecision] = useState(false);
+  const [newDecisionText, setNewDecisionText] = useState("");
+  const [editingDecisionIndex, setEditingDecisionIndex] = useState<number | null>(null);
+  const [editingDecisionText, setEditingDecisionText] = useState("");
+
+  const handleStartAddDecision = () => {
+    setIsAddingDecision(true);
+    setNewDecisionText("");
+  };
+
+  const handleSaveNewDecision = async () => {
+    if (!newDecisionText.trim()) {
+      toast.warning("Vui lòng nhập nội dung quyết định!");
+      return;
+    }
+    const newDecisions = [...minutes.keyDecisions, newDecisionText.trim()];
+    setMinutes((prev) => ({
+      ...prev,
+      keyDecisions: newDecisions,
+    }));
+    setNewDecisionText("");
+    setIsAddingDecision(false);
+    await saveMinuteToBackend({ keyDecisions: newDecisions });
+  };
+
+  const handleStartEditDecision = (index: number, currentText: string) => {
+    setEditingDecisionIndex(index);
+    setEditingDecisionText(currentText);
+  };
+
+  const handleSaveEditDecision = async (index: number) => {
+    if (!editingDecisionText.trim()) {
+      toast.warning("Nội dung quyết định không được để trống!");
+      return;
+    }
+    const newDecisions = minutes.keyDecisions.map((d, i) =>
+      i === index ? editingDecisionText.trim() : d
+    );
+    setMinutes((prev) => ({
+      ...prev,
+      keyDecisions: newDecisions,
+    }));
+    setEditingDecisionIndex(null);
+    await saveMinuteToBackend({ keyDecisions: newDecisions });
+  };
+
+  const handleDeleteDecision = async (index: number) => {
+    const newDecisions = minutes.keyDecisions.filter((_, i) => i !== index);
+    setMinutes((prev) => ({
+      ...prev,
+      keyDecisions: newDecisions,
+    }));
+    await saveMinuteToBackend({ keyDecisions: newDecisions });
+  };
+
+  // 4. Action Items inline editing & adding
+  const [isAddingAction, setIsAddingAction] = useState(false);
+  const [newAction, setNewAction] = useState({
+    task: "",
+    assigneeName: "",
+    dueDate: "",
+    completed: false,
+  });
+
+  const [editingActionId, setEditingActionId] = useState<string | null>(null);
+  const [editActionData, setEditActionData] = useState<ActionItem | null>(null);
+
+  const handleStartAddActionItem = () => {
+    setIsAddingAction(true);
+    const targetDate = new Date();
+    targetDate.setDate(targetDate.getDate() + 7);
+    const dueFormatted = targetDate.toLocaleDateString("vi-VN");
+    setNewAction({
+      task: "",
+      assigneeName: participants[0]?.name || "Thành viên cuộc họp",
+      dueDate: dueFormatted,
+      completed: false,
+    });
+  };
+
+  const handleSaveNewAction = async () => {
+    if (!newAction.task.trim()) {
+      toast.warning("Vui lòng nhập tên việc cần làm / nhiệm vụ!");
+      return;
+    }
+    const newActions = [
+      ...minutes.actionItems,
+      {
+        id: `act-${Date.now()}`,
+        task: newAction.task.trim(),
+        assigneeName: newAction.assigneeName || participants[0]?.name || "Thành viên cuộc họp",
+        dueDate: newAction.dueDate || new Date().toLocaleDateString("vi-VN"),
+        completed: newAction.completed,
+      },
+    ];
+    setMinutes((prev) => ({
+      ...prev,
+      actionItems: newActions,
+    }));
+    setIsAddingAction(false);
+    await saveMinuteToBackend({ actionItems: newActions });
+  };
+
+  const handleStartEditAction = (item: ActionItem) => {
+    setEditingActionId(item.id);
+    setEditActionData({ ...item });
+  };
+
+  const handleSaveEditAction = async () => {
+    if (!editActionData) return;
+    if (!editActionData.task.trim()) {
+      toast.warning("Tên nhiệm vụ không được để trống!");
+      return;
+    }
+    const newActions = minutes.actionItems.map((act) =>
+      act.id === editActionData.id ? editActionData : act
+    );
+    setMinutes((prev) => ({
+      ...prev,
+      actionItems: newActions,
+    }));
+    setEditingActionId(null);
+    setEditActionData(null);
+    await saveMinuteToBackend({ actionItems: newActions });
+  };
+
+  const handleDeleteAction = async (id: string) => {
+    const newActions = minutes.actionItems.filter((act) => act.id !== id);
+    setMinutes((prev) => ({
+      ...prev,
+      actionItems: newActions,
+    }));
+    await saveMinuteToBackend({ actionItems: newActions });
+  };
+
+  const toggleActionItem = async (id: string) => {
+    const newActions = minutes.actionItems.map((act) =>
+      act.id === id ? { ...act, completed: !act.completed } : act
+    );
+    setMinutes((prev) => ({
+      ...prev,
+      actionItems: newActions,
+    }));
+    await saveMinuteToBackend({ actionItems: newActions });
+  };
+
+  const handleSaveAllMinutes = async () => {
+    await saveMinuteToBackend();
+  };
+
+  // Map segments for this audioUploadId
+  const meetingSegments = React.useMemo<AudioSegment[]>(() => {
+    if (uploadSegments && Array.isArray(uploadSegments) && uploadSegments.length > 0) {
+      return uploadSegments;
+    }
+    if (allSegments && Array.isArray(allSegments)) {
+      if (audioUploadId) {
+        const filtered = allSegments.filter(
+          (s) => String(s.audioUploadId || "").trim() === String(audioUploadId).trim()
+        );
+        if (filtered.length > 0) return filtered;
+      }
+      return allSegments;
+    }
+    return [];
+  }, [uploadSegments, allSegments, audioUploadId]);
+
+  // Map audio segment by id (lowercased)
+  const segmentMap = React.useMemo(() => {
+    const map = new Map<string, AudioSegment>();
+    if (allSegments && Array.isArray(allSegments)) {
+      allSegments.forEach((s) => {
+        if (s.id) {
+          map.set(String(s.id).trim().toLowerCase(), s);
+        }
+      });
+    }
+    if (meetingSegments && Array.isArray(meetingSegments)) {
+      meetingSegments.forEach((s) => {
+        if (s.id) {
+          map.set(String(s.id).trim().toLowerCase(), s);
+        }
+      });
+    }
+    return map;
+  }, [allSegments, meetingSegments]);
+
+  // Map real transcripts from GET /transcripts matching current audioUploadId
+  const meetingTranscripts = React.useMemo(() => {
+    if (!apiTranscripts || !Array.isArray(apiTranscripts) || apiTranscripts.length === 0) {
+      return [];
+    }
+    if (!audioUploadId) return [];
+    return apiTranscripts.filter(
+      (t) => String(t.audioUploadId || "").trim() === String(audioUploadId).trim()
+    );
+  }, [apiTranscripts, audioUploadId]);
+
+  // Utterances combining transcripts and audio-segments speaker profile
+  const activeUtterances = React.useMemo(() => {
+    if (meetingTranscripts.length > 0) {
+      return meetingTranscripts.map((t, idx) => {
+        const segId = String(t.audioSegmentId || "").trim().toLowerCase();
+        const seg = segId ? segmentMap.get(segId) : undefined;
+
+        let speakerName: string;
+        let isUnknown = false;
+
+        // Extract speaker from audio-segment person
+        if (seg?.person && seg.person.trim()) {
+          if (seg.person.trim().toLowerCase() === "unknown") {
+            speakerName = "Người nói (Chưa nhận diện)";
+            isUnknown = true;
+          } else {
+            speakerName = seg.person.trim();
+          }
+        } else if (t.person && String(t.person).trim().toLowerCase() !== "unknown") {
+          speakerName = String(t.person).trim();
+        } else if (t.speaker) {
+          speakerName =
+            typeof t.speaker === "string"
+              ? t.speaker
+              : (t.speaker as { fullName?: string }).fullName || "Người phát biểu";
+        } else {
+          speakerName = segId
+            ? `Đoạn phát biểu (${segId.slice(0, 8)})`
+            : `Người phát biểu #${idx + 1}`;
+        }
+
+        // Confidence score percentage
+        let confidencePercent: string | undefined = undefined;
+        if (seg?.confidenceScore !== undefined && seg?.confidenceScore !== null) {
+          const rawScore = Number(seg.confidenceScore);
+          if (!isNaN(rawScore) && rawScore > 0) {
+            const pct = rawScore <= 1 ? rawScore * 100 : rawScore;
+            confidencePercent = pct.toFixed(1);
+          }
+        }
+
+        // Audio timestamps (start / end in seconds)
+        const startTime = seg?.startTime !== undefined ? Number(seg.startTime) : undefined;
+        const endTime = seg?.endTime !== undefined ? Number(seg.endTime) : undefined;
+
+        let timelineStr = "";
+        if (startTime !== undefined && !isNaN(startTime)) {
+          if (endTime !== undefined && !isNaN(endTime)) {
+            timelineStr = `${formatSeconds(startTime)} - ${formatSeconds(endTime)}`;
+          } else {
+            timelineStr = formatSeconds(startTime);
+          }
+        }
+
+        const createdAtStr = t.createdAt
+          ? new Date(t.createdAt).toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            })
+          : `Đoạn #${idx + 1}`;
+
+        const segmentUrl = seg?.url || (seg?.segmentStorageObject as { url?: string } | undefined)?.url || undefined;
+
+        return {
+          id: String(t.id || idx),
+          speaker: speakerName,
+          isUnknown,
+          confidencePercent,
+          timeline: timelineStr,
+          startTime,
+          endTime,
+          segmentUrl,
+          time: createdAtStr,
+          text: t.transcriptText || "",
+          segmentId: segId || undefined,
+        };
+      });
+    }
+
+    if (meetingSegments.length > 0) {
+      return meetingSegments.map((seg, idx) => {
+        const rawPerson = (seg.person || "").trim();
+        const isUnknown = !rawPerson || rawPerson.toLowerCase() === "unknown";
+        const speakerName = isUnknown ? "Người nói (Chưa nhận diện)" : rawPerson;
+        const st = Number(seg.startTime || 0);
+        const et = Number(seg.endTime || 0);
+        const timelineStr = et > st ? `${formatSeconds(st)} - ${formatSeconds(et)}` : formatSeconds(st);
+        let confidencePercent: string | undefined = undefined;
+        if (seg.confidenceScore !== undefined && seg.confidenceScore !== null) {
+          const score = Number(seg.confidenceScore);
+          if (!isNaN(score) && score > 0) {
+            confidencePercent = (score <= 1 ? score * 100 : score).toFixed(1);
+          }
+        }
+        return {
+          id: String(seg.id || idx),
+          speaker: speakerName,
+          isUnknown,
+          confidencePercent,
+          timeline: timelineStr,
+          startTime: st,
+          endTime: et,
+          segmentUrl: seg.url || (seg?.segmentStorageObject as { url?: string } | undefined)?.url || undefined,
+          time: formatSeconds(st),
+          text: `[Đoạn âm thanh #${idx + 1}] Đoạn phát biểu nhận diện từ hệ thống phân tách người nói.`,
+          segmentId: String(seg.id),
+        };
+      });
+    }
+
+    return [];
+  }, [meetingTranscripts, meetingSegments, segmentMap]);
+
+  // Aggregate speaker statistics from audio-segments
+  interface SpeakerStat {
+    person: string;
+    segmentCount: number;
+    totalDurationSeconds: number;
+    scores: number[];
+    avgConfidence: number;
+    maxConfidence: number;
+  }
+
+  const speakerStats = React.useMemo(() => {
+    const map = new Map<string, SpeakerStat>();
+    meetingSegments.forEach((seg) => {
+      const rawPerson = (seg.person || "Unknown").trim();
+      const personKey = rawPerson.toLowerCase();
+      if (!map.has(personKey)) {
+        map.set(personKey, {
+          person: rawPerson,
+          segmentCount: 0,
+          totalDurationSeconds: 0,
+          scores: [],
+          avgConfidence: 0,
+          maxConfidence: 0,
+        });
+      }
+      const stat = map.get(personKey)!;
+      stat.segmentCount += 1;
+      const st = Number(seg.startTime || 0);
+      const et = Number(seg.endTime || 0);
+      if (et > st) stat.totalDurationSeconds += et - st;
+      const score = Number(seg.confidenceScore || 0);
+      if (!isNaN(score) && score > 0) {
+        stat.scores.push(score <= 1 ? score * 100 : score);
+      }
+    });
+
+    map.forEach((stat) => {
+      if (stat.scores.length > 0) {
+        stat.avgConfidence =
+          stat.scores.reduce((a, b) => a + b, 0) / stat.scores.length;
+        stat.maxConfidence = Math.max(...stat.scores);
+      }
+    });
+
+    return map;
+  }, [meetingSegments]);
+
+  // Dynamic participant cards linking meeting participants with recognized voice profiles
+  const participantCards = React.useMemo(() => {
+    const matchedPersonKeys = new Set<string>();
+
+    // 1. Process members in participants prop
+    const list = participants.map((p) => {
+      const pNameLower = p.name.trim().toLowerCase();
+      const pEmailLower = (p.email || "").trim().toLowerCase();
+
+      // Find speakerStat that matches participant name or email
+      let matchedStat: SpeakerStat | undefined;
+      for (const [key, stat] of speakerStats.entries()) {
+        if (key === "unknown") continue;
+        if (
+          key === pNameLower ||
+          pNameLower.includes(key) ||
+          key.includes(pNameLower) ||
+          (pEmailLower && pEmailLower.includes(key))
+        ) {
+          matchedStat = stat;
+          matchedPersonKeys.add(key);
+          break;
+        }
+      }
+
+      // Check if participant has registered voice profile sample
+      const hasVoiceSample = voiceSamples?.some((s: any) => {
+        const sUserId = s.userId ? String(s.userId).trim() : "";
+        const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
+        const pId = String(p.id).trim();
+        const sEmail = (s.user?.email || s.speaker?.email || "").trim().toLowerCase();
+        return (
+          sUserId === pId ||
+          sSpeakerId === pId ||
+          (pEmailLower && sEmail === pEmailLower)
+        );
+      });
+
+      const voiceMatched = Boolean(matchedStat && matchedStat.segmentCount > 0);
+      const similarityStr =
+        matchedStat && matchedStat.segmentCount > 0
+          ? `${(matchedStat.avgConfidence > 0 ? matchedStat.avgConfidence : 95.0).toFixed(1)}%`
+          : hasVoiceSample
+          ? "Chưa phát biểu trong cuộc họp"
+          : "Chưa có mẫu giọng nói";
+
+      return {
+        id: p.id,
+        name: p.name,
+        role: p.role || "Thành viên cuộc họp",
+        email: p.email,
+        avatarUrl: p.avatarUrl,
+        voiceMatched,
+        hasVoiceSample,
+        similarity: similarityStr,
+        segmentCount: matchedStat?.segmentCount || 0,
+        speakingDuration: matchedStat
+          ? formatSeconds(matchedStat.totalDurationSeconds)
+          : undefined,
+        isFromRoster: true,
+        isUnknown: false,
+      };
+    });
+
+    // 2. Add recognized speakers from audio-segments that were not in participants roster
+    speakerStats.forEach((stat, key) => {
+      if (key === "unknown" || matchedPersonKeys.has(key)) return;
+      list.push({
+        id: `recognized-${key}`,
+        name: stat.person,
+        role: "Diễn giả nhận diện qua Voice Profile",
+        email: undefined,
+        avatarUrl: undefined,
+        voiceMatched: true,
+        hasVoiceSample: true,
+        similarity: `${(stat.avgConfidence > 0 ? stat.avgConfidence : 95.0).toFixed(1)}%`,
+        segmentCount: stat.segmentCount,
+        speakingDuration: formatSeconds(stat.totalDurationSeconds),
+        isFromRoster: false,
+        isUnknown: false,
+      });
+    });
+
+    // 3. Add Unknown speaker card if there are unassigned segments
+    const unknownStat = speakerStats.get("unknown");
+    if (unknownStat && unknownStat.segmentCount > 0) {
+      list.push({
+        id: "recognized-unknown",
+        name: "Người nói chưa định danh (Unknown)",
+        role: `${unknownStat.segmentCount} đoạn phát biểu chưa gán được hồ sơ giọng`,
+        email: undefined,
+        avatarUrl: undefined,
+        voiceMatched: false,
+        hasVoiceSample: false,
+        similarity:
+          unknownStat.avgConfidence > 0
+            ? `${unknownStat.avgConfidence.toFixed(1)}% (Thấp)`
+            : "Dưới ngưỡng",
+        segmentCount: unknownStat.segmentCount,
+        speakingDuration: formatSeconds(unknownStat.totalDurationSeconds),
+        isFromRoster: false,
+        isUnknown: true,
+      });
+    }
+
+    // Fallback if list is empty
+    if (list.length === 0) {
+      return [
+        {
+          id: "default-1",
+          name: "Chưa có danh sách người tham gia",
+          role: "Vui lòng thêm thành viên cuộc họp ở Bước 1",
+          email: undefined,
+          avatarUrl: undefined,
+          voiceMatched: false,
+          hasVoiceSample: false,
+          similarity: "0%",
+          segmentCount: 0,
+          speakingDuration: undefined,
+          isFromRoster: false,
+          isUnknown: false,
+        },
+      ];
+    }
+
+    return list;
+  }, [participants, speakerStats, voiceSamples]);
+
+  const filteredUtterances = activeUtterances.filter(
+    (u) =>
+      u.text.toLowerCase().includes(transcriptSearch.toLowerCase()) ||
+      u.speaker.toLowerCase().includes(transcriptSearch.toLowerCase()) ||
+      (u.segmentId && u.segmentId.toLowerCase().includes(transcriptSearch.toLowerCase()))
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* ================= TABS BAR (MATCHING IMAGE 4) ================= */}
+      <div className="border-b border-border/80 flex items-center gap-2 overflow-x-auto">
+        {(
+          [
+            { key: "minutes", label: "Biên Bản Họp" },
+            { key: "audio_transcript", label: "Âm thanh và Nội Dung" },
+            { key: "participants", label: "Người Tham Gia" },
+            { key: "overview", label: "Tổng Quan" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === tab.key
+                ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/20 dark:bg-blue-950/20"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ================= TAB 1: BIÊN BẢN HỌP (MATCHING IMAGE 4) ================= */}
+      {activeTab === "minutes" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Main Content (Left 8 Cols) */}
+          <div className="lg:col-span-8 bg-card border border-border/80 rounded-3xl p-6 sm:p-8 shadow-xs space-y-7">
+            {/* Header & Version Switcher */}
+            <div className="border-b border-border/60 pb-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-foreground">
+                    {currentMinute?.title || "Nội Dung Biên Bản Cuộc Họp"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {isUserSecretary
+                      ? "Bạn đang xem và chỉnh sửa biên bản với vai trò Thư ký cuộc họp."
+                      : isUserManager
+                      ? "Bản thảo do Thư ký nộp. Quản lý thẩm định, phê duyệt hoặc yêu cầu chỉnh sửa."
+                      : "Biên bản cuộc họp đang chờ Quản lý thẩm định & phê duyệt."}
+                  </p>
+                </div>
+                {!minutes.isApproved && canEditMinutes && (
+                  <Button
+                    type="button"
+                    onClick={handleSaveAllMinutes}
+                    disabled={updateMinuteMutation.isPending}
+                    size="sm"
+                    className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs gap-1.5 cursor-pointer shrink-0"
+                  >
+                    {updateMinuteMutation.isPending ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Save className="size-3.5" />
+                    )}
+                    <span>Lưu Thay Đổi</span>
+                  </Button>
+                )}
+              </div>
+
+              {currentMeetingMinutes && currentMeetingMinutes.length > 1 && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20 border border-border/80 rounded-2xl p-3.5">
+                  <div className="flex items-center gap-2">
+                    <FileText className="size-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span className="text-xs font-semibold text-foreground">
+                      Chọn biên bản cuộc họp:
+                    </span>
+                  </div>
+                  <select
+                    value={activeMinuteId}
+                    onChange={(e) => {
+                      const newId = e.target.value;
+                      setSelectedMinuteId(newId);
+                      setSearchParams((prev) => {
+                        const next = new URLSearchParams(prev);
+                        next.set("minuteId", newId);
+                        return next;
+                      });
+                    }}
+                    className="text-xs font-semibold bg-card border border-border/80 rounded-xl px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shadow-xs max-w-full sm:max-w-md truncate"
+                  >
+                    {currentMeetingMinutes.map((m) => (
+                      <option key={m.id} value={String(m.id)}>
+                        {m.title || `Biên bản #${String(m.id).slice(0, 8)}`} (
+                        {Array.isArray(m.actionItems) ? m.actionItems.length : 0} việc cần làm)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* 1. Tóm tắt nội dung chính */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
+                  1. TÓM TẮT NỘI DUNG CHÍNH (EXECUTIVE SUMMARY)
+                </h4>
+                {!isEditingSummary && canEditMinutes && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditingSummary(true);
+                      setEditSummaryText(minutes.executiveSummary);
+                    }}
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
+                  >
+                    <Pencil className="size-3" />
+                    <span>Sửa tóm tắt</span>
+                  </button>
+                )}
+              </div>
+              {isEditingSummary ? (
+                <div className="space-y-2 animate-in fade-in">
+                  <textarea
+                    value={editSummaryText}
+                    onChange={(e) => setEditSummaryText(e.target.value)}
+                    rows={4}
+                    className="w-full bg-background border border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 rounded-2xl p-4 text-xs sm:text-sm text-foreground leading-relaxed"
+                    autoFocus
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsEditingSummary(false)}
+                      className="h-8 px-3 text-xs text-muted-foreground rounded-lg"
+                    >
+                      Hủy
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleSaveSummary}
+                      className="h-8 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1.5"
+                    >
+                      <Check className="size-3.5" />
+                      <span>Lưu tóm tắt</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="w-full bg-slate-50 dark:bg-muted/30 border border-border/80 rounded-2xl p-4 text-xs sm:text-sm text-foreground leading-relaxed">
+                  {minutes.executiveSummary}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Các điểm thảo luận trọng tâm */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
+                  2. CÁC ĐIỂM THẢO LUẬN TRỌNG TÂM (KEY DISCUSSIONS)
+                </h4>
+                {!isAddingDiscussion && canEditMinutes && (
+                  <button
+                    type="button"
+                    onClick={handleStartAddDiscussion}
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
+                  >
+                    <Plus className="size-3" />
+                    <span>Thêm ý kiến</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2 pl-1">
+                {minutes.keyDiscussions.map((point, index) => (
+                  <div key={index} className="group flex items-start gap-2.5">
+                    <span className="size-1.5 rounded-sm bg-blue-600 mt-2 shrink-0" />
+                    {editingDiscussionIndex === index ? (
+                      <div className="flex-1 flex items-center gap-2 animate-in fade-in">
+                        <input
+                          type="text"
+                          value={editingDiscussionText}
+                          onChange={(e) => setEditingDiscussionText(e.target.value)}
+                          className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-xl border border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                          autoFocus
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleSaveEditDiscussion(index);
+                            if (e.key === "Escape") setEditingDiscussionIndex(null);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleSaveEditDiscussion(index)}
+                          className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 shrink-0"
+                        >
+                          <Check className="size-3" />
+                          <span>Lưu</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setEditingDiscussionIndex(null)}
+                          className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
+                        >
+                          <X className="size-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex-1 flex items-start justify-between gap-2">
+                        <p className="text-xs text-foreground leading-relaxed">
+                          {point}
+                        </p>
+                        <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            title="Sửa ý kiến này"
+                            onClick={() => handleStartEditDiscussion(index, point)}
+                            className="p-1 text-muted-foreground hover:text-blue-600 rounded-md hover:bg-muted cursor-pointer"
+                          >
+                            <Pencil className="size-3" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Xóa ý kiến này"
+                            onClick={() => handleDeleteDiscussion(index)}
+                            className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
+                          >
+                            <Trash2 className="size-3" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {isAddingDiscussion && (
+                  <div className="flex items-center gap-2 p-2 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-xl animate-in fade-in">
+                    <span className="size-1.5 rounded-sm bg-blue-600 shrink-0" />
+                    <input
+                      type="text"
+                      value={newDiscussionText}
+                      onChange={(e) => setNewDiscussionText(e.target.value)}
+                      placeholder="Nhập nội dung ý kiến thảo luận mới..."
+                      className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-lg border border-border focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                      autoFocus
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleSaveNewDiscussion();
+                        if (e.key === "Escape") setIsAddingDiscussion(false);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleSaveNewDiscussion}
+                      className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 shrink-0"
+                    >
+                      <Check className="size-3" />
+                      <span>Lưu</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsAddingDiscussion(false)}
+                      className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
+                    >
+                      <X className="size-3" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 3. Các quyết định đã thông qua */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
+                  3. CÁC QUYẾT ĐỊNH ĐÃ THÔNG QUA (KEY DECISIONS)
+                </h4>
+                {!isAddingDecision && canEditMinutes && (
+                  <button
+                    type="button"
+                    onClick={handleStartAddDecision}
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
+                  >
+                    <Plus className="size-3" />
+                    <span>Thêm quyết định</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2 pl-1">
+                {minutes.keyDecisions.length === 0 && !isAddingDecision ? (
+                  <p className="text-xs text-muted-foreground italic pl-1">
+                    Chưa xác định quyết định chính thức nào trong cuộc họp này.
+                  </p>
+                ) : (
+                  minutes.keyDecisions.map((decision, index) => (
+                    <div key={index} className="group flex items-start gap-2">
+                      <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0 stroke-[2.5]" />
+                      {editingDecisionIndex === index ? (
+                        <div className="flex-1 flex items-center gap-2 animate-in fade-in">
+                          <input
+                            type="text"
+                            value={editingDecisionText}
+                            onChange={(e) => setEditingDecisionText(e.target.value)}
+                            className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-xl border border-emerald-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20"
+                            autoFocus
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleSaveEditDecision(index);
+                              if (e.key === "Escape") setEditingDecisionIndex(null);
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleSaveEditDecision(index)}
+                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1 shrink-0"
+                          >
+                            <Check className="size-3" />
+                            <span>Lưu</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setEditingDecisionIndex(null)}
+                            className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
+                          >
+                            <X className="size-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex-1 flex items-start justify-between gap-2">
+                          <p className="text-xs text-foreground leading-relaxed">
+                            {decision}
+                          </p>
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              title="Sửa quyết định này"
+                              onClick={() => handleStartEditDecision(index, decision)}
+                              className="p-1 text-muted-foreground hover:text-emerald-600 rounded-md hover:bg-muted cursor-pointer"
+                            >
+                              <Pencil className="size-3" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Xóa quyết định này"
+                              onClick={() => handleDeleteDecision(index)}
+                              className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
+                            >
+                              <Trash2 className="size-3" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+
+                {isAddingDecision && (
+                  <div className="flex items-center gap-2 p-2 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-xl animate-in fade-in">
+                    <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[2.5]" />
+                    <input
+                      type="text"
+                      value={newDecisionText}
+                      onChange={(e) => setNewDecisionText(e.target.value)}
+                      placeholder="Nhập nội dung quyết định mới đã thông qua..."
+                      className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-lg border border-border focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
+                      autoFocus
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleSaveNewDecision();
+                        if (e.key === "Escape") setIsAddingDecision(false);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleSaveNewDecision}
+                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1 shrink-0"
+                    >
+                      <Check className="size-3" />
+                      <span>Lưu</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsAddingDecision(false)}
+                      className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
+                    >
+                      <X className="size-3" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 4. Kế hoạch hành động & nhiệm vụ */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
+                  4. KẾ HOẠCH HÀNH ĐỘNG & NHIỆM VỤ (ACTION ITEMS)
+                </h4>
+                {!isAddingAction && canEditMinutes && (
+                  <button
+                    type="button"
+                    onClick={handleStartAddActionItem}
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
+                  >
+                    <Plus className="size-3" />
+                    <span>Thêm việc cần làm</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Action Items Table */}
+              <div className="border border-border/80 rounded-2xl overflow-hidden">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 dark:bg-muted/40 border-b border-border/80 text-muted-foreground font-mono uppercase text-[11px]">
+                    <tr>
+                      <th className="py-2.5 px-3 font-semibold w-12 text-center">
+                        XONG
+                      </th>
+                      <th className="py-2.5 px-3 font-semibold">NHIỆM VỤ</th>
+                      <th className="py-2.5 px-3 font-semibold">
+                        NGƯỜI CHỊU TRÁCH NHIỆM
+                      </th>
+                      <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
+                        HẠN CHÓT
+                      </th>
+                      <th className="py-2.5 px-3 font-semibold w-20 text-right">
+                        THAO TÁC
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {/* Inline Add Action Item Row */}
+                    {isAddingAction && (
+                      <tr className="bg-blue-50/60 dark:bg-blue-950/30 border-b border-blue-200 dark:border-blue-800 animate-in fade-in">
+                        <td className="py-2.5 px-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={newAction.completed}
+                            onChange={(e) =>
+                              setNewAction((prev) => ({
+                                ...prev,
+                                completed: e.target.checked,
+                              }))
+                            }
+                            className="size-4 rounded text-blue-600 accent-blue-600 cursor-pointer"
+                          />
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <input
+                            type="text"
+                            placeholder="Nhập tên việc cần làm / nhiệm vụ..."
+                            value={newAction.task}
+                            onChange={(e) =>
+                              setNewAction((prev) => ({
+                                ...prev,
+                                task: e.target.value,
+                              }))
+                            }
+                            className="w-full text-xs px-2.5 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
+                            autoFocus
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleSaveNewAction();
+                              if (e.key === "Escape") setIsAddingAction(false);
+                            }}
+                          />
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <select
+                            value={newAction.assigneeName}
+                            onChange={(e) =>
+                              setNewAction((prev) => ({
+                                ...prev,
+                                assigneeName: e.target.value,
+                              }))
+                            }
+                            className="w-full text-xs px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden cursor-pointer"
+                          >
+                            {participants.length > 0 ? (
+                              participants.map((p) => (
+                                <option key={p.id} value={p.name}>
+                                  {p.name} {p.role ? `(${p.role})` : ""}
+                                </option>
+                              ))
+                            ) : (
+                              <option value="Thành viên cuộc họp">Thành viên cuộc họp</option>
+                            )}
+                          </select>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <input
+                            type="text"
+                            placeholder="dd/mm/yyyy"
+                            value={newAction.dueDate}
+                            onChange={(e) =>
+                              setNewAction((prev) => ({
+                                ...prev,
+                                dueDate: e.target.value,
+                              }))
+                            }
+                            className="w-28 text-xs font-mono px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
+                          />
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={handleSaveNewAction}
+                              className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1"
+                            >
+                              <Check className="size-3" />
+                              <span>Lưu</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setIsAddingAction(false)}
+                              className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg"
+                            >
+                              <X className="size-3" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+
+                    {minutes.actionItems.length === 0 && !isAddingAction ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 text-center text-xs text-muted-foreground"
+                        >
+                          Chưa có nhiệm vụ hành động nào được phân công. Bấm{" "}
+                          <span className="font-semibold text-blue-600 dark:text-blue-400">
+                            "+ Thêm việc cần làm"
+                          </span>{" "}
+                          để giao nhiệm vụ mới.
+                        </td>
+                      </tr>
+                    ) : (
+                      minutes.actionItems.map((item) => {
+                        const isEditingThisRow = editingActionId === item.id;
+                        return (
+                          <tr
+                            key={item.id}
+                            className={`group hover:bg-muted/20 transition-colors ${
+                              isEditingThisRow ? "bg-blue-50/40 dark:bg-blue-950/20" : ""
+                            }`}
+                          >
+                            <td className="py-3 px-3 text-center">
+                              <input
+                                type="checkbox"
+                                checked={isEditingThisRow ? editActionData?.completed : item.completed}
+                                onChange={(e) => {
+                                  if (isEditingThisRow && editActionData) {
+                                    setEditActionData({
+                                      ...editActionData,
+                                      completed: e.target.checked,
+                                    });
+                                  } else {
+                                    toggleActionItem(item.id);
+                                  }
+                                }}
+                                className="size-4 rounded text-blue-600 accent-blue-600 cursor-pointer"
+                              />
+                            </td>
+
+                            {isEditingThisRow && editActionData ? (
+                              <>
+                                <td className="py-2.5 px-3">
+                                  <input
+                                    type="text"
+                                    value={editActionData.task}
+                                    onChange={(e) =>
+                                      setEditActionData({
+                                        ...editActionData,
+                                        task: e.target.value,
+                                      })
+                                    }
+                                    className="w-full text-xs px-2 py-1 bg-background border border-blue-400 rounded-lg focus:outline-hidden"
+                                    autoFocus
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") handleSaveEditAction();
+                                      if (e.key === "Escape") setEditingActionId(null);
+                                    }}
+                                  />
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <select
+                                    value={editActionData.assigneeName}
+                                    onChange={(e) =>
+                                      setEditActionData({
+                                        ...editActionData,
+                                        assigneeName: e.target.value,
+                                      })
+                                    }
+                                    className="w-full text-xs px-2 py-1 bg-background border border-blue-400 rounded-lg focus:outline-hidden"
+                                  >
+                                    {participants.length > 0 ? (
+                                      participants.map((p) => (
+                                        <option key={p.id} value={p.name}>
+                                          {p.name} {p.role ? `(${p.role})` : ""}
+                                        </option>
+                                      ))
+                                    ) : (
+                                      <option value={editActionData.assigneeName}>
+                                        {editActionData.assigneeName}
+                                      </option>
+                                    )}
+                                  </select>
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <input
+                                    type="text"
+                                    value={editActionData.dueDate}
+                                    onChange={(e) =>
+                                      setEditActionData({
+                                        ...editActionData,
+                                        dueDate: e.target.value,
+                                      })
+                                    }
+                                    className="w-28 text-xs font-mono px-2 py-1 bg-background border border-blue-400 rounded-lg focus:outline-hidden"
+                                  />
+                                </td>
+                                <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      onClick={handleSaveEditAction}
+                                      className="h-7 px-2 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                                    >
+                                      <Check className="size-3" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setEditingActionId(null)}
+                                      className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg"
+                                    >
+                                      <X className="size-3" />
+                                    </Button>
+                                  </div>
+                                </td>
+                              </>
+                            ) : (
+                              <>
+                                <td className="py-3 px-3">
+                                  <span
+                                    className={`text-xs text-foreground ${
+                                      item.completed
+                                        ? "line-through text-muted-foreground"
+                                        : ""
+                                    }`}
+                                  >
+                                    {item.task}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 font-medium text-foreground whitespace-nowrap">
+                                  {item.assigneeName}
+                                </td>
+                                <td className="py-3 px-3 font-mono text-muted-foreground whitespace-nowrap">
+                                  {item.dueDate}
+                                </td>
+                                <td className="py-3 px-3 text-right whitespace-nowrap">
+                                  <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-end gap-1">
+                                    <button
+                                      type="button"
+                                      title="Sửa nhiệm vụ này"
+                                      onClick={() => handleStartEditAction(item)}
+                                      className="p-1 text-muted-foreground hover:text-blue-600 rounded-md hover:bg-muted cursor-pointer"
+                                    >
+                                      <Pencil className="size-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title="Xóa nhiệm vụ này"
+                                      onClick={() => handleDeleteAction(item.id)}
+                                      className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
+                                    >
+                                      <Trash2 className="size-3" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Sidebar: Status & Approval Box (Right 4 Cols) */}
+          <div className="lg:col-span-4 space-y-5">
+            <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono flex items-center gap-2">
+                {isUserSecretary && !minutes.isApproved ? (
+                  <FileEdit className="size-4 text-purple-600" />
+                ) : (
+                  <ShieldCheck className="size-4 text-blue-600" />
+                )}
+                <span>
+                  {minutes.isApproved
+                    ? "TRẠNG THÁI THẨM ĐỊNH BIÊN BẢN"
+                    : isUserSecretary
+                    ? "BẢN THẢO BIÊN BẢN (THƯ KÝ)"
+                    : "TRẠNG THÁI THẨM ĐỊNH BIÊN BẢN"}
+                </span>
+              </h4>
+
+              {minutes.isApproved ? (
+                /* Approved State */
+                <div className="space-y-4 animate-in fade-in">
+                  <div className="p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl space-y-2">
+                    <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-400 font-bold text-xs">
+                      <CheckCircle2 className="size-4 shrink-0" />
+                      <span>ĐÃ ĐƯỢC PHÊ DUYỆT CHÍNH THỨC</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Phê duyệt bởi:{" "}
+                      <strong className="text-foreground">
+                        {minutes.approvedBy}
+                      </strong>
+                    </p>
+                    <p className="text-[10px] font-mono text-muted-foreground">
+                      Thời gian: {minutes.approvedAt}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <Button
+                      type="button"
+                      disabled={isExportingPdf}
+                      onClick={handleExportPdf}
+                      className="w-full h-10 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 text-white font-semibold text-xs rounded-xl shadow-xs gap-2 cursor-pointer"
+                    >
+                      {isExportingPdf ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <FileDown className="size-3.5" />
+                      )}
+                      <span>{isExportingPdf ? "Đang tạo tệp PDF..." : "Xuất Tệp PDF Biên Bản"}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        toast.success("Đã gửi email biên bản đến tất cả thành viên!")
+                      }
+                      className="w-full h-10 text-xs font-semibold rounded-xl gap-2 cursor-pointer"
+                    >
+                      <Mail className="size-3.5 text-blue-600" />
+                      <span>Gửi Email Cho Thành Viên</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : isUserManager ? (
+                /* Pending Approval State: ONLY for Manager role */
+                <div className="p-4 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900 rounded-2xl space-y-3">
+                  <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-bold text-xs">
+                    <AlertCircle className="size-4 shrink-0 text-blue-600" />
+                    <span>CHỜ QUẢN LÝ PHÊ DUYỆT</span>
+                  </div>
+
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Vui lòng rà soát nội dung trước khi bấm phê duyệt để xuất bản
+                    tệp PDF và gửi email cho người tham gia.
+                  </p>
+
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center gap-2.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleRequestRevision}
+                        className="flex-1 h-9 text-xs font-semibold rounded-xl bg-card hover:bg-muted/40 cursor-pointer"
+                      >
+                        Yêu cầu sửa đổi
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={handleApprove}
+                        className="flex-1 h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer"
+                      >
+                        Phê duyệt
+                      </Button>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleSaveAllMinutes}
+                      disabled={updateMinuteMutation.isPending}
+                      className="w-full h-9 text-xs font-semibold rounded-xl bg-card hover:bg-muted/40 cursor-pointer gap-1.5 border-dashed border-blue-300 dark:border-blue-800 text-blue-600 dark:text-blue-400"
+                    >
+                      {updateMinuteMutation.isPending ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Save className="size-3.5" />
+                      )}
+                      <span>Lưu Thay Đổi Biên Bản</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : isUserSecretary ? (
+                /* Secretary view: ONLY editing & save changes, NO approval buttons */
+                <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900 rounded-2xl space-y-3">
+                  <div className="flex items-center gap-2 text-purple-800 dark:text-purple-300 font-bold text-xs">
+                    <FileText className="size-4 shrink-0 text-purple-600" />
+                    <span>ĐANG CHỈNH SỬA BẢN THẢO</span>
+                  </div>
+
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Thư ký là người trực tiếp biên soạn & hiệu chỉnh biên bản. Sau khi hoàn tất cập nhật các mục, hãy bấm lưu để chuyển Quản lý thẩm định và phê duyệt.
+                  </p>
+
+                  <div className="space-y-2 pt-1">
+                    <Button
+                      type="button"
+                      onClick={handleSaveAllMinutes}
+                      disabled={updateMinuteMutation.isPending}
+                      className="w-full h-9.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs gap-1.5 cursor-pointer"
+                    >
+                      {updateMinuteMutation.isPending ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Save className="size-3.5" />
+                      )}
+                      <span>Lưu Thay Đổi Biên Bản</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                /* Participant view: Read-only status */
+                <div className="p-4 bg-muted/40 border border-border/80 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-muted-foreground font-bold text-xs">
+                    <Clock className="size-4 shrink-0" />
+                    <span>CHỜ QUẢN LÝ PHÊ DUYỆT</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Biên bản cuộc họp đang trong quá trình hoàn thiện bởi Thư ký và chờ Quản lý phê duyệt chính thức.
+                  </p>
+                </div>
+              )}
+
+              {/* Meeting Revisions Card */}
+              {meetingId && (
+                <div className="pt-2">
+                  <MeetingRevisionsCard
+                    meetingRecordId={meetingId}
+                    meetingTitle={meetingTitle}
+                    canCreate={isUserSecretary || isUserManager}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 2: ÂM THANH VÀ NỘI DUNG ================= */}
+      {activeTab === "audio_transcript" && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Audio Player Card for Full Meeting Audio */}
+          {audioUrl ? (
+            <MeetingAudioPlayer
+              src={audioUrl}
+              title={audioFileName}
+              duration={durationSeconds}
+              variant="card"
+            />
+          ) : (
+            <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                    <Volume2 className="size-4 text-blue-600" />
+                    <span>Trình Phát Âm Thanh Cuộc Họp</span>
+                  </h3>
+                  <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                    {audioFileName} • 48.2 MB
+                  </p>
+                </div>
+
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  Đã tải lên hoàn tất
+                </span>
+              </div>
+
+              {/* Progress Slider */}
+              <div className="space-y-1.5">
+                <input
+                  type="range"
+                  min={0}
+                  max={duration}
+                  value={currentTime}
+                  onChange={(e) => setCurrentTime(Number(e.target.value))}
+                  className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-blue-600"
+                />
+                <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+                  <span className="font-bold text-blue-600">
+                    {formatSeconds(currentTime)}
+                  </span>
+                  <span>{formatSeconds(duration)}</span>
+                </div>
+              </div>
+
+              {/* Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentTime(Math.max(0, currentTime - 10))}
+                    className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-xl transition-colors cursor-pointer"
+                    title="Lùi 10 giây"
+                  >
+                    <RotateCcw className="size-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    className="size-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-all cursor-pointer"
+                  >
+                    {isPlaying ? (
+                      <Pause className="size-5" />
+                    ) : (
+                      <Play className="size-5 ml-0.5" />
+                    )}
+                  </button>
+
+                  <div className="flex items-center gap-1.5 pl-2">
+                    <Volume2 className="size-4 text-muted-foreground" />
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={volume}
+                      onChange={(e) => setVolume(Number(e.target.value))}
+                      className="w-20 sm:w-28 h-1 bg-muted rounded-lg cursor-pointer accent-blue-600"
+                    />
+                  </div>
+                </div>
+
+                {/* Speed buttons */}
+                <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-xl text-xs font-semibold">
+                  {[1, 1.25, 1.5, 2].map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      onClick={() => setPlaybackSpeed(spd)}
+                      className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
+                        playbackSpeed === spd
+                          ? "bg-card text-blue-600 shadow-2xs font-bold"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {spd}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Dedicated Hidden Audio Element for Isolated Snippet Playback */}
+          <audio
+            ref={snippetAudioRef}
+            onTimeUpdate={() => {
+              if (!playingSnippet || !snippetAudioRef.current) return;
+              const cur = snippetAudioRef.current.currentTime;
+              // If playing full meeting audio sliced by start/end, auto-pause as soon as it reaches endTime
+              if (
+                !snippetAudioRef.current.src.includes("temp_seg_") &&
+                cur >= playingSnippet.endTime
+              ) {
+                snippetAudioRef.current.pause();
+                setPlayingSnippet(null);
+              }
+            }}
+            onEnded={() => {
+              setPlayingSnippet(null);
+            }}
+            onError={() => {
+              setPlayingSnippet(null);
+            }}
+          />
+
+          {/* Transcript List */}
+          <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+              <div>
+                <h4 className="text-sm font-bold text-foreground">
+                  Nội Dung Hội Thoại & Nhận Diện Người Nói
+                </h4>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Người nói và timeline được tự động trích xuất từ dữ liệu phân đoạn âm thanh (Audio Segments) và hồ sơ giọng.
+                </p>
+              </div>
+
+              <div className="relative w-full sm:w-64">
+                <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={transcriptSearch}
+                  onChange={(e) => setTranscriptSearch(e.target.value)}
+                  placeholder="Tìm kiếm lời thoại, người nói..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+              {(isLoadingTranscripts || isLoadingAllSegments) && activeUtterances.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="size-4 animate-spin text-blue-600" />
+                  <span>Đang tải và kết nối dữ liệu lời thoại từ hệ thống...</span>
+                </div>
+              ) : filteredUtterances.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  Không tìm thấy nội dung phù hợp
+                </div>
+              ) : (
+                filteredUtterances.map((utt) => {
+                  const isPlayingThis = playingSnippet?.id === utt.id;
+
+                  return (
+                    <div
+                      key={utt.id}
+                      className={`p-3.5 rounded-2xl border transition-all space-y-1.5 ${
+                        isPlayingThis
+                          ? "bg-blue-50/60 dark:bg-blue-950/40 border-blue-500 shadow-xs ring-1 ring-blue-500/30"
+                          : "bg-muted/10 border-border/70 hover:bg-muted/20"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`font-bold truncate ${
+                              utt.isUnknown
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-foreground"
+                            }`}
+                          >
+                            {utt.speaker}
+                          </span>
+                          {utt.confidencePercent && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded-md text-[9px] font-semibold border shrink-0 ${
+                                Number(utt.confidencePercent) >= 50
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                              }`}
+                              title="Độ khớp sinh trắc học giọng nói"
+                            >
+                              Khớp: {utt.confidencePercent}%
+                            </span>
+                          )}
+                          {utt.segmentId && (
+                            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-mono bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                              seg: {utt.segmentId.slice(0, 8)}
+                            </span>
+                          )}
+                          {isPlayingThis && (
+                            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-blue-600 text-white animate-pulse shrink-0">
+                              Đang phát câu này
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {utt.timeline ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePlaySnippet(utt);
+                              }}
+                              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono transition-all cursor-pointer ${
+                                isPlayingThis
+                                  ? "bg-blue-600 text-white font-bold shadow-xs scale-105"
+                                  : "text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 hover:scale-102"
+                              }`}
+                              title={
+                                isPlayingThis
+                                  ? "Bấm để tạm dừng"
+                                  : "Chỉ phát riêng đoạn câu nói này"
+                              }
+                            >
+                              {isPlayingThis ? (
+                                <Pause className="size-3 fill-current" />
+                              ) : (
+                                <Play className="size-3 fill-current ml-0.5" />
+                              )}
+                              <span>{utt.timeline}</span>
+                            </button>
+                          ) : (
+                            <span className="font-mono text-muted-foreground text-[11px]">
+                              {utt.time}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed pl-0.5">
+                        {utt.text}
+                      </p>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 3: NGƯỜI THAM GIA ================= */}
+      {activeTab === "participants" && (
+        <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-5 animate-in fade-in duration-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
+            <div>
+              <h4 className="text-sm font-bold text-foreground">
+                Danh Sách Người Tham Gia & Nhận Diện Sinh Trắc Học
+              </h4>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Thông tin người tham gia được đồng bộ với hồ sơ mẫu giọng nói (Voice Profile) từ hệ thống ASR & Diarization.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                {participantCards.filter((c) => c.voiceMatched).length} / {participantCards.length} nhận diện giọng thành công
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {participantCards.map((card, idx) => (
+              <div
+                key={card.id || idx}
+                className={`p-4 rounded-2xl border transition-all space-y-3 ${
+                  card.isUnknown
+                    ? "bg-amber-500/5 border-amber-500/30 dark:bg-amber-950/20"
+                    : card.voiceMatched
+                    ? "bg-card border-border/80 hover:border-blue-500/40 shadow-xs"
+                    : "bg-muted/10 border-border/60 opacity-80"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Avatar className="size-10 shrink-0">
+                    {card.avatarUrl && <AvatarImage src={card.avatarUrl} alt={card.name} />}
+                    <AvatarFallback
+                      className={`text-white font-bold text-xs ${
+                        card.isUnknown
+                          ? "bg-amber-600"
+                          : card.voiceMatched
+                          ? "bg-blue-600"
+                          : "bg-slate-500"
+                      }`}
+                    >
+                      {card.isUnknown ? "?" : card.name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-foreground truncate" title={card.name}>
+                      {card.name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate" title={card.role}>
+                      {card.role}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Độ khớp giọng:</span>
+                  <span
+                    className={`font-bold ${
+                      card.isUnknown
+                        ? "text-amber-600 dark:text-amber-400"
+                        : card.voiceMatched
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {card.similarity}
+                  </span>
+                </div>
+
+                {card.segmentCount > 0 && (
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono pt-0.5">
+                    <span>{card.segmentCount} đoạn phát biểu</span>
+                    {card.speakingDuration && <span>{card.speakingDuration}</span>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 4: TỔNG QUAN ================= */}
+      {activeTab === "overview" && (
+        <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-6 animate-in fade-in duration-200">
+          <h4 className="text-sm font-bold text-foreground">
+            Thông Số & Cấu Hình Phiên Họp
+          </h4>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
+              <span className="text-muted-foreground">Thời lượng ghi âm</span>
+              <p className="text-base font-bold text-foreground">
+                {formatSeconds(durationSeconds || 2171)} phút
+              </p>
+            </div>
+            <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
+              <span className="text-muted-foreground">Mô hình STT & Diarization</span>
+              <p className="text-base font-bold text-foreground">
+                Whisper & PyAnnote AI
+              </p>
+            </div>
+            <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
+              <span className="text-muted-foreground">Hạ tầng phân tích</span>
+              <p className="text-base font-bold text-foreground">
+                Hệ thống ASR & LLM Server
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Revision Modal */}
+      <CreateRevisionModal
+        open={isRevisionModalOpen}
+        onOpenChange={setIsRevisionModalOpen}
+        meetingRecordId={meetingId}
+        meetingTitle={meetingTitle}
+      />
+    </div>
+  );
+};
