@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const requestRevisionStatusEnum = z.enum(
-  ["pending", "in_progress", "approved", "rejected", "completed"],
+  ["pending", "in_progress", "approved", "rejected", "completed", "yes", "no"],
   {
     message: "Trạng thái yêu cầu chỉnh sửa không hợp lệ",
   }
@@ -10,9 +10,9 @@ export const requestRevisionStatusEnum = z.enum(
 export const createRequestRevisionSchema = z.object({
   content: z
     .string()
-    .min(1, "Nội dung yêu cầu chỉnh sửa là bắt buộc")
-    .min(5, "Nội dung yêu cầu chỉnh sửa cần ít nhất 5 ký tự")
-    .max(3000, "Nội dung không được vượt quá 3000 ký tự"),
+    .max(3000, "Nội dung không được vượt quá 3000 ký tự")
+    .optional()
+    .default(""),
   meetingRecordId: z
     .string()
     .min(1, "Vui lòng chọn cuộc họp (Meeting Record) cần chỉnh sửa"),
@@ -32,7 +32,6 @@ export type CreateRequestRevisionFormData = z.infer<
 export const updateRequestRevisionSchema = z.object({
   content: z
     .string()
-    .min(5, "Nội dung yêu cầu chỉnh sửa cần ít nhất 5 ký tự")
     .max(3000, "Nội dung không được vượt quá 3000 ký tự")
     .optional(),
   meetingRecordId: z.string().optional(),

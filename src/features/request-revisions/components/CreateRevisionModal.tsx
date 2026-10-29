@@ -54,7 +54,6 @@ export function CreateRevisionModal({
   const [selectedManagerId, setSelectedManagerId] = useState<string>(
     defaultManagerId || ""
   );
-  const [content, setContent] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Queries if meeting not pre-selected
@@ -103,7 +102,6 @@ export function CreateRevisionModal({
   useEffect(() => {
     if (open) {
       setSelectedMeetingId(initialMeetingId || "");
-      setContent("");
       setErrorMsg(null);
       const initialMgr = defaultManagerId || defaultSecretaryId;
       if (initialMgr) {
@@ -137,16 +135,6 @@ export function CreateRevisionModal({
       return;
     }
 
-    if (!content.trim()) {
-      setErrorMsg("Vui lòng nhập nội dung đề xuất cần chỉnh sửa.");
-      return;
-    }
-
-    if (content.trim().length < 5) {
-      setErrorMsg("Nội dung chỉ dẫn cần có ít nhất 5 ký tự.");
-      return;
-    }
-
     // Luồng: Thư ký (Secretary) gửi đến Quản lý (Manager)
     const finalSecretaryId = currentUserId || "";
     if (!finalSecretaryId) {
@@ -160,7 +148,7 @@ export function CreateRevisionModal({
       meetingRecordId: activeMeetingId,
       secretaryId: String(finalSecretaryId), // Thư ký gửi
       managerId: String(finalManagerId),     // Quản lý nhận
-      content: content.trim(),
+      content: "",
       status: "pending",
     });
   };
@@ -257,23 +245,6 @@ export function CreateRevisionModal({
             )}
           </div>
 
-          {/* Revision Content */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>Nội dung yêu cầu chỉnh sửa *</span>
-              <span className="text-[11px] text-muted-foreground font-normal">
-                {content.length}/3000 ký tự
-              </span>
-            </label>
-            <textarea
-              rows={4}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Ví dụ: Cần cập nhật lại thời gian kết thúc cuộc họp và thêm nội dung phần thảo luận kỹ thuật..."
-              className="w-full resize-none rounded-xl border border-input bg-background px-3 py-2.5 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring leading-relaxed"
-            />
-          </div>
-
           <DialogFooter className="gap-2 pt-2 sm:gap-0">
             <Button
               type="button"
@@ -287,7 +258,7 @@ export function CreateRevisionModal({
             <Button
               type="submit"
               size="sm"
-              disabled={createMutation.isPending || !content.trim()}
+              disabled={createMutation.isPending || !activeMeetingId}
               className="h-9 text-xs gap-1.5 font-semibold"
             >
               {createMutation.isPending ? (

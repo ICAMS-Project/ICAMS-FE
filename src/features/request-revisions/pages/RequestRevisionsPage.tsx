@@ -32,9 +32,14 @@ export default function RequestRevisionsPage() {
   const stats = useMemo(() => {
     const total = revisions.length;
     const pending = revisions.filter((r) => r.status === "pending").length;
-    const inProgress = revisions.filter((r) => r.status === "in_progress").length;
+    const inProgress = revisions.filter(
+      (r) => r.status === "in_progress" || r.status === "no" || r.status === "rejected"
+    ).length;
     const completed = revisions.filter(
-      (r) => r.status === "completed" || r.status === "approved"
+      (r) =>
+        r.status === "completed" ||
+        r.status === "approved" ||
+        r.status === "yes"
     ).length;
     return { total, pending, inProgress, completed };
   }, [revisions]);

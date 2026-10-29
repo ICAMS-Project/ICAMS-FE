@@ -28,7 +28,10 @@ import { toast } from "sonner";
 
 import { MeetingAudioPlayer } from "../MeetingAudioPlayer";
 
-import { useTranscripts } from "@/features/transcripts/hooks/useTranscripts";
+import {
+  useTranscripts,
+  useUpdateTranscript,
+} from "@/features/transcripts/hooks/useTranscripts";
 import {
   useAudioSegments,
   useAudioSegmentsByUpload,
@@ -120,52 +123,6 @@ const parseMinuteData = (
         completed: item.status === "completed" || Boolean(item.completed),
       };
     });
-  } else {
-    const candidateNames: string[] = [];
-    participants.forEach((p) => {
-      if (p.name && !candidateNames.includes(p.name)) candidateNames.push(p.name);
-    });
-    if (typeof m.participants === "string") {
-      const parts = m.participants
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => s && !s.includes("-") && isNaN(Number(s)));
-      parts.forEach((p) => {
-        if (!candidateNames.includes(p)) candidateNames.push(p);
-      });
-    }
-    if (candidateNames.length === 0) {
-      candidateNames.push("Thành viên cuộc họp");
-    }
-
-    if (decisions.length > 0) {
-      mappedActions = decisions.map((dec, idx) => {
-        let task = dec.replace(/^[•*.\d\s-]+/, "").trim();
-        if (task.startsWith("Các quyết định chính đã được thống nhất bao gồm việc")) {
-          task = task.replace("Các quyết định chính đã được thống nhất bao gồm việc", "Thực hiện").trim();
-        } else if (task.startsWith("Các quyết định cũng bao gồm việc")) {
-          task = task.replace("Các quyết định cũng bao gồm việc", "Triển khai").trim();
-        } else if (
-          !task.toLowerCase().startsWith("triển khai") &&
-          !task.toLowerCase().startsWith("thực hiện") &&
-          !task.toLowerCase().startsWith("xác định") &&
-          !task.toLowerCase().startsWith("hoàn thiện")
-        ) {
-          task = `Triển khai: ${task}`;
-        }
-
-        const targetDate = new Date();
-        targetDate.setDate(targetDate.getDate() + (idx + 1) * 7);
-
-        return {
-          id: `act-real-${idx}`,
-          task,
-          assigneeName: candidateNames[idx % candidateNames.length],
-          dueDate: targetDate.toLocaleDateString("vi-VN"),
-          completed: false,
-        };
-      });
-    }
   }
 
   const isApproved = m.status === "approved" || Boolean(m.isApproved);
@@ -241,14 +198,32 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const canEditMinutes = isUserSecretary || isUserManager || !effectiveRole;
 
   const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
+  const updateTranscriptMutation = useUpdateTranscript();
   const { data: allSegments, isLoading: isLoadingAllSegments } = useAudioSegments();
   const { data: uploadSegments } = useAudioSegmentsByUpload(audioUploadId);
   const { data: voiceSamples } = useVoiceSamples();
   const { data: allMeetingMinutes } = useMeetingMinutes();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [activeTab, setActiveTab] = useState<
     "minutes" | "audio_transcript" | "participants" | "overview"
-  >("minutes");
+  >(() => {
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "transcripts" || tabParam === "audio_transcript") {
+      return "audio_transcript";
+    }
+    return "minutes";
+  });
+
+  React.useEffect(() => {
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "transcripts" || tabParam === "audio_transcript") {
+      setActiveTab("audio_transcript");
+    } else if (tabParam === "minutes" || tabParam === "revisions") {
+      setActiveTab("minutes");
+    }
+  }, [searchParams]);
 
   // Dedicated audio player for playing only the specific clicked utterance/segment
   const snippetAudioRef = React.useRef<HTMLAudioElement | null>(null);
@@ -341,8 +316,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     isApproved: false,
   });
 
-  const [searchParams, setSearchParams] = useSearchParams();
-
   // Selected meeting minute ID (allow user to switch if multiple exist for this meeting)
   const [selectedMinuteId, setSelectedMinuteId] = useState<string>(() => {
     return searchParams.get("minuteId") || searchParams.get("minute") || meetingMinuteId || "";
@@ -405,6 +378,56 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const [volume, setVolume] = useState(80);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [transcriptSearch, setTranscriptSearch] = useState("");
+  const [editingUtteranceId, setEditingUtteranceId] = useState<string | null>(null);
+  const [editingUtteranceText, setEditingUtteranceText] = useState<string>("");
+  const [localTranscriptOverrides, setLocalTranscriptOverrides] = useState<Record<string, string>>({});
+
+  const handleStartEditUtterance = (utt: { id: string; text: string }) => {
+    setEditingUtteranceId(utt.id);
+    setEditingUtteranceText(utt.text);
+  };
+
+  const handleSaveEditUtterance = async (utt: {
+    id: string;
+    transcriptId?: string;
+    audioSegmentId?: string;
+    audioUploadId?: string;
+    segmentId?: string;
+  }) => {
+    const trimmed = editingUtteranceText.trim();
+    if (!trimmed) {
+      toast.warning("Nội dung lời thoại không được để trống!");
+      return;
+    }
+
+    const targetTranscriptId = utt.transcriptId || utt.id;
+    const targetSegmentId = String(utt.audioSegmentId || utt.segmentId || "");
+    const targetUploadId = String(utt.audioUploadId || audioUploadId || "");
+
+    try {
+      await updateTranscriptMutation.mutateAsync({
+        id: targetTranscriptId,
+        payload: {
+          transcriptText: trimmed,
+          audioSegmentId: targetSegmentId,
+          audioUploadId: targetUploadId,
+        },
+      });
+      setLocalTranscriptOverrides((prev) => ({
+        ...prev,
+        [utt.id]: trimmed,
+      }));
+      setEditingUtteranceId(null);
+      setEditingUtteranceText("");
+      toast.success("Cập nhật nội dung transcript thành công!");
+    } catch (err: any) {
+      console.error("Lỗi cập nhật transcript:", err);
+      toast.error(
+        err?.response?.data?.message ||
+          "Không thể cập nhật nội dung transcript. Vui lòng thử lại!"
+      );
+    }
+  };
 
   const formatSeconds = (sec: number) => {
     const mins = Math.floor(sec / 60);
@@ -816,16 +839,23 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     return map;
   }, [allSegments, meetingSegments]);
 
-  // Map real transcripts from GET /transcripts matching current audioUploadId
+  // Map real transcripts from GET /transcripts matching current audioUploadId or meeting segments
   const meetingTranscripts = React.useMemo(() => {
     if (!apiTranscripts || !Array.isArray(apiTranscripts) || apiTranscripts.length === 0) {
       return [];
     }
     if (!audioUploadId) return [];
-    return apiTranscripts.filter(
-      (t) => String(t.audioUploadId || "").trim() === String(audioUploadId).trim()
-    );
-  }, [apiTranscripts, audioUploadId]);
+    const targetUploadId = String(audioUploadId).trim();
+    return apiTranscripts.filter((t) => {
+      const tUploadId = String(
+        t.audioUploadId || (t.audioUpload as { id?: string } | undefined)?.id || ""
+      ).trim();
+      if (tUploadId && tUploadId === targetUploadId) return true;
+      const segId = String(t.audioSegmentId || "").trim().toLowerCase();
+      if (segId && segmentMap.has(segId)) return true;
+      return false;
+    });
+  }, [apiTranscripts, audioUploadId, segmentMap]);
 
   // Utterances combining transcripts and audio-segments speaker profile
   const activeUtterances = React.useMemo(() => {
@@ -891,8 +921,20 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
         const segmentUrl = seg?.url || (seg?.segmentStorageObject as { url?: string } | undefined)?.url || undefined;
 
+        const uttId = String(t.id || idx);
         return {
-          id: String(t.id || idx),
+          id: uttId,
+          transcriptId: t.id ? String(t.id) : undefined,
+          audioSegmentId: t.audioSegmentId
+            ? String(t.audioSegmentId)
+            : seg?.id
+            ? String(seg.id)
+            : undefined,
+          audioUploadId: t.audioUploadId
+            ? String(t.audioUploadId)
+            : audioUploadId
+            ? String(audioUploadId)
+            : undefined,
           speaker: speakerName,
           isUnknown,
           confidencePercent,
@@ -901,45 +943,17 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
           endTime,
           segmentUrl,
           time: createdAtStr,
-          text: t.transcriptText || "",
+          text:
+            localTranscriptOverrides[uttId] !== undefined
+              ? localTranscriptOverrides[uttId]
+              : t.transcriptText || "",
           segmentId: segId || undefined,
         };
       });
     }
 
-    if (meetingSegments.length > 0) {
-      return meetingSegments.map((seg, idx) => {
-        const rawPerson = (seg.person || "").trim();
-        const isUnknown = !rawPerson || rawPerson.toLowerCase() === "unknown";
-        const speakerName = isUnknown ? "Người nói (Chưa nhận diện)" : rawPerson;
-        const st = Number(seg.startTime || 0);
-        const et = Number(seg.endTime || 0);
-        const timelineStr = et > st ? `${formatSeconds(st)} - ${formatSeconds(et)}` : formatSeconds(st);
-        let confidencePercent: string | undefined = undefined;
-        if (seg.confidenceScore !== undefined && seg.confidenceScore !== null) {
-          const score = Number(seg.confidenceScore);
-          if (!isNaN(score) && score > 0) {
-            confidencePercent = (score <= 1 ? score * 100 : score).toFixed(1);
-          }
-        }
-        return {
-          id: String(seg.id || idx),
-          speaker: speakerName,
-          isUnknown,
-          confidencePercent,
-          timeline: timelineStr,
-          startTime: st,
-          endTime: et,
-          segmentUrl: seg.url || (seg?.segmentStorageObject as { url?: string } | undefined)?.url || undefined,
-          time: formatSeconds(st),
-          text: `[Đoạn âm thanh #${idx + 1}] Đoạn phát biểu nhận diện từ hệ thống phân tách người nói.`,
-          segmentId: String(seg.id),
-        };
-      });
-    }
-
     return [];
-  }, [meetingTranscripts, meetingSegments, segmentMap]);
+  }, [meetingTranscripts, segmentMap, audioUploadId, localTranscriptOverrides]);
 
   // Aggregate speaker statistics from audio-segments
   interface SpeakerStat {
@@ -1015,6 +1029,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
       // Check if participant has registered voice profile sample
       const hasVoiceSample = voiceSamples?.some((s: any) => {
+        if (s.sampleStatus?.toLowerCase() === "deleted") return false;
         const sUserId = s.userId ? String(s.userId).trim() : "";
         const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
         const pId = String(p.id).trim();
@@ -1989,6 +2004,15 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     meetingRecordId={meetingId}
                     meetingTitle={meetingTitle}
                     canCreate={isUserSecretary || isUserManager}
+                    onApproved={async () => {
+                      setMinutes((prev) => ({
+                        ...prev,
+                        isApproved: true,
+                        approvedBy: "Quản lý cuộc họp (Manager)",
+                        approvedAt: new Date().toLocaleString("vi-VN"),
+                      }));
+                      await saveMinuteToBackend(undefined, "approved");
+                    }}
                   />
                 </div>
               )}
@@ -2162,12 +2186,13 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               ) : (
                 filteredUtterances.map((utt) => {
                   const isPlayingThis = playingSnippet?.id === utt.id;
+                  const isEditingThis = editingUtteranceId === utt.id;
 
                   return (
                     <div
                       key={utt.id}
-                      className={`p-3.5 rounded-2xl border transition-all space-y-1.5 ${
-                        isPlayingThis
+                      className={`group p-3.5 rounded-2xl border transition-all space-y-1.5 ${
+                        isPlayingThis || isEditingThis
                           ? "bg-blue-50/60 dark:bg-blue-950/40 border-blue-500 shadow-xs ring-1 ring-blue-500/30"
                           : "bg-muted/10 border-border/70 hover:bg-muted/20"
                       }`}
@@ -2208,6 +2233,21 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
+                          {!isEditingThis && utt.transcriptId && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartEditUtterance(utt);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 transition-colors cursor-pointer"
+                              title="Chỉnh sửa nội dung lời thoại này"
+                            >
+                              <Pencil className="size-3" />
+                              <span>Sửa</span>
+                            </button>
+                          )}
+
                           {utt.timeline ? (
                             <button
                               type="button"
@@ -2240,9 +2280,82 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           )}
                         </div>
                       </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed pl-0.5">
-                        {utt.text}
-                      </p>
+
+                      {isEditingThis ? (
+                        <div className="pt-1 space-y-2 animate-in fade-in">
+                          <textarea
+                            rows={2}
+                            value={editingUtteranceText}
+                            onChange={(e) => setEditingUtteranceText(e.target.value)}
+                            autoFocus
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                handleSaveEditUtterance(utt);
+                              }
+                              if (e.key === "Escape") {
+                                setEditingUtteranceId(null);
+                                setEditingUtteranceText("");
+                              }
+                            }}
+                            placeholder="Nhập nội dung lời thoại..."
+                            className="w-full resize-none rounded-xl border border-blue-400 bg-background px-3 py-2 text-xs text-foreground leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={updateTranscriptMutation.isPending}
+                              onClick={() => {
+                                setEditingUtteranceId(null);
+                                setEditingUtteranceText("");
+                              }}
+                              className="h-7 px-2.5 text-xs text-muted-foreground hover:bg-muted rounded-lg gap-1 cursor-pointer"
+                            >
+                              <X className="size-3" />
+                              <span>Hủy</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={
+                                updateTranscriptMutation.isPending ||
+                                !editingUtteranceText.trim()
+                              }
+                              onClick={() => handleSaveEditUtterance(utt)}
+                              className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 cursor-pointer"
+                            >
+                              {updateTranscriptMutation.isPending ? (
+                                <Loader2 className="size-3 animate-spin" />
+                              ) : (
+                                <Check className="size-3" />
+                              )}
+                              <span>Lưu</span>
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p
+                          onClick={() => {
+                            if (utt.transcriptId) {
+                              handleStartEditUtterance(utt);
+                            }
+                          }}
+                          className={`text-xs text-muted-foreground leading-relaxed pl-0.5 ${
+                            utt.transcriptId
+                              ? "cursor-text hover:text-foreground transition-colors"
+                              : ""
+                          }`}
+                          title={
+                            utt.transcriptId
+                              ? "Nhấn vào lời thoại hoặc bấm nút Sửa để chỉnh sửa nội dung"
+                              : undefined
+                          }
+                        >
+                          {utt.text}
+                        </p>
+                      )}
                     </div>
                   );
                 })

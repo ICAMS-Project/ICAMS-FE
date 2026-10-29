@@ -277,7 +277,7 @@ export function WorkspaceCard({
             <div className="flex items-center gap-2 rounded-xl bg-background/80 px-2.5 py-1.5 border border-border/60">
               <ShieldCheck className="size-3.5 text-primary shrink-0" />
               <div>
-                <span className="text-[10px] text-muted-foreground block">Quản trị</span>
+                <span className="text-[10px] text-muted-foreground block">Quản lí</span>
                 <strong className="text-foreground">{adminCount} người</strong>
               </div>
             </div>

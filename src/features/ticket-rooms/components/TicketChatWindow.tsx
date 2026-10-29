@@ -14,6 +14,7 @@ import {
   ChevronUp,
   FileText,
   X,
+  Users,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
@@ -21,6 +22,7 @@ import { Input } from "@/shared/components/ui/input";
 import { TicketStatusBadge } from "./TicketStatusBadge";
 import { AssignAdminModal } from "./AssignAdminModal";
 import { useTicketRoomChat, useUpdateTicketRoomStatus } from "../hooks";
+import { getTicketRecipientMeta } from "../utils";
 import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin } from "@/shared/utils/role";
 import type { TicketRoom, TicketRoomStatus } from "../types";
@@ -51,6 +53,7 @@ export function TicketChatWindow({
   const roomTitle = targetRoom?.title || "Phòng hỗ trợ";
   const roomStatus = (targetRoom?.status || "open") as TicketRoomStatus;
   const roomCreatedAt = targetRoom?.createdAt;
+  const recipientMeta = getTicketRecipientMeta(targetRoom);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -165,14 +168,35 @@ export function TicketChatWindow({
                   {formattedDate}
                 </span>
               )}
+              <span>•</span>
+              {recipientMeta?.recipientMode === "workspace" ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
+                  <Users className="size-3" />
+                  <span>
+                    {recipientMeta.recipientName || "Thành viên"}
+                    {recipientMeta.workspaceName
+                      ? ` (${recipientMeta.workspaceName})`
+                      : ""}
+                  </span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 font-semibold text-primary">
+                  <ShieldCheck className="size-3" />
+                  <span>
+                    {(targetRoom?.assignedAdmin as any)?.fullName ||
+                      recipientMeta?.recipientName ||
+                      "System Admin (Hỗ trợ sự cố)"}
+                  </span>
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Header Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Admin Assign Button */}
-          {isAdmin && (
+          {/* Chọn / đổi người nhận (System Admin hoặc Thành viên cùng Workspace) */}
+          {!isClosed && (
             <Button
               variant="outline"
               size="sm"
@@ -181,9 +205,13 @@ export function TicketChatWindow({
             >
               <UserCheck className="size-3.5 text-primary" />
               <span>
-                {targetRoom?.assignedAdmin
-                  ? `Gán: ${(targetRoom.assignedAdmin as any).fullName || "Admin"}`
-                  : "Phân công Admin"}
+                {recipientMeta?.recipientMode === "workspace"
+                  ? `Người nhận: ${recipientMeta.recipientName || "Thành viên"}`
+                  : targetRoom?.assignedAdmin
+                  ? `Phụ trách: ${(targetRoom.assignedAdmin as any).fullName || "Admin"}`
+                  : isAdmin
+                  ? "Phân công xử lý"
+                  : "Đổi người nhận"}
               </span>
             </Button>
           )}

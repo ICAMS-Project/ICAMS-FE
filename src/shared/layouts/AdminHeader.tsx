@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  Bell,
   Search,
   LogOut,
   Settings,
@@ -10,13 +9,11 @@ import {
   KeyRound,
   ShieldCheck,
   Menu,
-  CheckCircle2,
-  AlertCircle,
-  ExternalLink,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
 import { ChangePasswordModal } from "@/features/auth/components/ChangePasswordModal";
+import { NotificationBellDropdown } from "@/features/notifications";
 import { Button } from "@/shared/components/ui/button";
 import {
   DropdownMenu,
@@ -156,54 +153,7 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
             </Button>
 
             {/* Notifications Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative size-9 rounded-full text-muted-foreground hover:bg-muted"
-                >
-                  <Bell className="size-4" />
-                  <span className="absolute top-2 right-2 size-2 rounded-full bg-primary" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-80 p-0 shadow-lg border-border">
-                <div className="p-3 border-b border-border bg-muted/30 flex items-center justify-between">
-                  <span className="text-xs font-bold text-foreground">Thông báo hệ thống</span>
-                  <span className="text-[10px] rounded-full bg-primary/10 px-2 py-0.5 text-primary font-bold">
-                    3 mới
-                  </span>
-                </div>
-                <div className="divide-y divide-border max-h-72 overflow-y-auto">
-                  <div className="p-3 text-xs hover:bg-muted/40 transition-colors">
-                    <div className="flex items-center gap-1.5 text-emerald-600 font-semibold mb-1">
-                      <CheckCircle2 className="size-3.5" />
-                      <span>Sao lưu hoàn tất</span>
-                    </div>
-                    <p className="text-muted-foreground text-[11px]">
-                      Sao lưu dữ liệu PostgreSQL tự động lúc 04:00 AM thành công.
-                    </p>
-                  </div>
-                  <div className="p-3 text-xs hover:bg-muted/40 transition-colors">
-                    <div className="flex items-center gap-1.5 text-amber-500 font-semibold mb-1">
-                      <AlertCircle className="size-3.5" />
-                      <span>STT Worker Queue</span>
-                    </div>
-                    <p className="text-muted-foreground text-[11px]">
-                      Hàng đợi chuyển ngữ Whisper đã xử lý xong 42 tác vụ âm thanh.
-                    </p>
-                  </div>
-                </div>
-                <div className="p-2 border-t border-border text-center bg-muted/10">
-                  <Link
-                    to="/admin/logs"
-                    className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    Xem tất cả nhật ký <ExternalLink className="size-3" />
-                  </Link>
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <NotificationBellDropdown />
 
             {/* Profile Dropdown */}
             <DropdownMenu>

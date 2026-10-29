@@ -26,9 +26,9 @@ export default function ManageVoiceSampleList() {
   const storeRole = useAuthStore((state) => state.role);
   const userRole = currentUser?.role || storeRole;
 
-  // Kiểm tra quyền hạn: System Admin xem tất cả, Customer chỉ xem profile của bản thân
+  // Kiểm tra quyền hạn: System Admin tại trang /admin xem tất cả, giao diện Customer chỉ xem profile đang hoạt động của bản thân
   const isSystemAdminUser = hasAdminAccess(userRole, currentUser?.roles);
-  const isCustomerUser = isCustomer(userRole) || !isSystemAdminUser;
+  const isCustomerUser = !isAdmin || isCustomer(userRole) || !isSystemAdminUser;
 
   const [selectedSampleId, setSelectedSampleId] = useState<string | number | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -46,69 +46,85 @@ export default function ManageVoiceSampleList() {
 
     let result = [...samples];
 
-    // Đối với tài khoản có role là Customer (hoặc không phải Admin): chỉ hiển thị profile của bản thân
-    if (isCustomerUser && currentUser) {
-      const currentUserId = currentUser.id ? String(currentUser.id).trim() : "";
-      const currentUserEmail = (currentUser.email || "").trim().toLowerCase();
-      const currentUserFullName = (currentUser.fullName || "").trim().toLowerCase();
+    // Đối với giao diện Customer (hoặc tài khoản không phải Admin):
+    // 1. Ẩn hoàn toàn các voice profile đã xóa (sampleStatus === "deleted")
+    // 2. Chỉ hiển thị profile của chính người dùng hiện tại
+    if (isCustomerUser) {
+      result = result.filter(
+        (s) => s.sampleStatus?.trim().toLowerCase() !== "deleted"
+      );
 
-      result = result.filter((s) => {
-        const sampleUserId = s.userId ? String(s.userId).trim() : "";
-        const sampleObjUserId = s.user?.id ? String(s.user.id).trim() : "";
-        const sampleSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
-        const sampleSpeakerObjId = s.speaker?.id ? String(s.speaker.id).trim() : "";
+      if (currentUser) {
+        const currentUserId = currentUser.id ? String(currentUser.id).trim() : "";
+        const currentUserEmail = (currentUser.email || "").trim().toLowerCase();
+        const currentUserFullName = (currentUser.fullName || "").trim().toLowerCase();
 
-        // So khớp ID người dùng (userId, user.id, speakerId, speaker.id)
-        if (currentUserId) {
-          if (
-            (sampleUserId && sampleUserId === currentUserId) ||
-            (sampleObjUserId && sampleObjUserId === currentUserId) ||
-            (sampleSpeakerId && sampleSpeakerId === currentUserId) ||
-            (sampleSpeakerObjId && sampleSpeakerObjId === currentUserId)
-          ) {
-            return true;
+        result = result.filter((s) => {
+          const sampleUserId = s.userId ? String(s.userId).trim() : "";
+          const sampleObjUserId = s.user?.id ? String(s.user.id).trim() : "";
+          const sampleSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
+          const sampleSpeakerObjId = s.speaker?.id ? String(s.speaker.id).trim() : "";
+
+          // So khớp ID người dùng (userId, user.id, speakerId, speaker.id)
+          if (currentUserId) {
+            if (
+              (sampleUserId && sampleUserId === currentUserId) ||
+              (sampleObjUserId && sampleObjUserId === currentUserId) ||
+              (sampleSpeakerId && sampleSpeakerId === currentUserId) ||
+              (sampleSpeakerObjId && sampleSpeakerObjId === currentUserId)
+            ) {
+              return true;
+            }
           }
-        }
 
-        // So khớp Email người dùng
-        if (currentUserEmail) {
+          // So khớp Email người dùng
           const sampleEmail = (s.user?.email || s.speaker?.email || "").trim().toLowerCase();
-          if (sampleEmail && sampleEmail === currentUserEmail) {
-            return true;
+          if (currentUserEmail && sampleEmail) {
+            if (sampleEmail === currentUserEmail) {
+              return true;
+            }
+            // Nếu mẫu giọng nói đã có email rõ ràng nhưng khác email người dùng hiện tại thì không khớp
+            return false;
           }
-        }
 
-        // So khớp người tải lên (storageObject.uploadedBy)
-        if (s.storageObject?.uploadedBy) {
-          const uploadedBy = String(s.storageObject.uploadedBy).trim();
+          // So khớp người tải lên (storageObject.uploadedBy)
+          if (s.storageObject?.uploadedBy) {
+            const uploadedBy = String(s.storageObject.uploadedBy).trim();
+            if (
+              (currentUserId && uploadedBy === currentUserId) ||
+              (currentUserEmail && uploadedBy.toLowerCase() === currentUserEmail)
+            ) {
+              return true;
+            }
+          }
+
+          // So khớp danh sách profiles của currentUser nếu có
           if (
-            (currentUserId && uploadedBy === currentUserId) ||
-            (currentUserEmail && uploadedBy.toLowerCase() === currentUserEmail)
+            Array.isArray(currentUser.profiles) &&
+            currentUser.profiles.some((p: unknown) =>
+              typeof p === "object" && p ? String((p as { id?: unknown }).id) === String(s.id) : String(p) === String(s.id)
+            )
           ) {
             return true;
           }
-        }
 
-        // So khớp danh sách profiles của currentUser nếu có
-        if (
-          Array.isArray(currentUser.profiles) &&
-          currentUser.profiles.some((p: unknown) =>
-            typeof p === "object" && p ? String((p as { id?: unknown }).id) === String(s.id) : String(p) === String(s.id)
-          )
-        ) {
-          return true;
-        }
+          // So khớp dự phòng theo Họ và tên chỉ khi mẫu chưa gắn với userId/email khác
+          const hasDifferentUserId =
+            Boolean(currentUserId) &&
+            Boolean(sampleUserId || sampleObjUserId) &&
+            sampleUserId !== currentUserId &&
+            sampleObjUserId !== currentUserId;
 
-        // So khớp dự phòng theo Họ và tên nếu trùng khớp
-        if (currentUserFullName) {
-          const sampleName = (s.user?.fullName || s.speaker?.fullName || "").trim().toLowerCase();
-          if (sampleName && sampleName === currentUserFullName) {
-            return true;
+          if (!hasDifferentUserId && currentUserFullName) {
+            const sampleName = (s.user?.fullName || s.speaker?.fullName || "").trim().toLowerCase();
+            if (sampleName && sampleName === currentUserFullName) {
+              return true;
+            }
           }
-        }
 
-        return false;
-      });
+          return false;
+        });
+      }
     }
 
     // Status filter
@@ -195,7 +211,7 @@ export default function ManageVoiceSampleList() {
                   <option value="ALL">{t("common.allStatuses")}</option>
                   <option value="COMPLETED">{t("common.completed")}</option>
                   <option value="PENDING">{t("common.pending")}</option>
-                  <option value="DELETED">Deleted</option>
+                  {!isCustomerUser && <option value="DELETED">Deleted</option>}
                 </select>
               </div>
               <div className="relative hidden sm:block">

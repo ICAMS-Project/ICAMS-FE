@@ -1,8 +1,9 @@
 import { useState, useMemo } from "react";
-import { Search, Plus, MessageSquare, Clock, Filter } from "lucide-react";
+import { Search, Plus, MessageSquare, Clock, Filter, ShieldCheck, Users } from "lucide-react";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
 import { TicketStatusBadge } from "./TicketStatusBadge";
+import { getTicketRecipientMeta } from "../utils";
 import type { TicketRoom, TicketRoomStatus } from "../types";
 import { cn } from "@/lib/utils";
 
@@ -173,20 +174,48 @@ export function TicketRoomList({
                 </p>
 
                 {/* Footer of card */}
-                <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1">
-                  <span className="flex items-center gap-1 font-mono">
+                <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 gap-2">
+                  <span className="flex items-center gap-1 font-mono shrink-0">
                     <Clock className="size-3" />
                     {formattedDate}
                   </span>
-                  {room.assignedAdmin ? (
-                    <span className="font-semibold text-primary truncate max-w-[120px]">
-                      {(room.assignedAdmin as any).fullName || "Admin"}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground/60 italic">
-                      Chưa gán
-                    </span>
-                  )}
+                  {(() => {
+                    const meta = getTicketRecipientMeta(targetRoom);
+                    if (meta?.recipientMode === "workspace") {
+                      return (
+                        <span
+                          className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 truncate max-w-[165px]"
+                          title={`${meta.recipientName || "Thành viên"}${
+                            meta.workspaceName ? ` (${meta.workspaceName})` : ""
+                          }`}
+                        >
+                          <Users className="size-3 shrink-0" />
+                          <span className="truncate">
+                            {meta.recipientName || "Thành viên"}
+                            {meta.workspaceName ? ` • ${meta.workspaceName}` : ""}
+                          </span>
+                        </span>
+                      );
+                    }
+                    if (room.assignedAdmin || meta?.recipientName) {
+                      return (
+                        <span className="inline-flex items-center gap-1 font-semibold text-primary truncate max-w-[150px]">
+                          <ShieldCheck className="size-3 shrink-0" />
+                          <span className="truncate">
+                            {(room.assignedAdmin as any)?.fullName ||
+                              meta?.recipientName ||
+                              "System Admin"}
+                          </span>
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="inline-flex items-center gap-1 text-primary/80 font-medium">
+                        <ShieldCheck className="size-3 shrink-0" />
+                        <span>System Admin</span>
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             );

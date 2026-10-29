@@ -48,7 +48,7 @@ export const requestRevisionService = {
     const response: any = await apiClient.post<RequestRevision>(
       API_ENDPOINTS.REQUEST_REVISIONS.BASE,
       {
-        content: data.content,
+        content: data.content ?? "",
         meetingRecordId: data.meetingRecordId,
         managerId: data.managerId,
         secretaryId: data.secretaryId,

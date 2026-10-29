@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
+import { useParams, useNavigate, useLocation, useSearchParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, UserPlus } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -50,7 +50,7 @@ const getParticipantsList = (
       return assigned.meetingRole;
     }
     if (wsRole === "Mana" || wsRole === "admin") {
-      return "Quản trị viên (Admin)";
+      return "Quản lí (Manager)";
     }
     return "Thành viên";
   };
@@ -103,10 +103,26 @@ export default function MeetingDetailPage() {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const isAdminPath = location.pathname.startsWith("/admin");
 
-  const [currentStep, setCurrentStep] = useState<WorkflowStep>(1);
+  const [currentStep, setCurrentStep] = useState<WorkflowStep>(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "minutes" || tab === "revisions" || tab === "transcripts") {
+      return 3;
+    }
+    return 1;
+  });
+
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "minutes" || tab === "revisions" || tab === "transcripts") {
+      setCurrentStep(3);
+    } else if (tab === "audio") {
+      setCurrentStep(1);
+    }
+  }, [searchParams]);
   const [isAiComplete, setIsAiComplete] = useState(false);
   const [isManageUsersOpen, setIsManageUsersOpen] = useState(false);
 
@@ -207,8 +223,10 @@ export default function MeetingDetailPage() {
       const mMeetingId = String(m.meetingId || m.meeting?.id || "").trim();
       const mAudioUploadId = String(m.audioUploadId || m.audioUpload?.id || "").trim();
 
+      if (targetAudioUploadId && mAudioUploadId) {
+        return mAudioUploadId === targetAudioUploadId;
+      }
       if (targetMeetingId && mMeetingId && mMeetingId === targetMeetingId) return true;
-      if (targetAudioUploadId && mAudioUploadId && mAudioUploadId === targetAudioUploadId) return true;
       return false;
     });
   }, [allMeetingMinutes, currentMeetingId, activeAudioUploadId]);
@@ -217,8 +235,7 @@ export default function MeetingDetailPage() {
   const isStep2Done = Boolean(
     isAiComplete ||
     hasMeetingMinutesForThisMeeting ||
-    currentStep >= 3 ||
-    audioInfo.processingStatus === "completed"
+    currentStep >= 3
   );
 
   const startAnalysis = () => {
@@ -327,6 +344,7 @@ export default function MeetingDetailPage() {
           }
           setIsUploadingAudio(false);
           setIsAudioUploaded(true);
+          setIsAiComplete(false);
           setUploadProgress(100);
           const successMsg =
             String(compData?.message || comp?.message || "Đã upload audio và gửi task lên RabbitMQ. AI đang xử lý ngầm và sẵn sàng để phân tích.");
@@ -563,11 +581,14 @@ export default function MeetingDetailPage() {
       {currentStep === 2 && (
         <Step2AiAnalysis
           meetingTitle={formData.title}
-          audioFileName={formData.audioFile?.name || audioInfo.fileName || "reviewNhomLan1.wav"}
+          audioFileName={formData.audioFile?.name || audioInfo.fileName || "Bản ghi âm cuộc họp"}
           audioUploadId={activeAudioUploadId}
           onBackToStep1={() => setCurrentStep(1)}
           isInitialComplete={isStep2Done}
           autoStart={!isStep2Done}
+          onAnalysisComplete={() => {
+            setIsAiComplete(true);
+          }}
           onGoToReview={() => {
             setIsAiComplete(true);
             setCurrentStep(3);

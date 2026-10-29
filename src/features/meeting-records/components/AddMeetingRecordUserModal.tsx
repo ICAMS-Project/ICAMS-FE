@@ -135,7 +135,7 @@ export function AddMeetingRecordUserModal({
         const email = wu.user?.email || fullUser?.email || "";
         const roleLabel =
           wu.workspaceRole === "Mana" || wu.workspaceRole === "admin"
-            ? "Quản trị viên (Admin)"
+            ? "Quản lí (Manager)"
             : "Thành viên (Member)";
 
         return {

@@ -306,7 +306,7 @@ export function AssignUserModal({
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
             >
               <option value="member">Thành viên (Member)</option>
-              <option value="Mana">Quản trị viên (Admin)</option>
+              <option value="Mana">Quản lí (Manager)</option>
             </select>
           </div>
 

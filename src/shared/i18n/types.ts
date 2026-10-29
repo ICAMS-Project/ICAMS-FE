@@ -56,6 +56,9 @@ export interface Translations {
     dashboard: string;
     workspaces: string;
     meetings: string;
+    revisions: string;
+    tickets: string;
+    adminTickets: string;
     voiceProfiles: string;
     history: string;
     settings: string;
@@ -72,6 +75,9 @@ export interface Translations {
     aiAndAudioServices: string;
     securityAndMonitoring: string;
     systemSettings: string;
+    meetingWorkspace: string;
+    serviceStatus: string;
+    globalSearchPlaceholder: string;
   };
   auth: {
     login: string;

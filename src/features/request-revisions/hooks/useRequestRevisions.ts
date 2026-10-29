@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/shared/constants";
+import { meetingMinuteService } from "@/features/meeting-minutes/services";
 import { requestRevisionService } from "../services";
 import type {
   RequestRevision,
@@ -60,8 +61,61 @@ export function useUpdateRequestRevision(options?: {
       id: string;
       data: UpdateRequestRevisionDto;
     }) => requestRevisionService.update(id, data),
-    onSuccess: (updated, variables) => {
-      toast.success("Cập nhật yêu cầu chỉnh sửa thành công!");
+    onSuccess: async (updated, variables) => {
+      if (variables.data.status === "yes") {
+        toast.success("Đã hoàn thành & phê duyệt biên bản cuộc họp!", {
+          description:
+            "Hệ thống đang tự động tạo tệp PDF và gửi về email. Vui lòng kiểm tra hộp thư của bạn!",
+          duration: 6000,
+        });
+
+        // Tự động chuyển trạng thái biên bản cuộc họp sang "approved"
+        const targetMeetingId =
+          updated?.meetingRecordId || variables.data.meetingRecordId;
+        if (targetMeetingId) {
+          try {
+            const allMinutes = await meetingMinuteService.getAll();
+            const matchingMinutes = (allMinutes || []).filter(
+              (m) =>
+                String(m.meetingId || m.meeting?.id || "").trim() ===
+                String(targetMeetingId).trim()
+            );
+            await Promise.all(
+              matchingMinutes
+                .filter((m) => m.status !== "approved")
+                .map((m) =>
+                  meetingMinuteService.update(m.id, {
+                    title: m.title || "Biên bản cuộc họp",
+                    summary: m.summary || "",
+                    conclusions: m.conclusions || "",
+                    keyDecisions: m.keyDecisions || "",
+                    status: "approved",
+                    participants:
+                      typeof m.participants === "string" ? m.participants : "",
+                    audioUploadId: m.audioUploadId
+                      ? String(m.audioUploadId)
+                      : undefined,
+                    meetingId: String(targetMeetingId),
+                    version: m.version || 1,
+                  })
+                )
+            );
+            queryClient.invalidateQueries({
+              queryKey: QUERY_KEYS.MEETING_MINUTES,
+            });
+            queryClient.invalidateQueries({
+              queryKey: QUERY_KEYS.MEETING_MINUTES_MY,
+            });
+          } catch (err) {
+            console.warn("Auto-approve meeting minute warning:", err);
+          }
+        }
+      } else if (variables.data.status === "no") {
+        toast.info("Đã từ chối yêu cầu chỉnh sửa biên bản.");
+      } else {
+        toast.success("Cập nhật yêu cầu chỉnh sửa thành công!");
+      }
+
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.REQUEST_REVISIONS });
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.REQUEST_REVISION_DETAIL(variables.id),

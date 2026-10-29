@@ -83,7 +83,7 @@ export function WorkspaceUserTable({
                     }`}
                   >
                     {item.workspaceRole === "Mana" || item.workspaceRole === "admin"
-                      ? "Quản trị viên (Admin)"
+                      ? "Quản lí (Manager)"
                       : item.workspaceRole === "member"
                       ? "Thành viên (Member)"
                       : item.workspaceRole}

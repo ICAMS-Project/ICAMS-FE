@@ -20,10 +20,10 @@ export function Sidebar() {
   const navigation = [
     { name: t("nav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
     { name: t("nav.workspaces"), href: "/workspaces", icon: FolderOpen },
-    { name: "Yêu cầu sửa đổi", href: "/revisions", icon: FileEdit },
+    { name: t("nav.revisions"), href: "/revisions", icon: FileEdit },
     { name: t("nav.voiceProfiles"), href: "/voice-samples", icon: Mic },
     { name: t("nav.history"), href: "/history", icon: History },
-    { name: "Hỗ trợ (Tickets)", href: "/tickets", icon: Headphones },
+    { name: t("nav.tickets"), href: "/tickets", icon: Headphones },
     { name: t("nav.settings"), href: "/profile", icon: Settings },
   ];
 
@@ -50,7 +50,7 @@ export function Sidebar() {
         <div>
           <h2 className="text-lg font-bold leading-tight tracking-tight text-foreground">ICAMS</h2>
           <p className="text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Meeting Workspace
+            {t("nav.meetingWorkspace")}
           </p>
         </div>
       </div>

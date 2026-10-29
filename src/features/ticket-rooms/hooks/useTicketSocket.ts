@@ -91,87 +91,16 @@ export function useTicketSocket() {
       }
     };
 
-    // 6. Xử lý Realtime Notifications từ kênh cá nhân user_{userId} (Section 5)
+    // 6. Xử lý Realtime Notifications từ kênh cá nhân user_{userId} (Đồng bộ cache cho Ticket Rooms)
     const handleNewNotification = (notif: RealtimeNotification) => {
       if (!notif) return;
-
-      switch (notif.type) {
-        case "chat_message":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
-          toast.info(notif.title || "Tin nhắn mới từ phòng hỗ trợ", {
-            description: notif.message,
-            action: notif.ticketRoom?.id
-              ? {
-                  label: "Xem",
-                  onClick: () =>
-                    navigate(isAdmin ? `/admin/tickets` : `/tickets`),
-                }
-              : undefined,
-          });
-          break;
-
-        case "support_ticket":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
-          if (isAdmin) {
-            toast.info(notif.title || "Yêu cầu hỗ trợ mới", {
-              description: notif.message,
-              action: {
-                label: "Kiểm tra",
-                onClick: () => navigate("/admin/tickets"),
-              },
-            });
-          }
-          break;
-
-        case "workspace_invite":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.WORKSPACES });
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MY_WORKSPACES });
-          toast.success(notif.title || "Lời mời tham gia Không gian làm việc", {
-            description: notif.message,
-          });
-          break;
-
-        case "meeting_invite":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
-          toast.success(notif.title || "Lời mời tham gia cuộc họp", {
-            description: notif.message,
-            action: notif.meetingRecord?.id
-              ? {
-                  label: "Vào họp",
-                  onClick: () => navigate(`/meetings/${notif.meetingRecord?.id}`),
-                }
-              : undefined,
-          });
-          break;
-
-        case "upload_completed":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_UPLOADS });
-          toast.success(notif.title || "Tải lên âm thanh thành công", {
-            description: notif.message,
-          });
-          break;
-
-        case "analyze_completed":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS });
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS });
-          toast.success(notif.title || "Phân tích âm thanh hoàn tất", {
-            description: notif.message,
-          });
-          break;
-
-        case "summary_completed":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
-          toast.success(notif.title || "Tóm tắt cuộc họp hoàn tất", {
-            description: notif.message,
-          });
-          break;
-
-        default:
-          toast(notif.title || "Thông báo hệ thống", {
-            description: notif.message,
-          });
-          break;
+      if (notif.type === "chat_message" || notif.type === "support_ticket") {
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
       }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.NOTIFICATIONS_UNREAD_COUNT,
+      });
     };
 
     socket.on("connect", handleConnect);

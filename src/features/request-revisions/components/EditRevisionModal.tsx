@@ -55,16 +55,12 @@ export function EditRevisionModal({
 
     if (!revision?.id) return;
 
-    if (!content.trim()) {
-      setErrorMsg("Nội dung yêu cầu chỉnh sửa không được để trống.");
-      return;
-    }
-
     updateMutation.mutate({
       id: revision.id,
       data: {
         content: content.trim(),
         status,
+        meetingRecordId: revision.meetingRecordId,
       },
     });
   };
@@ -107,10 +103,8 @@ export function EditRevisionModal({
               className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="pending">Chờ xử lý (Pending)</option>
-              <option value="in_progress">Đang xử lý (In Progress)</option>
-              <option value="completed">Đã hoàn thành (Completed)</option>
-              <option value="approved">Đã phê duyệt (Approved)</option>
-              <option value="rejected">Từ chối (Rejected)</option>
+              <option value="yes">Hoàn thành (yes)</option>
+              <option value="no">Từ chối (no)</option>
             </select>
           </div>
 
@@ -144,7 +138,7 @@ export function EditRevisionModal({
             <Button
               type="submit"
               size="sm"
-              disabled={updateMutation.isPending || !content.trim()}
+              disabled={updateMutation.isPending}
               className="h-9 text-xs gap-1.5 font-semibold"
             >
               {updateMutation.isPending ? (

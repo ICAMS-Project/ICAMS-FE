@@ -30,10 +30,8 @@ export interface RevisionListTableProps {
 const statusTabs = [
   { key: undefined, label: "Tất cả" },
   { key: "pending", label: "Chờ xử lý" },
-  { key: "in_progress", label: "Đang xử lý" },
-  { key: "completed", label: "Đã hoàn thành" },
-  { key: "approved", label: "Đã duyệt" },
-  { key: "rejected", label: "Từ chối" },
+  { key: "yes", label: "Hoàn thành" },
+  { key: "no", label: "Từ chối" },
 ];
 
 export function RevisionListTable({
@@ -57,7 +55,7 @@ export function RevisionListTable({
       const q = searchQuery.toLowerCase().trim();
       if (!q) return true;
 
-      const contentMatch = rev.content.toLowerCase().includes(q);
+      const contentMatch = (rev.content || "").toLowerCase().includes(q);
       const meetingTitle = (rev.meetingRecord as any)?.title || "";
       const meetingMatch = meetingTitle.toLowerCase().includes(q);
       const managerName =
@@ -207,7 +205,11 @@ export function RevisionListTable({
                       {/* Content snippet */}
                       <td className="py-3 px-4 align-top max-w-[320px]">
                         <p className="text-foreground leading-relaxed line-clamp-2">
-                          {rev.content}
+                          {rev.content || (
+                            <span className="italic text-muted-foreground">
+                              (Không có nội dung đính kèm)
+                            </span>
+                          )}
                         </p>
                       </td>
 
@@ -233,6 +235,7 @@ export function RevisionListTable({
                               id: rev.id,
                               data: {
                                 status: e.target.value as RequestRevisionStatus,
+                                meetingRecordId: rev.meetingRecordId,
                               },
                             })
                           }
@@ -240,10 +243,8 @@ export function RevisionListTable({
                           className="h-6.5 rounded-lg border border-input bg-background px-2 text-[10px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring block"
                         >
                           <option value="pending">Chờ xử lý</option>
-                          <option value="in_progress">Đang xử lý</option>
-                          <option value="completed">Đã hoàn thành</option>
-                          <option value="approved">Đã duyệt</option>
-                          <option value="rejected">Từ chối</option>
+                          <option value="yes">Hoàn thành</option>
+                          <option value="no">Từ chối</option>
                         </select>
                       </td>
 
@@ -302,7 +303,10 @@ export function RevisionListTable({
 
       {/* Modals */}
       <RevisionDetailModal
-        revision={selectedRevision}
+        revision={
+          revisions.find((r) => r.id === selectedRevision?.id) ||
+          selectedRevision
+        }
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         onEditClick={(rev) => {

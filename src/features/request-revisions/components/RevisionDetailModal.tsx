@@ -9,6 +9,7 @@ import {
   Shield,
   Trash2,
   Edit,
+  MailCheck,
 } from "lucide-react";
 import {
   Dialog,
@@ -30,6 +31,7 @@ export interface RevisionDetailModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEditClick?: (revision: RequestRevision) => void;
+  onApproved?: () => void;
 }
 
 export function RevisionDetailModal({
@@ -37,6 +39,7 @@ export function RevisionDetailModal({
   open,
   onOpenChange,
   onEditClick,
+  onApproved,
 }: RevisionDetailModalProps) {
   const [copied, setCopied] = useState(false);
 
@@ -58,10 +61,19 @@ export function RevisionDetailModal({
   };
 
   const handleQuickStatusChange = (newStatus: RequestRevisionStatus) => {
-    updateMutation.mutate({
-      id: revision.id,
-      data: { status: newStatus },
-    });
+    updateMutation.mutate(
+      {
+        id: revision.id,
+        data: { status: newStatus, meetingRecordId: revision.meetingRecordId },
+      },
+      {
+        onSuccess: () => {
+          if (newStatus === "yes") {
+            onApproved?.();
+          }
+        },
+      }
+    );
   };
 
   const handleDelete = () => {
@@ -163,7 +175,11 @@ export function RevisionDetailModal({
               Chỉ dẫn nội dung cần chỉnh sửa:
             </span>
             <div className="p-3.5 rounded-xl bg-muted/30 border border-border text-foreground leading-relaxed whitespace-pre-wrap">
-              {revision.content}
+              {revision.content || (
+                <span className="italic text-muted-foreground">
+                  (Không có nội dung đính kèm)
+                </span>
+              )}
             </div>
           </div>
 
@@ -186,41 +202,37 @@ export function RevisionDetailModal({
               Đổi nhanh tiến độ:
             </span>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {revision.status !== "in_progress" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleQuickStatusChange("in_progress")}
-                  disabled={updateMutation.isPending}
-                  className="h-7 text-[10px] px-2"
-                >
-                  Đang sửa
-                </Button>
-              )}
-              {revision.status !== "completed" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleQuickStatusChange("completed")}
-                  disabled={updateMutation.isPending}
-                  className="h-7 text-[10px] px-2 text-teal-600 hover:text-teal-700"
-                >
-                  Hoàn thành
-                </Button>
-              )}
-              {revision.status !== "approved" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleQuickStatusChange("approved")}
-                  disabled={updateMutation.isPending}
-                  className="h-7 text-[10px] px-2 text-emerald-600 hover:text-emerald-700"
-                >
-                  Duyệt
-                </Button>
-              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleQuickStatusChange("yes")}
+                disabled={updateMutation.isPending || revision.status === "yes"}
+                className="h-7 text-[10px] px-2.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 border-emerald-500/30 cursor-pointer"
+              >
+                Hoàn thành
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleQuickStatusChange("no")}
+                disabled={updateMutation.isPending || revision.status === "no"}
+                className="h-7 text-[10px] px-2.5 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-500/30 cursor-pointer"
+              >
+                Từ chối
+              </Button>
             </div>
           </div>
+
+          {revision.status === "yes" && (
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs animate-in fade-in">
+              <MailCheck className="size-4 shrink-0 text-emerald-600" />
+              <span>
+                Biên bản đã được tự động phê duyệt. Tệp PDF đã được tạo và gửi về email, vui lòng kiểm tra hộp thư của bạn!
+              </span>
+            </div>
+          )}
         </div>
 
         <DialogFooter className="flex items-center justify-between gap-2 pt-2 sm:justify-between">

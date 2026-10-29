@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import {
-  Bell,
   HelpCircle,
   Search,
   User,
@@ -14,6 +13,7 @@ import {
 import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
 import { ChangePasswordModal } from "@/features/auth/components/ChangePasswordModal";
+import { NotificationBellDropdown } from "@/features/notifications";
 import { useState, useEffect } from "react";
 
 import { Button } from "@/shared/components/ui/button";
@@ -94,7 +94,7 @@ const Header = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Tìm kiếm cuộc họp, trích đoạn transcript hoặc hồ sơ..."
+              placeholder={t("nav.globalSearchPlaceholder")}
               className="h-10 w-full rounded-full border border-border bg-muted/40 pl-10 pr-4 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
             />
           </div>
@@ -117,10 +117,7 @@ const Header = () => {
              </Button>
           </div>
 
-          <Button variant="ghost" size="icon" className="relative size-9 rounded-full text-muted-foreground hover:bg-muted">
-            <Bell className="size-5" />
-            <span className="absolute right-2 top-2 size-1.5 rounded-full bg-red-500 ring-2 ring-background"></span>
-          </Button>
+          <NotificationBellDropdown />
 
           <Button variant="ghost" size="icon" className="size-9 rounded-full text-muted-foreground hover:bg-muted">
             <HelpCircle className="size-5" />

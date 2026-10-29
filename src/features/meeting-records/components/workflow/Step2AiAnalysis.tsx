@@ -18,6 +18,7 @@ interface Step2AiAnalysisProps {
   meetingTitle: string;
   audioFileName?: string;
   onGoToReview: () => void;
+  onAnalysisComplete?: () => void;
   audioUploadId?: string;
   onBackToStep1?: () => void;
   isInitialComplete?: boolean;
@@ -26,8 +27,9 @@ interface Step2AiAnalysisProps {
 
 export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   meetingTitle,
-  audioFileName = "reviewNhomLan1.m4a",
+  audioFileName = "Bản ghi âm cuộc họp",
   onGoToReview,
+  onAnalysisComplete,
   audioUploadId,
   onBackToStep1,
   isInitialComplete = false,
@@ -90,7 +92,8 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           reanalyze: isReanalyze,
           signal: abortCtrl.signal,
           onProgress: (p, msg, stage) => {
-            setProgress((prev) => Math.max(prev, p));
+            const scaledProgress = Math.min(78, Math.max(15, Math.round(15 + (p * 0.63))));
+            setProgress((prev) => Math.max(prev, scaledProgress));
             if (msg) {
               setStatusMessage(msg);
             } else if (stage) {
@@ -100,40 +103,43 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           onMessage: (data) => {
             console.log("AI Analyze SSE event:", data);
           },
-          onComplete: (result: unknown) => {
+          onComplete: async (result: unknown) => {
             console.log("AI Analyze completed:", result);
-            setProgress(100);
-            setIsAnalyzing(false);
-            const resObj = result as { message?: string } | undefined;
+            setProgress(82);
             setStatusMessage(
-              resObj?.message || "Phân tích sinh trắc học & nhận diện người nói hoàn tất 100%!"
+              "Đã nhận diện người nói! Đang tổng hợp biên bản cuộc họp & nhiệm vụ bằng AI..."
             );
 
-            // Invalidate caches to ensure Step 3 fetches freshly analyzed data
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS });
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS });
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
-
-            // Trigger summary in background without blocking UI transition
+            // Chạy và đợi tạo biên bản tóm tắt (LLM Summary) hoàn tất thực sự trước khi báo 100%
             if (audioUploadId) {
-              meetingMinuteService
-                .summary(String(audioUploadId))
-                .then(() => {
-                  queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
-                  queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
-                })
-                .catch((e) => {
-                  console.warn("Summary generation background:", e);
-                });
+              try {
+                await meetingMinuteService.summary(String(audioUploadId));
+              } catch (e) {
+                console.warn("Summary generation warning:", e);
+              }
             }
 
-            // Transition to complete view smoothly
-            setTimeout(() => {
-              setIsReanalyzing(false);
-              setIsDone(true);
-            }, 600);
+            setProgress(95);
+            setStatusMessage("Đang đồng bộ dữ liệu lời thoại và biên bản cuộc họp...");
+
+            // Đồng bộ lại toàn bộ cache dữ liệu thực từ Backend
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS }),
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS }),
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
+              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+            ]);
+
+            const resObj = result as { message?: string } | undefined;
+            setProgress(100);
+            setIsAnalyzing(false);
+            setIsReanalyzing(false);
+            setStatusMessage(
+              resObj?.message || "Phân tích sinh trắc học & tổng hợp biên bản hoàn tất 100%!"
+            );
+            setIsDone(true);
+            onAnalysisComplete?.();
           },
           onError: (err: unknown) => {
             const errorObj = err as { name?: string; message?: string } | undefined;
@@ -161,7 +167,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           setError(errorObj?.message || "Không thể kết nối đến hệ thống AI.");
         });
     },
-    [audioUploadId, isInitialComplete, isDone, queryClient]
+    [audioUploadId, isInitialComplete, isDone, queryClient, onAnalysisComplete]
   );
 
   const handleReanalyze = () => {
@@ -559,33 +565,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               <Loader2 className="size-4 animate-spin" />
               <span>AI đang phân tích ({progress}%)...</span>
             </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={() => setIsDone(true)}
-              className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all"
-            >
-              <CheckCircle2 className="size-4" />
-              <span>Xem kết quả phân tích</span>
-              <ArrowRight className="size-4" />
-            </Button>
-          )}
-        </div>
-
-        {/* Quick Complete / Skip Button */}
-        <div className="pt-1 flex justify-center">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setProgress(100);
-              setIsDone(true);
-            }}
-            className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            Bỏ qua chờ đợi, xem kết quả ngay →
-          </Button>
+          ) : null}
         </div>
       </div>
     </div>

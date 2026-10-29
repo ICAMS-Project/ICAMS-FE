@@ -48,8 +48,8 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
       title: t("nav.systemAndOperation"),
       items: [
         { name: t("nav.systemOverview"), href: "/admin", icon: LayoutDashboard },
-        { name: "Phòng hỗ trợ (Tickets)", href: "/admin/tickets", icon: Headphones, badge: "Live" },
-        { name: "Yêu cầu sửa đổi", href: "/admin/revisions", icon: FileEdit },
+        { name: t("nav.adminTickets"), href: "/admin/tickets", icon: Headphones, badge: t("common.live") },
+        { name: t("nav.revisions"), href: "/admin/revisions", icon: FileEdit },
         { name: t("nav.users"), href: "/admin/users", icon: Users },
         { name: t("nav.roles"), href: "/admin/roles", icon: ShieldCheck },
         { name: t("nav.workspaces"), href: "/admin/workspaces", icon: FolderOpen },
@@ -111,7 +111,7 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
                 </span>
               </div>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Hệ thống Quản trị
+                {t("nav.adminConsole")}
               </p>
             </div>
           </Link>
@@ -184,7 +184,7 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full size-2 bg-emerald-500"></span>
               </span>
-              Trạng thái dịch vụ
+              {t("nav.serviceStatus")}
             </span>
             <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">99.98%</span>
           </div>

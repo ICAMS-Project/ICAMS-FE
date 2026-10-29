@@ -109,7 +109,14 @@ export const API_ENDPOINTS = {
         BASE: "/request-revisions",
         BY_ID: (id: string | number) => `/request-revisions/${id}`,
     },
-}
+    NOTIFICATIONS: {
+        BASE: "/notifications",
+        UNREAD_COUNT: "/notifications/unread-count",
+        MARK_READ: (id: string | number) => `/notifications/${id}/read`,
+        MARK_ALL_READ: "/notifications/read-all",
+        DELETE: (id: string | number) => `/notifications/${id}`,
+    },
+};
 
 export const QUERY_KEYS = {
     AUTH_ME: ["auth", "me"],
@@ -150,4 +157,11 @@ export const QUERY_KEYS = {
         params || {},
     ],
     REQUEST_REVISION_DETAIL: (id: string | number) => ["request-revision", id],
-}
+    NOTIFICATIONS: ["notifications"],
+    NOTIFICATIONS_LIST: (params?: { page?: number; limit?: number; isRead?: boolean }) => [
+        "notifications",
+        "list",
+        params || {},
+    ],
+    NOTIFICATIONS_UNREAD_COUNT: ["notifications", "unread-count"],
+};

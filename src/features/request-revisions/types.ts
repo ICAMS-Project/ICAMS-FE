@@ -8,6 +8,8 @@ export type RequestRevisionStatus =
   | "approved"
   | "rejected"
   | "completed"
+  | "yes"
+  | "no"
   | string;
 
 export interface RequestRevisionUser {
@@ -51,7 +53,7 @@ export interface GetRequestRevisionsQueryParams {
 }
 
 export interface CreateRequestRevisionDto {
-  content: string;
+  content?: string;
   meetingRecordId: string;
   managerId: string;
   secretaryId: string;

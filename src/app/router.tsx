@@ -26,6 +26,7 @@ import WorkspaceDetail from "@/features/workspaces/pages/WorkspaceDetail";
 import { MeetingDetailPage } from "@/features/meeting-records";
 import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
 import { RequestRevisionsPage } from "@/features/request-revisions";
+import { NotificationsPage } from "@/features/notifications";
 
 export const router = createBrowserRouter([
   // Public Routes (No Sidebar, has Pill Header)
@@ -137,6 +138,10 @@ export const router = createBrowserRouter([
         element: <RequestRevisionsPage />,
       },
       {
+        path: "notifications",
+        element: <NotificationsPage />,
+      },
+      {
         path: "request-revisions",
         element: <Navigate to="/revisions" replace />,
       },
@@ -157,6 +162,10 @@ export const router = createBrowserRouter([
       {
         path: "revisions",
         element: <RequestRevisionsPage />,
+      },
+      {
+        path: "notifications",
+        element: <NotificationsPage />,
       },
       {
         path: "tickets",

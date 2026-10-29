@@ -22,6 +22,7 @@ export interface MeetingRevisionsCardProps {
   managers?: Array<{ id: string; fullName?: string; email?: string }>;
   secretaries?: Array<{ id: string; fullName?: string; email?: string }>;
   canCreate?: boolean;
+  onApproved?: () => void;
   className?: string;
 }
 
@@ -31,6 +32,7 @@ export function MeetingRevisionsCard({
   managers,
   secretaries,
   canCreate = true,
+  onApproved,
   className,
 }: MeetingRevisionsCardProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -155,40 +157,54 @@ export function MeetingRevisionsCard({
                   )}
                 </div>
 
-                <p className="text-foreground text-xs leading-relaxed whitespace-pre-wrap line-clamp-2">
-                  {rev.content}
-                </p>
+                {rev.content && (
+                  <p className="text-foreground text-xs leading-relaxed whitespace-pre-wrap line-clamp-2">
+                    {rev.content}
+                  </p>
+                )}
 
                 {/* Actions bottom bar */}
                 <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[11px]">
-                  <div className="flex items-center gap-1.5">
-                    {rev.status === "pending" && (
+                  <div className="flex items-center gap-2">
+                    {rev.status !== "yes" && (
                       <button
                         type="button"
                         onClick={() =>
-                          updateMutation.mutate({
-                            id: rev.id,
-                            data: { status: "in_progress" },
-                          })
+                          updateMutation.mutate(
+                            {
+                              id: rev.id,
+                              data: {
+                                status: "yes",
+                                meetingRecordId: rev.meetingRecordId,
+                              },
+                            },
+                            {
+                              onSuccess: () => {
+                                onApproved?.();
+                              },
+                            }
+                          )
                         }
-                        className="text-[10px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
-                      >
-                        Bắt đầu sửa
-                      </button>
-                    )}
-                    {rev.status === "in_progress" && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateMutation.mutate({
-                            id: rev.id,
-                            data: { status: "completed" },
-                          })
-                        }
-                        className="text-[10px] font-semibold text-teal-600 hover:underline inline-flex items-center gap-1"
+                        disabled={updateMutation.isPending}
+                        className="text-[10px] font-semibold text-emerald-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
                         <CheckCheck className="size-3" />
-                        Đã sửa xong
+                        Hoàn thành
+                      </button>
+                    )}
+                    {rev.status !== "no" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateMutation.mutate({
+                            id: rev.id,
+                            data: { status: "no" },
+                          })
+                        }
+                        disabled={updateMutation.isPending}
+                        className="text-[10px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        Từ chối
                       </button>
                     )}
                   </div>
@@ -224,9 +240,13 @@ export function MeetingRevisionsCard({
       />
 
       <RevisionDetailModal
-        revision={selectedRevision}
+        revision={
+          revisions.find((r) => r.id === selectedRevision?.id) ||
+          selectedRevision
+        }
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
+        onApproved={onApproved}
         onEditClick={(rev) => {
           setSelectedRevision(rev);
           setIsEditOpen(true);
@@ -237,6 +257,11 @@ export function MeetingRevisionsCard({
         revision={selectedRevision}
         open={isEditOpen}
         onOpenChange={setIsEditOpen}
+        onSuccess={(updated) => {
+          if (updated?.status === "yes") {
+            onApproved?.();
+          }
+        }}
       />
     </div>
   );
