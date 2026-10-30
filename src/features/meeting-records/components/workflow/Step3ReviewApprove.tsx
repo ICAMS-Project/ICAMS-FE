@@ -39,8 +39,10 @@ import {
 import type { AudioSegment } from "@/features/audio-segments/types";
 import type { ParticipantItem } from "./Step1Upload";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
 import {
   useMeetingMinutes,
+  useMyMeetingMinutes,
   useMeetingMinuteDetail,
   useUpdateMeetingMinute,
 } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
@@ -72,8 +74,14 @@ export interface MeetingMinutesData {
   approvedAt?: string;
 }
 
-const splitPoints = (text?: string): string[] => {
+const splitPoints = (text?: unknown): string[] => {
   if (!text) return [];
+  if (Array.isArray(text)) {
+    return text
+      .map((item) => String(item ?? "").trim())
+      .filter((s) => s.length > 0 && s.toLowerCase() !== "chưa xác định");
+  }
+  if (typeof text !== "string") return [];
   const cleaned = text.replace(/^"|"$/g, "").trim();
   if (!cleaned || cleaned.toLowerCase() === "chưa xác định") return [];
   if (cleaned.includes("\n")) {
@@ -104,8 +112,8 @@ const parseMinuteData = (
   }
 
   const m = currentMinute as Record<string, unknown>;
-  const decisions = splitPoints(typeof m.keyDecisions === "string" ? m.keyDecisions : undefined);
-  const discussions = splitPoints(typeof m.conclusions === "string" ? m.conclusions : undefined);
+  const decisions = splitPoints(m.keyDecisions ?? m.key_decisions);
+  const discussions = splitPoints(m.conclusions ?? m.keyDiscussions ?? m.key_discussions);
 
   const rawActionItems = (m.actionItems || m.action_items || []) as unknown[];
   let mappedActions: ActionItem[] = [];
@@ -125,7 +133,7 @@ const parseMinuteData = (
     });
   }
 
-  const isApproved = m.status === "approved" || Boolean(m.isApproved);
+  const isApproved = m.status === "approved" || m.status === "completed" || Boolean(m.isApproved);
   const approvedBy =
     typeof m.approvedBy === "string" && m.approvedBy
       ? m.approvedBy
@@ -138,8 +146,12 @@ const parseMinuteData = (
     ? new Date(String(m.updatedAt)).toLocaleString("vi-VN")
     : undefined;
 
+  const rawSummary = String(m.summary || m.executiveSummary || m.content || "").trim();
+
   return {
-    executiveSummary: String(m.summary || ""),
+    executiveSummary:
+      rawSummary ||
+      "Chưa có nội dung tóm tắt cho biên bản cuộc họp này.",
     keyDiscussions: discussions,
     keyDecisions: decisions,
     actionItems: mappedActions,
@@ -200,9 +212,75 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
   const updateTranscriptMutation = useUpdateTranscript();
   const { data: allSegments, isLoading: isLoadingAllSegments } = useAudioSegments();
-  const { data: uploadSegments } = useAudioSegmentsByUpload(audioUploadId);
+  const { data: meetingUploads } = useAudioUploadsByMeeting(meetingId);
   const { data: voiceSamples } = useVoiceSamples();
-  const { data: allMeetingMinutes } = useMeetingMinutes();
+  const {
+    data: allMeetingMinutes,
+    isLoading: isLoadingAllMinutes,
+    refetch: refetchAllMinutes,
+  } = useMeetingMinutes();
+  const {
+    data: myMeetingMinutes,
+    isLoading: isLoadingMyMinutes,
+    refetch: refetchMyMinutes,
+  } = useMyMeetingMinutes();
+
+  const combinedMeetingMinutes = React.useMemo(() => {
+    const map = new Map<string, NonNullable<typeof allMeetingMinutes>[number]>();
+    if (Array.isArray(allMeetingMinutes)) {
+      allMeetingMinutes.forEach((m) => {
+        if (m?.id !== undefined) map.set(String(m.id), m);
+      });
+    }
+    if (Array.isArray(myMeetingMinutes)) {
+      myMeetingMinutes.forEach((m) => {
+        if (m?.id !== undefined) map.set(String(m.id), m);
+      });
+    }
+    return Array.from(map.values());
+  }, [allMeetingMinutes, myMeetingMinutes]);
+
+  const validMeetingUploadIds = React.useMemo(() => {
+    const set = new Set<string>();
+    if (audioUploadId) {
+      set.add(String(audioUploadId).trim().toLowerCase());
+    }
+    if (Array.isArray(meetingUploads)) {
+      meetingUploads.forEach((u) => {
+        if (u?.id) set.add(String(u.id).trim().toLowerCase());
+      });
+    }
+    const targetMeetingId = String(meetingId || "").trim().toLowerCase();
+    if (targetMeetingId && combinedMeetingMinutes.length > 0) {
+      combinedMeetingMinutes.forEach((m) => {
+        const mRec = m as unknown as Record<string, unknown>;
+        const mAudioObj = m.audioUpload as unknown as Record<string, unknown> | undefined;
+        const mMeetingObj = (m.meeting || mRec.meetingRecord || mAudioObj?.meeting) as
+          | { id?: string | number }
+          | undefined;
+        const mMeetingId = String(
+          m.meetingId ||
+            mRec.meeting_id ||
+            mRec.meetingRecordId ||
+            mMeetingObj?.id ||
+            mAudioObj?.meetingId ||
+            mAudioObj?.meeting_id ||
+            ""
+        )
+          .trim()
+          .toLowerCase();
+        const mUploadId = String(
+          m.audioUploadId || m.audioUpload?.id || mRec.audio_upload_id || ""
+        )
+          .trim()
+          .toLowerCase();
+        if (mMeetingId === targetMeetingId && mUploadId) {
+          set.add(mUploadId);
+        }
+      });
+    }
+    return set;
+  }, [audioUploadId, meetingUploads, meetingId, combinedMeetingMinutes]);
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -323,53 +401,151 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
   // Strictly filter minutes belonging to THIS meeting record
   const currentMeetingMinutes = React.useMemo(() => {
-    if (!allMeetingMinutes || !Array.isArray(allMeetingMinutes)) return [];
-    const targetMeetingId = String(meetingId || "").trim();
-    const targetAudioUploadId = String(audioUploadId || "").trim();
+    if (combinedMeetingMinutes.length === 0) return [];
+    const targetMeetingId = String(meetingId || "").trim().toLowerCase();
+    const targetAudioUploadId = String(audioUploadId || "").trim().toLowerCase();
 
-    return allMeetingMinutes.filter((m) => {
-      const mMeetingId = String(m.meetingId || m.meeting?.id || "").trim();
-      const mAudioUploadId = String(m.audioUploadId || m.audioUpload?.id || "").trim();
+    const matched = combinedMeetingMinutes.filter((m) => {
+      const mRec = m as unknown as Record<string, unknown>;
+      const mAudioObj = m.audioUpload as unknown as Record<string, unknown> | undefined;
+      const mMeetingObj = (m.meeting || mRec.meetingRecord || mAudioObj?.meeting) as
+        | { id?: string | number }
+        | undefined;
+
+      const mMeetingId = String(
+        m.meetingId ||
+          mRec.meeting_id ||
+          mRec.meetingRecordId ||
+          mMeetingObj?.id ||
+          mAudioObj?.meetingId ||
+          mAudioObj?.meeting_id ||
+          ""
+      )
+        .trim()
+        .toLowerCase();
+
+      const mAudioUploadId = String(
+        m.audioUploadId || m.audioUpload?.id || mRec.audio_upload_id || ""
+      )
+        .trim()
+        .toLowerCase();
 
       if (targetMeetingId && mMeetingId && mMeetingId === targetMeetingId) return true;
       if (targetAudioUploadId && mAudioUploadId && mAudioUploadId === targetAudioUploadId) return true;
+      if (mAudioUploadId && validMeetingUploadIds.has(mAudioUploadId)) return true;
       return false;
     });
-  }, [allMeetingMinutes, meetingId, audioUploadId]);
+
+    // Sort: prioritize matching targetAudioUploadId first, then version desc, then generatedAt/createdAt desc
+    return [...matched].sort((a, b) => {
+      const aRec = a as unknown as Record<string, unknown>;
+      const bRec = b as unknown as Record<string, unknown>;
+      const aUploadId = String(a.audioUploadId || a.audioUpload?.id || aRec.audio_upload_id || "")
+        .trim()
+        .toLowerCase();
+      const bUploadId = String(b.audioUploadId || b.audioUpload?.id || bRec.audio_upload_id || "")
+        .trim()
+        .toLowerCase();
+
+      if (targetAudioUploadId) {
+        const aMatch = aUploadId === targetAudioUploadId ? 1 : 0;
+        const bMatch = bUploadId === targetAudioUploadId ? 1 : 0;
+        if (aMatch !== bMatch) return bMatch - aMatch;
+      }
+
+      const vA = Number(a.version || 0);
+      const vB = Number(b.version || 0);
+      if (vA !== vB) return vB - vA;
+
+      const tA = new Date(
+        String(a.generatedAt || aRec.createdAt || aRec.updatedAt || 0)
+      ).getTime();
+      const tB = new Date(
+        String(b.generatedAt || bRec.createdAt || bRec.updatedAt || 0)
+      ).getTime();
+      if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tB - tA;
+      return 0;
+    });
+  }, [combinedMeetingMinutes, meetingId, audioUploadId, validMeetingUploadIds]);
 
   // Determine best matching minute from currentMeetingMinutes ONLY
   const defaultMinute = React.useMemo(() => {
     if (currentMeetingMinutes.length === 0) {
-      if (meetingMinuteId && allMeetingMinutes && Array.isArray(allMeetingMinutes)) {
-        const found = allMeetingMinutes.find((m) => String(m.id).trim() === meetingMinuteId.trim());
+      if (meetingMinuteId && combinedMeetingMinutes.length > 0) {
+        const found = combinedMeetingMinutes.find(
+          (m) => String(m.id).trim() === meetingMinuteId.trim()
+        );
         if (found) return found;
       }
       return null;
     }
     if (selectedMinuteId) {
-      const match = currentMeetingMinutes.find((m) => String(m.id).trim() === selectedMinuteId.trim());
+      const match = currentMeetingMinutes.find(
+        (m) => String(m.id).trim() === selectedMinuteId.trim()
+      );
       if (match) return match;
     }
     if (meetingMinuteId) {
-      const match = currentMeetingMinutes.find((m) => String(m.id).trim() === meetingMinuteId.trim());
+      const match = currentMeetingMinutes.find(
+        (m) => String(m.id).trim() === meetingMinuteId.trim()
+      );
       if (match) return match;
     }
     return currentMeetingMinutes[0];
-  }, [currentMeetingMinutes, allMeetingMinutes, selectedMinuteId, meetingMinuteId]);
+  }, [currentMeetingMinutes, combinedMeetingMinutes, selectedMinuteId, meetingMinuteId]);
 
-  const initialMinuteId = selectedMinuteId || (defaultMinute?.id ? String(defaultMinute.id) : "") || (meetingMinuteId ? String(meetingMinuteId) : "");
+  const initialMinuteId =
+    selectedMinuteId ||
+    (defaultMinute?.id ? String(defaultMinute.id) : "") ||
+    (meetingMinuteId ? String(meetingMinuteId) : "");
 
   // Fetch full minute details from GET /meeting-minutes/{id} (exactly as executed in Swagger)
-  const { data: detailMinute } = useMeetingMinuteDetail(initialMinuteId);
+  const { data: detailMinute, isLoading: isLoadingDetailMinute } =
+    useMeetingMinuteDetail(initialMinuteId);
 
   const currentMinute = detailMinute || defaultMinute;
   const activeMinuteId = initialMinuteId || (currentMinute?.id ? String(currentMinute.id) : "");
 
-  const [prevMinute, setPrevMinute] = useState(currentMinute);
-  if (currentMinute !== prevMinute) {
-    setPrevMinute(currentMinute);
-    setMinutes(parseMinuteData(currentMinute, participants));
-  }
+  // Resolve the active audioUploadId for this meeting record
+  const effectiveAudioUploadId = React.useMemo(() => {
+    if (audioUploadId && String(audioUploadId).trim()) {
+      return String(audioUploadId).trim();
+    }
+    const minRec = currentMinute as unknown as Record<string, unknown> | undefined;
+    const minUploadId =
+      currentMinute?.audioUploadId ||
+      currentMinute?.audioUpload?.id ||
+      minRec?.audio_upload_id;
+    if (minUploadId && String(minUploadId).trim()) {
+      return String(minUploadId).trim();
+    }
+    if (Array.isArray(meetingUploads) && meetingUploads.length > 0 && meetingUploads[0]?.id) {
+      return String(meetingUploads[0].id).trim();
+    }
+    return "";
+  }, [audioUploadId, currentMinute, meetingUploads]);
+
+  const { data: uploadSegments } = useAudioSegmentsByUpload(effectiveAudioUploadId);
+
+  const isLoadingMinutes = isLoadingAllMinutes && isLoadingMyMinutes;
+
+  React.useEffect(() => {
+    if (currentMinute) {
+      setMinutes(parseMinuteData(currentMinute, participants));
+    } else if (!isLoadingMinutes && !isLoadingDetailMinute) {
+      setMinutes(parseMinuteData(null, participants));
+    }
+  }, [currentMinute, isLoadingMinutes, isLoadingDetailMinute, participants]);
+
+  // Nếu RabbitMQ đang xử lý ngầm và chưa ghi xong vào bảng meeting_minutes, tự động kiểm tra lại mỗi 5 giây
+  React.useEffect(() => {
+    if (currentMinute) return;
+    const interval = setInterval(() => {
+      refetchAllMinutes();
+      refetchMyMinutes();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [currentMinute, refetchAllMinutes, refetchMyMinutes]);
 
   // Audio Player State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -402,7 +578,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
     const targetTranscriptId = utt.transcriptId || utt.id;
     const targetSegmentId = String(utt.audioSegmentId || utt.segmentId || "");
-    const targetUploadId = String(utt.audioUploadId || audioUploadId || "");
+    const targetUploadId = String(utt.audioUploadId || effectiveAudioUploadId || audioUploadId || "");
 
     try {
       await updateTranscriptMutation.mutateAsync({
@@ -483,7 +659,9 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         typeof currentMinute?.participants === "string"
           ? currentMinute.participants
           : participants.map((p) => p.name).join(", "),
-      audioUploadId: currentMinute?.audioUploadId || (audioUploadId ? String(audioUploadId) : undefined),
+      audioUploadId:
+        currentMinute?.audioUploadId ||
+        (effectiveAudioUploadId ? String(effectiveAudioUploadId) : undefined),
       meetingId: currentMinute?.meetingId || (meetingId ? String(meetingId) : undefined),
       version: currentMinute?.version || 1,
     };
@@ -802,33 +980,52 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     await saveMinuteToBackend();
   };
 
-  // Map segments for this audioUploadId
+  // Map segments STRICTLY for this meeting's audioUploadId (never fallback to allSegments of other meetings)
   const meetingSegments = React.useMemo<AudioSegment[]>(() => {
     if (uploadSegments && Array.isArray(uploadSegments) && uploadSegments.length > 0) {
-      return uploadSegments;
+      return [...uploadSegments].sort(
+        (a, b) => Number(a.startTime || 0) - Number(b.startTime || 0)
+      );
     }
     if (allSegments && Array.isArray(allSegments)) {
-      if (audioUploadId) {
-        const filtered = allSegments.filter(
-          (s) => String(s.audioUploadId || "").trim() === String(audioUploadId).trim()
+      const targetUploadId = String(effectiveAudioUploadId || "").trim().toLowerCase();
+      if (targetUploadId) {
+        const filtered = allSegments.filter((s) => {
+          const sRec = s as unknown as Record<string, unknown>;
+          const sUploadObj = sRec.audioUpload as { id?: string | number } | undefined;
+          const sUploadId = String(
+            s.audioUploadId || sRec.audio_upload_id || sUploadObj?.id || ""
+          )
+            .trim()
+            .toLowerCase();
+          return sUploadId === targetUploadId;
+        });
+        return [...filtered].sort(
+          (a, b) => Number(a.startTime || 0) - Number(b.startTime || 0)
         );
-        if (filtered.length > 0) return filtered;
       }
-      return allSegments;
+      if (validMeetingUploadIds.size > 0) {
+        const filtered = allSegments.filter((s) => {
+          const sRec = s as unknown as Record<string, unknown>;
+          const sUploadObj = sRec.audioUpload as { id?: string | number } | undefined;
+          const sUploadId = String(
+            s.audioUploadId || sRec.audio_upload_id || sUploadObj?.id || ""
+          )
+            .trim()
+            .toLowerCase();
+          return Boolean(sUploadId && validMeetingUploadIds.has(sUploadId));
+        });
+        return [...filtered].sort(
+          (a, b) => Number(a.startTime || 0) - Number(b.startTime || 0)
+        );
+      }
     }
     return [];
-  }, [uploadSegments, allSegments, audioUploadId]);
+  }, [uploadSegments, allSegments, effectiveAudioUploadId, validMeetingUploadIds]);
 
-  // Map audio segment by id (lowercased)
+  // Map audio segment by id (lowercased) ONLY from meetingSegments belonging to THIS meeting
   const segmentMap = React.useMemo(() => {
     const map = new Map<string, AudioSegment>();
-    if (allSegments && Array.isArray(allSegments)) {
-      allSegments.forEach((s) => {
-        if (s.id) {
-          map.set(String(s.id).trim().toLowerCase(), s);
-        }
-      });
-    }
     if (meetingSegments && Array.isArray(meetingSegments)) {
       meetingSegments.forEach((s) => {
         if (s.id) {
@@ -837,25 +1034,89 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       });
     }
     return map;
-  }, [allSegments, meetingSegments]);
+  }, [meetingSegments]);
 
-  // Map real transcripts from GET /transcripts matching current audioUploadId or meeting segments
+  // Map real transcripts from GET /transcripts strictly matching current meeting's audioUploadId or meetingSegments
   const meetingTranscripts = React.useMemo(() => {
     if (!apiTranscripts || !Array.isArray(apiTranscripts) || apiTranscripts.length === 0) {
       return [];
     }
-    if (!audioUploadId) return [];
-    const targetUploadId = String(audioUploadId).trim();
-    return apiTranscripts.filter((t) => {
+    const targetUploadId = String(effectiveAudioUploadId || "").trim().toLowerCase();
+    if (!targetUploadId && validMeetingUploadIds.size === 0 && segmentMap.size === 0) {
+      return [];
+    }
+
+    const filtered = apiTranscripts.filter((t) => {
+      const tRec = t as unknown as Record<string, unknown>;
+      const tAudioUpload = t.audioUpload as { id?: string | number } | undefined;
+      const tAudioSeg = (t.audioSegment || tRec.segment) as
+        | { id?: string | number; audioUploadId?: string | number; audio_upload_id?: string | number }
+        | undefined;
+
       const tUploadId = String(
-        t.audioUploadId || (t.audioUpload as { id?: string } | undefined)?.id || ""
-      ).trim();
-      if (tUploadId && tUploadId === targetUploadId) return true;
-      const segId = String(t.audioSegmentId || "").trim().toLowerCase();
-      if (segId && segmentMap.has(segId)) return true;
+        t.audioUploadId ||
+          tRec.audio_upload_id ||
+          tAudioUpload?.id ||
+          tAudioSeg?.audioUploadId ||
+          tAudioSeg?.audio_upload_id ||
+          ""
+      )
+        .trim()
+        .toLowerCase();
+
+      const segId = String(
+        t.audioSegmentId || tRec.audio_segment_id || tAudioSeg?.id || ""
+      )
+        .trim()
+        .toLowerCase();
+
+      // If we have a specific targetUploadId for the newly uploaded/selected recording:
+      if (targetUploadId) {
+        if (tUploadId) {
+          return tUploadId === targetUploadId;
+        }
+        if (segId && segmentMap.has(segId)) {
+          return true;
+        }
+        return false;
+      }
+
+      // Fallback if targetUploadId is empty: check validMeetingUploadIds or segmentMap of this meeting
+      if (tUploadId && validMeetingUploadIds.has(tUploadId)) return true;
+      if (!tUploadId && segId && segmentMap.has(segId)) return true;
       return false;
     });
-  }, [apiTranscripts, audioUploadId, segmentMap]);
+
+    // Sort chronologically by audio segment startTime ascending, then createdAt ascending
+    return [...filtered].sort((a, b) => {
+      const aRec = a as unknown as Record<string, unknown>;
+      const bRec = b as unknown as Record<string, unknown>;
+      const aSegId = String(
+        a.audioSegmentId || aRec.audio_segment_id || (a.audioSegment as { id?: string } | undefined)?.id || ""
+      )
+        .trim()
+        .toLowerCase();
+      const bSegId = String(
+        b.audioSegmentId || bRec.audio_segment_id || (b.audioSegment as { id?: string } | undefined)?.id || ""
+      )
+        .trim()
+        .toLowerCase();
+
+      const segA = aSegId ? segmentMap.get(aSegId) : undefined;
+      const segB = bSegId ? segmentMap.get(bSegId) : undefined;
+
+      const stA = segA?.startTime !== undefined ? Number(segA.startTime) : NaN;
+      const stB = segB?.startTime !== undefined ? Number(segB.startTime) : NaN;
+      if (!isNaN(stA) && !isNaN(stB) && stA !== stB) {
+        return stA - stB;
+      }
+
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeA !== timeB) return timeA - timeB;
+      return 0;
+    });
+  }, [apiTranscripts, effectiveAudioUploadId, validMeetingUploadIds, segmentMap]);
 
   // Utterances combining transcripts and audio-segments speaker profile
   const activeUtterances = React.useMemo(() => {
@@ -932,8 +1193,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             : undefined,
           audioUploadId: t.audioUploadId
             ? String(t.audioUploadId)
-            : audioUploadId
-            ? String(audioUploadId)
+            : effectiveAudioUploadId
+            ? String(effectiveAudioUploadId)
             : undefined,
           speaker: speakerName,
           isUnknown,
@@ -953,7 +1214,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     }
 
     return [];
-  }, [meetingTranscripts, segmentMap, audioUploadId, localTranscriptOverrides]);
+  }, [meetingTranscripts, segmentMap, effectiveAudioUploadId, localTranscriptOverrides]);
 
   // Aggregate speaker statistics from audio-segments
   interface SpeakerStat {

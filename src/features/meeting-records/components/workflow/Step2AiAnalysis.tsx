@@ -48,11 +48,24 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   const [isReanalyzing, setIsReanalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortCtrlRef = useRef<AbortController | null>(null);
+  const hasAutoStartedForUploadRef = useRef<string | null>(null);
+  const onAnalysisCompleteRef = useRef(onAnalysisComplete);
+
+  useEffect(() => {
+    onAnalysisCompleteRef.current = onAnalysisComplete;
+  }, [onAnalysisComplete]);
+
+  // Only abort active SSE requests when Step2AiAnalysis actually unmounts
+  useEffect(() => {
+    return () => {
+      abortCtrlRef.current?.abort();
+    };
+  }, []);
 
   const [prevInitialComplete, setPrevInitialComplete] = useState(isInitialComplete);
   if (isInitialComplete !== prevInitialComplete) {
     setPrevInitialComplete(isInitialComplete);
-    if (isInitialComplete && !isReanalyzing) {
+    if (isInitialComplete && !isReanalyzing && !isAnalyzing) {
       setIsDone(true);
       setProgress(100);
       setHasStarted(true);
@@ -60,7 +73,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   }
 
   const runAiAnalysis = useCallback(
-    (options?: { reanalyze?: boolean }) => {
+    async (options?: { reanalyze?: boolean }) => {
       const isReanalyze = Boolean(options?.reanalyze);
       if (!isReanalyze && (isInitialComplete || isDone)) return;
 
@@ -86,13 +99,13 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
       setProgress(15);
       setStatusMessage("Đọc dữ liệu DB lấy audio segments và profiles người tham gia...");
 
-      transcriptsService
-        .analyzeWithSSE({
+      try {
+        const analyzeResult = await transcriptsService.analyzeWithSSE({
           audioUploadId,
           reanalyze: isReanalyze,
           signal: abortCtrl.signal,
           onProgress: (p, msg, stage) => {
-            const scaledProgress = Math.min(78, Math.max(15, Math.round(15 + (p * 0.63))));
+            const scaledProgress = Math.min(78, Math.max(15, Math.round(15 + p * 0.63)));
             setProgress((prev) => Math.max(prev, scaledProgress));
             if (msg) {
               setStatusMessage(msg);
@@ -103,71 +116,96 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           onMessage: (data) => {
             console.log("AI Analyze SSE event:", data);
           },
-          onComplete: async (result: unknown) => {
-            console.log("AI Analyze completed:", result);
-            setProgress(82);
-            setStatusMessage(
-              "Đã nhận diện người nói! Đang tổng hợp biên bản cuộc họp & nhiệm vụ bằng AI..."
-            );
+        });
 
-            // Chạy và đợi tạo biên bản tóm tắt (LLM Summary) hoàn tất thực sự trước khi báo 100%
-            if (audioUploadId) {
-              try {
-                await meetingMinuteService.summary(String(audioUploadId));
-              } catch (e) {
-                console.warn("Summary generation warning:", e);
+        if (abortCtrl.signal.aborted) return;
+
+        console.log("AI Analyze completed:", analyzeResult);
+        setProgress(80);
+        setStatusMessage(
+          "Đã nhận diện người nói! Đang tổng hợp biên bản cuộc họp & nhiệm vụ bằng AI..."
+        );
+
+        let summaryResult: unknown = null;
+        try {
+          summaryResult = await meetingMinuteService.summaryWithSSE({
+            audioUploadId: String(audioUploadId),
+            signal: abortCtrl.signal,
+            onProgress: (p, msg, stage) => {
+              const summaryScaled = Math.min(99, Math.max(80, Math.round(80 + p * 0.19)));
+              setProgress((prev) => Math.max(prev, summaryScaled));
+              if (msg) {
+                setStatusMessage(msg);
+              } else if (stage) {
+                setStatusMessage(stage);
               }
-            }
-
-            setProgress(95);
-            setStatusMessage("Đang đồng bộ dữ liệu lời thoại và biên bản cuộc họp...");
-
-            // Đồng bộ lại toàn bộ cache dữ liệu thực từ Backend
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS }),
-              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS }),
-              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
-              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
-              queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
-            ]);
-
-            const resObj = result as { message?: string } | undefined;
-            setProgress(100);
-            setIsAnalyzing(false);
-            setIsReanalyzing(false);
-            setStatusMessage(
-              resObj?.message || "Phân tích sinh trắc học & tổng hợp biên bản hoàn tất 100%!"
-            );
-            setIsDone(true);
-            onAnalysisComplete?.();
-          },
-          onError: (err: unknown) => {
-            const errorObj = err as { name?: string; message?: string } | undefined;
-            if (errorObj?.name === "AbortError" || errorObj?.message?.includes("aborted")) {
-              console.log("AI analysis aborted:", errorObj.message);
-              setIsAnalyzing(false);
-              setIsReanalyzing(false);
-              return;
-            }
-            console.error("AI analysis error:", err);
-            setIsAnalyzing(false);
-            setIsReanalyzing(false);
-            setError(errorObj?.message || "Quá trình phân tích AI gặp sự cố. Vui lòng thử lại!");
-          },
-        })
-        .catch((err: unknown) => {
-          const errorObj = err as { name?: string; message?: string } | undefined;
-          if (errorObj?.name === "AbortError" || errorObj?.message?.includes("aborted")) {
-            setIsAnalyzing(false);
-            setIsReanalyzing(false);
+            },
+            onMessage: (data) => {
+              console.log("Summary SSE event:", data);
+            },
+          });
+        } catch (summaryErr: unknown) {
+          if (abortCtrl.signal.aborted) return;
+          const sumErrObj = summaryErr as { name?: string; message?: string } | undefined;
+          if (sumErrObj?.name === "AbortError" || sumErrObj?.message?.includes("aborted")) {
             return;
           }
-          setIsAnalyzing(false);
-          setIsReanalyzing(false);
-          setError(errorObj?.message || "Không thể kết nối đến hệ thống AI.");
-        });
+          console.warn("Summary SSE warning, trying REST fallback:", summaryErr);
+          try {
+            summaryResult = await meetingMinuteService.summary(String(audioUploadId), false);
+          } catch (fallbackErr) {
+            console.warn("Summary REST fallback warning:", fallbackErr);
+          }
+        }
+
+        if (abortCtrl.signal.aborted) return;
+
+        console.log("AI Summary completed:", summaryResult);
+
+        const sumObj = summaryResult as
+          | { message?: string; data?: { message?: string } }
+          | undefined;
+        const analyzeObj = analyzeResult as { message?: string } | undefined;
+
+        // Cập nhật trạng thái hoàn tất 100% ngay lập tức khi nhận được phản hồi thành công từ API summary
+        setProgress(100);
+        setIsAnalyzing(false);
+        setIsReanalyzing(false);
+        setStatusMessage(
+          sumObj?.message ||
+            sumObj?.data?.message ||
+            analyzeObj?.message ||
+            "Phân tích sinh trắc học & tổng hợp biên bản hoàn tất 100%!"
+        );
+        setIsDone(true);
+        onAnalysisCompleteRef.current?.();
+
+        // Đồng bộ lại toàn bộ cache dữ liệu thực từ Backend
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_UPLOADS }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+        ]).catch(() => {});
+      } catch (err: unknown) {
+        const errorObj = err as { name?: string; message?: string } | undefined;
+        if (
+          abortCtrl.signal.aborted ||
+          errorObj?.name === "AbortError" ||
+          errorObj?.message?.includes("aborted")
+        ) {
+          console.log("AI analysis aborted:", errorObj?.message);
+          return;
+        }
+        console.error("AI analysis error:", err);
+        setIsAnalyzing(false);
+        setIsReanalyzing(false);
+        setError(errorObj?.message || "Quá trình phân tích AI gặp sự cố. Vui lòng thử lại!");
+      }
     },
-    [audioUploadId, isInitialComplete, isDone, queryClient, onAnalysisComplete]
+    [audioUploadId, isInitialComplete, isDone, queryClient]
   );
 
   const handleReanalyze = () => {
@@ -181,21 +219,16 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
     runAiAnalysis({ reanalyze: true });
   };
 
-  // Auto-start AI analysis when step mounts with a valid audioUploadId and not already complete
+  // Auto-start AI analysis once per audioUploadId when step mounts and not already complete
   useEffect(() => {
     if (!autoStart || isInitialComplete || isDone || isReanalyzing || !audioUploadId) {
       return;
     }
-
-    // Small delay (100ms) prevents React StrictMode's immediate mount/unmount cycle in dev from aborting the fetch
-    const timer = setTimeout(() => {
-      runAiAnalysis();
-    }, 100);
-
-    return () => {
-      clearTimeout(timer);
-      abortCtrlRef.current?.abort();
-    };
+    if (hasAutoStartedForUploadRef.current === String(audioUploadId)) {
+      return;
+    }
+    hasAutoStartedForUploadRef.current = String(audioUploadId);
+    runAiAnalysis();
   }, [audioUploadId, autoStart, isInitialComplete, isDone, isReanalyzing, runAiAnalysis]);
 
   // If complete, show Image 4 screen

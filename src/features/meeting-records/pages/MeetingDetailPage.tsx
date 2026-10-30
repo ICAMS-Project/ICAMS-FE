@@ -19,11 +19,15 @@ import { AddMeetingRecordUserModal } from "../components/AddMeetingRecordUserMod
 import { useMeetingRecordDetail, useMeetingRecordUsers } from "../hooks";
 import { useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { audioUploadService } from "@/features/audio-uploads/services";
+import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
 import { useAuthStore } from "@/features/auth/store";
 import { isSecretary, isManager, isSystemAdmin } from "@/shared/utils/role";
 import { getMeetingAudioInfo } from "../utils/audio";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
-import { useMeetingMinutes } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
+import {
+  useMeetingMinutes,
+  useMyMeetingMinutes,
+} from "@/features/meeting-minutes/hooks/useMeetingMinutes";
 import { toast } from "sonner";
 
 const PRIORITY_MAP: Record<string, number> = {
@@ -136,9 +140,49 @@ export default function MeetingDetailPage() {
   const { data: meetingUsersData } = useMeetingRecordUsers(currentMeetingId);
   const { data: voiceSamples } = useVoiceSamples();
   const { data: allMeetingMinutes } = useMeetingMinutes();
+  const { data: myMeetingMinutes } = useMyMeetingMinutes();
+  const { data: meetingUploads } = useAudioUploadsByMeeting(currentMeetingId);
 
   // Extract structured audio info from meetingDetail (presigned audioUrl, storage, etc.)
-  const audioInfo = useMemo(() => getMeetingAudioInfo(meetingDetail), [meetingDetail]);
+  const rawAudioInfo = useMemo(() => getMeetingAudioInfo(meetingDetail), [meetingDetail]);
+
+  const latestMeetingUpload = useMemo(() => {
+    if (meetingUploads && Array.isArray(meetingUploads) && meetingUploads.length > 0) {
+      return meetingUploads[0];
+    }
+    return null;
+  }, [meetingUploads]);
+
+  const audioInfo = useMemo(() => {
+    if (rawAudioInfo.hasAudio && rawAudioInfo.latestUploadId) {
+      return rawAudioInfo;
+    }
+    if (latestMeetingUpload) {
+      const storage = latestMeetingUpload.storageObject || null;
+      const durationSec = latestMeetingUpload.durationSeconds || rawAudioInfo.durationSeconds || 0;
+      const mins = Math.floor(durationSec / 60);
+      const secs = Math.floor(durationSec % 60);
+      const formattedDur =
+        durationSec > 0
+          ? `${mins}:${String(secs).padStart(2, "0")}`
+          : rawAudioInfo.formattedDuration;
+      return {
+        ...rawAudioInfo,
+        hasAudio: true,
+        audioUrl: rawAudioInfo.audioUrl || latestMeetingUpload.url || null,
+        latestUploadId:
+          rawAudioInfo.latestUploadId ||
+          (latestMeetingUpload.id ? String(latestMeetingUpload.id) : null),
+        fileName:
+          rawAudioInfo.fileName !== "Bản ghi âm cuộc họp"
+            ? rawAudioInfo.fileName
+            : storage?.originalFileName || storage?.objectKey || rawAudioInfo.fileName,
+        durationSeconds: durationSec,
+        formattedDuration: formattedDur,
+      };
+    }
+    return rawAudioInfo;
+  }, [rawAudioInfo, latestMeetingUpload]);
 
   const meetingMembers = useMemo(() => {
     return (
@@ -199,8 +243,9 @@ export default function MeetingDetailPage() {
   const [audioUploadId, setAudioUploadId] = useState<string>("");
 
   const activeAudioUploadId = useMemo(() => {
-    if (audioUploadId) return audioUploadId;
-    if (audioInfo.latestUploadId) return audioInfo.latestUploadId;
+    if (audioUploadId) return String(audioUploadId);
+    if (latestMeetingUpload?.id) return String(latestMeetingUpload.id);
+    if (audioInfo.latestUploadId) return String(audioInfo.latestUploadId);
     const detail = meetingDetail as Record<string, unknown> | undefined;
     if (detail?.audioUploadId) return String(detail.audioUploadId);
     if (detail?.audioUpload && typeof detail.audioUpload === "object" && "id" in detail.audioUpload) {
@@ -212,24 +257,79 @@ export default function MeetingDetailPage() {
       return String((uploads[0] as { id: unknown }).id);
     }
     return "";
-  }, [audioUploadId, audioInfo.latestUploadId, meetingDetail]);
+  }, [audioUploadId, latestMeetingUpload, audioInfo.latestUploadId, meetingDetail]);
+
+  const combinedMeetingMinutes = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof allMeetingMinutes>[number]>();
+    if (Array.isArray(allMeetingMinutes)) {
+      allMeetingMinutes.forEach((m) => {
+        if (m?.id !== undefined) map.set(String(m.id), m);
+      });
+    }
+    if (Array.isArray(myMeetingMinutes)) {
+      myMeetingMinutes.forEach((m) => {
+        if (m?.id !== undefined) map.set(String(m.id), m);
+      });
+    }
+    return Array.from(map.values());
+  }, [allMeetingMinutes, myMeetingMinutes]);
+
+  const validMeetingUploadIds = useMemo(() => {
+    const set = new Set<string>();
+    if (activeAudioUploadId) set.add(String(activeAudioUploadId).trim().toLowerCase());
+    if (Array.isArray(meetingUploads)) {
+      meetingUploads.forEach((u) => {
+        if (u?.id) set.add(String(u.id).trim().toLowerCase());
+      });
+    }
+    if (Array.isArray(audioInfo.uploads)) {
+      audioInfo.uploads.forEach((u) => {
+        if (u?.id) set.add(String(u.id).trim().toLowerCase());
+      });
+    }
+    return set;
+  }, [activeAudioUploadId, meetingUploads, audioInfo.uploads]);
 
   const hasMeetingMinutesForThisMeeting = useMemo(() => {
-    if (!allMeetingMinutes || !Array.isArray(allMeetingMinutes)) return false;
-    const targetMeetingId = String(currentMeetingId || "").trim();
-    const targetAudioUploadId = String(activeAudioUploadId || "").trim();
+    if (combinedMeetingMinutes.length === 0) return false;
+    const targetMeetingId = String(currentMeetingId || "").trim().toLowerCase();
+    const justUploadedId = String(audioUploadId || "").trim().toLowerCase();
 
-    return allMeetingMinutes.some((m) => {
-      const mMeetingId = String(m.meetingId || m.meeting?.id || "").trim();
-      const mAudioUploadId = String(m.audioUploadId || m.audioUpload?.id || "").trim();
+    return combinedMeetingMinutes.some((m) => {
+      const mRec = m as unknown as Record<string, unknown>;
+      const mAudioObj = m.audioUpload as unknown as Record<string, unknown> | undefined;
+      const mMeetingObj = (m.meeting || mRec.meetingRecord || mAudioObj?.meeting) as
+        | { id?: string | number }
+        | undefined;
 
-      if (targetAudioUploadId && mAudioUploadId) {
-        return mAudioUploadId === targetAudioUploadId;
+      const mMeetingId = String(
+        m.meetingId ||
+          mRec.meeting_id ||
+          mRec.meetingRecordId ||
+          mMeetingObj?.id ||
+          mAudioObj?.meetingId ||
+          mAudioObj?.meeting_id ||
+          ""
+      )
+        .trim()
+        .toLowerCase();
+
+      const mAudioUploadId = String(
+        m.audioUploadId || m.audioUpload?.id || mRec.audio_upload_id || ""
+      )
+        .trim()
+        .toLowerCase();
+
+      // Nếu người dùng vừa tải file ghi âm mới trong phiên này, chỉ coi là đã có biên bản nếu biên bản thuộc đúng audioUploadId mới đó
+      if (justUploadedId) {
+        return Boolean(mAudioUploadId && mAudioUploadId === justUploadedId);
       }
+
       if (targetMeetingId && mMeetingId && mMeetingId === targetMeetingId) return true;
+      if (mAudioUploadId && validMeetingUploadIds.has(mAudioUploadId)) return true;
       return false;
     });
-  }, [allMeetingMinutes, currentMeetingId, activeAudioUploadId]);
+  }, [combinedMeetingMinutes, currentMeetingId, audioUploadId, validMeetingUploadIds]);
 
   const isStep1Done = Boolean(isAudioUploaded || audioInfo.hasAudio);
   const isStep2Done = Boolean(
@@ -352,6 +452,9 @@ export default function MeetingDetailPage() {
           toast.success("Tải lên bản ghi thành công! Nhấn 'Chuyển sang bước Phân tích AI' để tiếp tục.");
 
           // Invalidate cache to refetch updated meeting detail with presigned audioUrl
+          queryClient.invalidateQueries({
+            queryKey: QUERY_KEYS.AUDIO_UPLOADS,
+          });
           queryClient.invalidateQueries({
             queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(currentMeetingId),
           });

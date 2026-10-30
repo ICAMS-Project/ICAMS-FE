@@ -13,14 +13,22 @@ export const meetingMinuteService = {
     const response = await apiClient.get<MeetingMinute[]>(
       API_ENDPOINTS.MEETING_MINUTES.BASE
     );
-    return response as unknown as MeetingMinute[];
+    if (Array.isArray(response)) return response;
+    if (response && typeof response === "object" && Array.isArray((response as { items?: MeetingMinute[] }).items)) {
+      return (response as { items: MeetingMinute[] }).items;
+    }
+    return [];
   },
 
   async getMyMinutes(): Promise<MeetingMinute[]> {
     const response = await apiClient.get<MeetingMinute[]>(
       API_ENDPOINTS.MEETING_MINUTES.MY_MINUTES
     );
-    return response as unknown as MeetingMinute[];
+    if (Array.isArray(response)) return response;
+    if (response && typeof response === "object" && Array.isArray((response as { items?: MeetingMinute[] }).items)) {
+      return (response as { items: MeetingMinute[] }).items;
+    }
+    return [];
   },
 
   async getById(id: string | number): Promise<MeetingMinute> {
@@ -113,72 +121,109 @@ export const meetingMinuteService = {
         const decoder = new TextDecoder("utf-8");
         let buffer = "";
 
+        const processBlock = (block: string) => {
+          if (!block.trim() || completedResult) return;
+
+          let eventName = "message";
+          const eventMatch = block.match(/^event:\s*([^\r\n]+)/m);
+          if (eventMatch) {
+            eventName = eventMatch[1].trim();
+          }
+
+          const dataLines = block
+            .split(/\r?\n/)
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.replace(/^data:\s*/, "").trim());
+
+          const dataStr = dataLines.join("\n");
+          if (!dataStr) return;
+
+          let parsed: Record<string, unknown>;
+          try {
+            parsed = JSON.parse(dataStr) as Record<string, unknown>;
+          } catch {
+            onMessage?.(dataStr);
+            return;
+          }
+
+          lastParsed = parsed;
+          onMessage?.(parsed);
+
+          const eventType = String(parsed.event || eventName || "").trim().toLowerCase();
+          const stage = String(parsed.stage || "").trim();
+          const stageLower = stage.toLowerCase();
+          const rawP = parsed.percent ?? parsed.progress ?? parsed.percentage;
+          const p =
+            rawP !== undefined && rawP !== null && !isNaN(Number(rawP))
+              ? Number(rawP)
+              : undefined;
+          const parsedData = (
+            parsed.data && typeof parsed.data === "object" ? parsed.data : {}
+          ) as Record<string, unknown>;
+          const msg = String(parsed.message || parsedData.message || parsed.status || "");
+
+          if (typeof p === "number") {
+            onProgress?.(p, msg, stage, parsed);
+          }
+
+          const isCompletedEvent =
+            eventType === "complete" ||
+            eventType === "completed" ||
+            stageLower === "completed" ||
+            stageLower === "complete" ||
+            stageLower === "done" ||
+            stageLower === "processing_background" ||
+            p === 100 ||
+            Boolean(parsed.alreadyCompleted) ||
+            Boolean(parsed.isComplete) ||
+            Boolean(parsedData.alreadyCompleted) ||
+            Boolean(parsedData.isComplete) ||
+            (Boolean(parsedData.success) && p !== undefined && p >= 99);
+
+          if (isCompletedEvent) {
+            completedResult = parsed;
+            onProgress?.(
+              100,
+              msg || "Tóm tắt cuộc họp hoàn tất!",
+              stage || "completed",
+              parsed
+            );
+            onComplete?.(parsed);
+            return;
+          }
+
+          if (eventType === "error" || stageLower === "error") {
+            throw new Error(msg || "Có lỗi xảy ra khi tóm tắt cuộc họp");
+          }
+        };
+
         while (true) {
           if (completedResult) break;
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) {
+            buffer += decoder.decode();
+            if (buffer.trim()) {
+              const remainingBlocks = buffer.split(/\r?\n\r?\n/);
+              for (const b of remainingBlocks) {
+                processBlock(b);
+                if (completedResult) break;
+              }
+            }
+            break;
+          }
 
           buffer += decoder.decode(value, { stream: true });
           const blocks = buffer.split(/\r?\n\r?\n/);
           buffer = blocks.pop() || "";
 
           for (const block of blocks) {
-            if (!block.trim()) continue;
+            processBlock(block);
+            if (completedResult) break;
+          }
 
-            let eventName = "message";
-            const eventMatch = block.match(/^event:\s*([^\r\n]+)/m);
-            if (eventMatch) {
-              eventName = eventMatch[1].trim();
-            }
-
-            const dataLines = block
-              .split(/\r?\n/)
-              .filter((line) => line.startsWith("data:"))
-              .map((line) => line.replace(/^data:\s*/, "").trim());
-
-            const dataStr = dataLines.join("\n");
-            if (!dataStr) continue;
-
-            try {
-              const parsed = JSON.parse(dataStr);
-              lastParsed = parsed;
-              onMessage?.(parsed);
-
-              const eventType = parsed.event || eventName;
-              const p =
-                typeof parsed.percent === "number"
-                  ? parsed.percent
-                  : typeof parsed.progress === "number"
-                  ? parsed.progress
-                  : typeof parsed.percentage === "number"
-                  ? parsed.percentage
-                  : undefined;
-              const msg = parsed.message || parsed.status || "";
-              const stage = parsed.stage || "";
-
-              if (typeof p === "number") {
-                onProgress?.(p, msg, stage, parsed);
-              }
-
-              if (eventType === "complete" || p === 100 || parsed.alreadyCompleted) {
-                completedResult = parsed;
-                onProgress?.(100, msg || "Tóm tắt cuộc họp hoàn tất!", stage || "completed", parsed);
-                onComplete?.(parsed);
-                try {
-                  await reader.cancel();
-                } catch {
-                  // ignore
-                }
-                break;
-              } else if (eventType === "error") {
-                throw new Error(msg || "Có lỗi xảy ra khi tóm tắt cuộc họp");
-              }
-            } catch (err: unknown) {
-              if (err instanceof Error && err.message.includes("Có lỗi")) {
-                throw err;
-              }
-              onMessage?.(dataStr);
-            }
+          if (completedResult) {
+            reader.cancel().catch(() => {});
+            break;
           }
         }
 

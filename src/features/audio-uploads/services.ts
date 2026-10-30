@@ -10,17 +10,58 @@ import type {
 } from "./types";
 
 export const audioUploadService = {
-  async getAll(): Promise<AudioUploadListResponse> {
+  async getAll(params?: { meetingId?: string; id?: string }): Promise<AudioUploadListResponse> {
     const response = await apiClient.get<AudioUploadListResponse>(
-      API_ENDPOINTS.AUDIO_UPLOADS.BASE
+      API_ENDPOINTS.AUDIO_UPLOADS.BASE,
+      { params }
     );
-    return response as unknown as AudioUploadListResponse;
+    const rawList: AudioUpload[] = Array.isArray(response)
+      ? response
+      : response && typeof response === "object" && Array.isArray((response as { items?: AudioUpload[] }).items)
+      ? (response as { items: AudioUpload[] }).items
+      : [];
+
+    if (params?.meetingId) {
+      const targetMeetingId = String(params.meetingId).trim().toLowerCase();
+      const filtered = rawList.filter((u) => {
+        const uRec = u as unknown as Record<string, unknown>;
+        const mObj = (uRec.meeting || uRec.meetingRecord || uRec.meeting_record) as
+          | { id?: string | number }
+          | undefined;
+        const uMeetingId = String(
+          u.meetingId ||
+            uRec.meeting_id ||
+            uRec.meetingRecordId ||
+            uRec.meeting_record_id ||
+            mObj?.id ||
+            ""
+        )
+          .trim()
+          .toLowerCase();
+        return uMeetingId === targetMeetingId;
+      });
+      // Sort newest upload first by uploadedAt / createdAt
+      return [...filtered].sort((a, b) => {
+        const aRec = a as unknown as Record<string, unknown>;
+        const bRec = b as unknown as Record<string, unknown>;
+        const tA = new Date(String(a.uploadedAt || aRec.createdAt || aRec.uploaded_at || 0)).getTime();
+        const tB = new Date(String(b.uploadedAt || bRec.createdAt || bRec.uploaded_at || 0)).getTime();
+        if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tB - tA;
+        return 0;
+      });
+    }
+
+    return rawList;
   },
 
   async getById(id: string | number): Promise<AudioUpload> {
-    const response = await apiClient.get<AudioUpload>(
+    const response = await apiClient.get<AudioUpload | AudioUpload[]>(
       API_ENDPOINTS.AUDIO_UPLOADS.BY_ID(id)
     );
+    if (Array.isArray(response)) {
+      const found = response.find((u) => String(u.id).trim() === String(id).trim());
+      return (found || response[0]) as AudioUpload;
+    }
     return response as unknown as AudioUpload;
   },
 

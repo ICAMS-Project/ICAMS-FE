@@ -11,6 +11,14 @@ export function useAudioUploads() {
   });
 }
 
+export function useAudioUploadsByMeeting(meetingId?: string) {
+  return useQuery({
+    queryKey: [...QUERY_KEYS.AUDIO_UPLOADS, "by-meeting", meetingId || ""],
+    queryFn: () => audioUploadService.getAll({ meetingId }),
+    enabled: Boolean(meetingId),
+  });
+}
+
 export function useAudioUploadDetail(id: string | number) {
   return useQuery({
     queryKey: QUERY_KEYS.AUDIO_UPLOAD_DETAIL(id),

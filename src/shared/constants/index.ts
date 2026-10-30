@@ -26,8 +26,8 @@ export const API_ENDPOINTS = {
         DELETE: (id: string | number) => `/profiles/${id}`,
     },
     AUDIO_UPLOADS: {
-        BASE: "/audio-uploads",
-        BY_ID: (id: string | number) => `/audio-uploads/${id}`,
+        BASE: "/upload",
+        BY_ID: (id: string | number) => `/upload?id=${id}`,
         UPLOAD: "/upload/audio",
         DELETE: (id: string | number) => `/audio-uploads/${id}`,
     },
