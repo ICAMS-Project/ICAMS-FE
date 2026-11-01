@@ -54,6 +54,7 @@ import {
 import { useAuthStore } from "@/features/auth/store";
 import { useMeetingRecordUsers } from "@/features/meeting-records/hooks";
 import { isSecretary, isManager, isSystemAdmin } from "@/shared/utils/role";
+import { useTranslation } from "@/shared/i18n";
 import { exportMeetingMinutesToPdf } from "../../utils/exportPdf";
 
 export interface ActionItem {
@@ -99,11 +100,16 @@ const splitPoints = (text?: unknown): string[] => {
 
 const parseMinuteData = (
   currentMinute: unknown,
-  participants: ParticipantItem[]
+  participants: ParticipantItem[],
+  tr?: (vi: string, en: string) => string
 ): MeetingMinutesData => {
+  const _tr = tr || ((vi: string) => vi);
   if (!currentMinute || typeof currentMinute !== "object") {
     return {
-      executiveSummary: "Chưa có bản thảo biên bản cuộc họp nào cho cuộc họp này. Vui lòng hoàn thành phân tích AI ở Bước 2 để tạo biên bản tự động.",
+      executiveSummary: _tr(
+        "Chưa có bản thảo biên bản cuộc họp nào cho cuộc họp này. Vui lòng hoàn thành phân tích AI ở Bước 2 để tạo biên bản tự động.",
+        "No draft meeting minutes available for this meeting yet. Please complete AI Analysis in Step 2 to generate minutes automatically."
+      ),
       keyDiscussions: [],
       keyDecisions: [],
       actionItems: [],
@@ -124,10 +130,10 @@ const parseMinuteData = (
       return {
         id: String(item.id || `act-${idx}`),
         task: String(item.description || item.task || ""),
-        assigneeName: String(item.personResponsible || item.assigneeName || (participants[0]?.name ?? "Thành viên cuộc họp")),
+        assigneeName: String(item.personResponsible || item.assigneeName || (participants[0]?.name ?? _tr("Thành viên cuộc họp", "Meeting Participant"))),
         dueDate: item.deadline
           ? new Date(String(item.deadline)).toLocaleDateString("vi-VN")
-          : String(item.dueDate || "Chưa xác định"),
+          : String(item.dueDate || _tr("Chưa xác định", "TBD")),
         completed: item.status === "completed" || Boolean(item.completed),
       };
     });
@@ -138,7 +144,7 @@ const parseMinuteData = (
     typeof m.approvedBy === "string" && m.approvedBy
       ? m.approvedBy
       : isApproved
-      ? "Quản lý cuộc họp (Manager)"
+      ? _tr("Quản lý cuộc họp (Manager)", "Meeting Manager")
       : undefined;
   const approvedAt = m.approvedAt
     ? new Date(String(m.approvedAt)).toLocaleString("vi-VN")
@@ -151,7 +157,7 @@ const parseMinuteData = (
   return {
     executiveSummary:
       rawSummary ||
-      "Chưa có nội dung tóm tắt cho biên bản cuộc họp này.",
+      _tr("Chưa có nội dung tóm tắt cho biên bản cuộc họp này.", "No executive summary available for these meeting minutes yet."),
     keyDiscussions: discussions,
     keyDecisions: decisions,
     actionItems: mappedActions,
@@ -190,6 +196,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   isSecretary: propIsSecretary,
   isManager: propIsManager,
 }) => {
+  const { tr } = useTranslation();
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
   const currentUserSystemRole = useAuthStore((s) => s.role);
   const { data: meetingUsersData } = useMeetingRecordUsers(meetingId || "");
@@ -387,7 +394,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
   // Minutes State
   const [minutes, setMinutes] = useState<MeetingMinutesData>({
-    executiveSummary: "Đang tải tóm tắt biên bản cuộc họp từ hệ thống AI...",
+    executiveSummary: tr("Đang tải tóm tắt biên bản cuộc họp từ hệ thống AI...", "Loading meeting minutes summary from AI system..."),
     keyDiscussions: [],
     keyDecisions: [],
     actionItems: [],
@@ -531,11 +538,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
   React.useEffect(() => {
     if (currentMinute) {
-      setMinutes(parseMinuteData(currentMinute, participants));
+      setMinutes(parseMinuteData(currentMinute, participants, tr));
     } else if (!isLoadingMinutes && !isLoadingDetailMinute) {
-      setMinutes(parseMinuteData(null, participants));
+      setMinutes(parseMinuteData(null, participants, tr));
     }
-  }, [currentMinute, isLoadingMinutes, isLoadingDetailMinute, participants]);
+  }, [currentMinute, isLoadingMinutes, isLoadingDetailMinute, participants, tr]);
 
   // Nếu RabbitMQ đang xử lý ngầm và chưa ghi xong vào bảng meeting_minutes, tự động kiểm tra lại mỗi 5 giây
   React.useEffect(() => {
@@ -1131,7 +1138,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         // Extract speaker from audio-segment person
         if (seg?.person && seg.person.trim()) {
           if (seg.person.trim().toLowerCase() === "unknown") {
-            speakerName = "Người nói (Chưa nhận diện)";
+            speakerName = tr("Người nói (Chưa nhận diện)", "Speaker (Unidentified)");
             isUnknown = true;
           } else {
             speakerName = seg.person.trim();
@@ -1142,11 +1149,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
           speakerName =
             typeof t.speaker === "string"
               ? t.speaker
-              : (t.speaker as { fullName?: string }).fullName || "Người phát biểu";
+              : (t.speaker as { fullName?: string }).fullName || tr("Người phát biểu", "Speaker");
         } else {
           speakerName = segId
-            ? `Đoạn phát biểu (${segId.slice(0, 8)})`
-            : `Người phát biểu #${idx + 1}`;
+            ? `${tr("Đoạn phát biểu", "Segment")} (${segId.slice(0, 8)})`
+            : `${tr("Người phát biểu", "Speaker")} #${idx + 1}`;
         }
 
         // Confidence score percentage
@@ -1307,13 +1314,13 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         matchedStat && matchedStat.segmentCount > 0
           ? `${(matchedStat.avgConfidence > 0 ? matchedStat.avgConfidence : 95.0).toFixed(1)}%`
           : hasVoiceSample
-          ? "Chưa phát biểu trong cuộc họp"
-          : "Chưa có mẫu giọng nói";
+          ? tr("Chưa phát biểu trong cuộc họp", "No speech in meeting")
+          : tr("Chưa có mẫu giọng nói", "No voice sample");
 
       return {
         id: p.id,
         name: p.name,
-        role: p.role || "Thành viên cuộc họp",
+        role: p.role || tr("Thành viên cuộc họp", "Meeting Participant"),
         email: p.email,
         avatarUrl: p.avatarUrl,
         voiceMatched,
@@ -1334,7 +1341,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       list.push({
         id: `recognized-${key}`,
         name: stat.person,
-        role: "Diễn giả nhận diện qua Voice Profile",
+        role: tr("Diễn giả nhận diện qua Voice Profile", "Speaker identified via Voice Profile"),
         email: undefined,
         avatarUrl: undefined,
         voiceMatched: true,
@@ -1352,16 +1359,16 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     if (unknownStat && unknownStat.segmentCount > 0) {
       list.push({
         id: "recognized-unknown",
-        name: "Người nói chưa định danh (Unknown)",
-        role: `${unknownStat.segmentCount} đoạn phát biểu chưa gán được hồ sơ giọng`,
+        name: tr("Người nói chưa định danh (Unknown)", "Unidentified Speaker (Unknown)"),
+        role: tr(`${unknownStat.segmentCount} đoạn phát biểu chưa gán được hồ sơ giọng`, `${unknownStat.segmentCount} utterance(s) without matched voice profile`),
         email: undefined,
         avatarUrl: undefined,
         voiceMatched: false,
         hasVoiceSample: false,
         similarity:
           unknownStat.avgConfidence > 0
-            ? `${unknownStat.avgConfidence.toFixed(1)}% (Thấp)`
-            : "Dưới ngưỡng",
+            ? `${unknownStat.avgConfidence.toFixed(1)}% (${tr("Thấp", "Low")})`
+            : tr("Dưới ngưỡng", "Below threshold"),
         segmentCount: unknownStat.segmentCount,
         speakingDuration: formatSeconds(unknownStat.totalDurationSeconds),
         isFromRoster: false,
@@ -1374,8 +1381,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       return [
         {
           id: "default-1",
-          name: "Chưa có danh sách người tham gia",
-          role: "Vui lòng thêm thành viên cuộc họp ở Bước 1",
+          name: tr("Chưa có danh sách người tham gia", "No participants listed yet"),
+          role: tr("Vui lòng thêm thành viên cuộc họp ở Bước 1", "Please add meeting participants in Step 1"),
           email: undefined,
           avatarUrl: undefined,
           voiceMatched: false,
@@ -1390,7 +1397,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     }
 
     return list;
-  }, [participants, speakerStats, voiceSamples]);
+  }, [participants, speakerStats, voiceSamples, tr]);
 
   const filteredUtterances = activeUtterances.filter(
     (u) =>
@@ -1405,10 +1412,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       <div className="border-b border-border/80 flex items-center gap-2 overflow-x-auto">
         {(
           [
-            { key: "minutes", label: "Biên Bản Họp" },
-            { key: "audio_transcript", label: "Âm thanh và Nội Dung" },
-            { key: "participants", label: "Người Tham Gia" },
-            { key: "overview", label: "Tổng Quan" },
+            { key: "minutes", label: tr("Biên Bản Họp", "Meeting Minutes") },
+            { key: "audio_transcript", label: tr("Âm thanh và Nội Dung", "Audio & Transcript") },
+            { key: "participants", label: tr("Người Tham Gia", "Participants") },
+            { key: "overview", label: tr("Tổng Quan", "Overview") },
           ] as const
         ).map((tab) => (
           <button
@@ -1436,14 +1443,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-foreground">
-                    {currentMinute?.title || "Nội Dung Biên Bản Cuộc Họp"}
+                    {currentMinute?.title || tr("Nội Dung Biên Bản Cuộc Họp", "Meeting Minutes Content")}
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {isUserSecretary
-                      ? "Bạn đang xem và chỉnh sửa biên bản với vai trò Thư ký cuộc họp."
+                      ? tr("Bạn đang xem và chỉnh sửa biên bản với vai trò Thư ký cuộc họp.", "You are viewing and editing the minutes as Meeting Secretary.")
                       : isUserManager
-                      ? "Bản thảo do Thư ký nộp. Quản lý thẩm định, phê duyệt hoặc yêu cầu chỉnh sửa."
-                      : "Biên bản cuộc họp đang chờ Quản lý thẩm định & phê duyệt."}
+                      ? tr("Bản thảo do Thư ký nộp. Quản lý thẩm định, phê duyệt hoặc yêu cầu chỉnh sửa.", "Draft submitted by Secretary. Manager can review, approve, or request revisions.")
+                      : tr("Biên bản cuộc họp đang chờ Quản lý thẩm định & phê duyệt.", "Meeting minutes are pending Manager review & approval.")}
                   </p>
                 </div>
                 {!minutes.isApproved && canEditMinutes && (
@@ -1459,7 +1466,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     ) : (
                       <Save className="size-3.5" />
                     )}
-                    <span>Lưu Thay Đổi</span>
+                    <span>{tr("Lưu Thay Đổi", "Save Changes")}</span>
                   </Button>
                 )}
               </div>
@@ -1469,7 +1476,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   <div className="flex items-center gap-2">
                     <FileText className="size-4 text-blue-600 dark:text-blue-400 shrink-0" />
                     <span className="text-xs font-semibold text-foreground">
-                      Chọn biên bản cuộc họp:
+                      {tr("Chọn biên bản cuộc họp:", "Select meeting minutes:")}
                     </span>
                   </div>
                   <select
@@ -1487,8 +1494,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   >
                     {currentMeetingMinutes.map((m) => (
                       <option key={m.id} value={String(m.id)}>
-                        {m.title || `Biên bản #${String(m.id).slice(0, 8)}`} (
-                        {Array.isArray(m.actionItems) ? m.actionItems.length : 0} việc cần làm)
+                        {m.title || `${tr("Biên bản", "Minutes")} #${String(m.id).slice(0, 8)}`} (
+                        {Array.isArray(m.actionItems) ? m.actionItems.length : 0} {tr("việc cần làm", "action items")})
                       </option>
                     ))}
                   </select>
@@ -1500,7 +1507,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  1. TÓM TẮT NỘI DUNG CHÍNH (EXECUTIVE SUMMARY)
+                  {tr("1. TÓM TẮT NỘI DUNG CHÍNH (EXECUTIVE SUMMARY)", "1. EXECUTIVE SUMMARY")}
                 </h4>
                 {!isEditingSummary && canEditMinutes && (
                   <button
@@ -1512,7 +1519,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Pencil className="size-3" />
-                    <span>Sửa tóm tắt</span>
+                    <span>{tr("Sửa tóm tắt", "Edit summary")}</span>
                   </button>
                 )}
               </div>
@@ -1533,7 +1540,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       onClick={() => setIsEditingSummary(false)}
                       className="h-8 px-3 text-xs text-muted-foreground rounded-lg"
                     >
-                      Hủy
+                      {tr("Hủy", "Cancel")}
                     </Button>
                     <Button
                       type="button"
@@ -1542,7 +1549,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       className="h-8 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1.5"
                     >
                       <Check className="size-3.5" />
-                      <span>Lưu tóm tắt</span>
+                      <span>{tr("Lưu tóm tắt", "Save summary")}</span>
                     </Button>
                   </div>
                 </div>
@@ -1557,7 +1564,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  2. CÁC ĐIỂM THẢO LUẬN TRỌNG TÂM (KEY DISCUSSIONS)
+                  {tr("2. CÁC ĐIỂM THẢO LUẬN TRỌNG TÂM (KEY DISCUSSIONS)", "2. KEY DISCUSSIONS")}
                 </h4>
                 {!isAddingDiscussion && canEditMinutes && (
                   <button
@@ -1566,7 +1573,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="size-3" />
-                    <span>Thêm ý kiến</span>
+                    <span>{tr("Thêm ý kiến", "Add discussion")}</span>
                   </button>
                 )}
               </div>
@@ -1595,7 +1602,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 shrink-0"
                         >
                           <Check className="size-3" />
-                          <span>Lưu</span>
+                          <span>{tr("Lưu", "Save")}</span>
                         </Button>
                         <Button
                           type="button"
@@ -1615,7 +1622,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            title="Sửa ý kiến này"
+                            title={tr("Sửa ý kiến này", "Edit discussion")}
                             onClick={() => handleStartEditDiscussion(index, point)}
                             className="p-1 text-muted-foreground hover:text-blue-600 rounded-md hover:bg-muted cursor-pointer"
                           >
@@ -1623,7 +1630,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           </button>
                           <button
                             type="button"
-                            title="Xóa ý kiến này"
+                            title={tr("Xóa ý kiến này", "Delete discussion")}
                             onClick={() => handleDeleteDiscussion(index)}
                             className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
                           >
@@ -1642,7 +1649,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       type="text"
                       value={newDiscussionText}
                       onChange={(e) => setNewDiscussionText(e.target.value)}
-                      placeholder="Nhập nội dung ý kiến thảo luận mới..."
+                      placeholder={tr("Nhập nội dung ý kiến thảo luận mới...", "Enter new discussion point...")}
                       className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-lg border border-border focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                       autoFocus
                       onKeyDown={(e) => {
@@ -1657,7 +1664,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 shrink-0"
                     >
                       <Check className="size-3" />
-                      <span>Lưu</span>
+                      <span>{tr("Lưu", "Save")}</span>
                     </Button>
                     <Button
                       type="button"
@@ -1677,7 +1684,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  3. CÁC QUYẾT ĐỊNH ĐÃ THÔNG QUA (KEY DECISIONS)
+                  {tr("3. CÁC QUYẾT ĐỊNH ĐÃ THÔNG QUA (KEY DECISIONS)", "3. KEY DECISIONS")}
                 </h4>
                 {!isAddingDecision && canEditMinutes && (
                   <button
@@ -1686,7 +1693,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="size-3" />
-                    <span>Thêm quyết định</span>
+                    <span>{tr("Thêm quyết định", "Add decision")}</span>
                   </button>
                 )}
               </div>
@@ -1694,7 +1701,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               <div className="space-y-2 pl-1">
                 {minutes.keyDecisions.length === 0 && !isAddingDecision ? (
                   <p className="text-xs text-muted-foreground italic pl-1">
-                    Chưa xác định quyết định chính thức nào trong cuộc họp này.
+                    {tr("Chưa xác định quyết định chính thức nào trong cuộc họp này.", "No official decisions identified in this meeting yet.")}
                   </p>
                 ) : (
                   minutes.keyDecisions.map((decision, index) => (
@@ -1720,7 +1727,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                             className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1 shrink-0"
                           >
                             <Check className="size-3" />
-                            <span>Lưu</span>
+                            <span>{tr("Lưu", "Save")}</span>
                           </Button>
                           <Button
                             type="button"
@@ -1740,7 +1747,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              title="Sửa quyết định này"
+                              title={tr("Sửa quyết định này", "Edit decision")}
                               onClick={() => handleStartEditDecision(index, decision)}
                               className="p-1 text-muted-foreground hover:text-emerald-600 rounded-md hover:bg-muted cursor-pointer"
                             >
@@ -1748,7 +1755,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                             </button>
                             <button
                               type="button"
-                              title="Xóa quyết định này"
+                              title={tr("Xóa quyết định này", "Delete decision")}
                               onClick={() => handleDeleteDecision(index)}
                               className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
                             >
@@ -1768,7 +1775,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       type="text"
                       value={newDecisionText}
                       onChange={(e) => setNewDecisionText(e.target.value)}
-                      placeholder="Nhập nội dung quyết định mới đã thông qua..."
+                      placeholder={tr("Nhập nội dung quyết định mới đã thông qua...", "Enter new approved decision...")}
                       className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-lg border border-border focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
                       autoFocus
                       onKeyDown={(e) => {
@@ -1783,7 +1790,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1 shrink-0"
                     >
                       <Check className="size-3" />
-                      <span>Lưu</span>
+                      <span>{tr("Lưu", "Save")}</span>
                     </Button>
                     <Button
                       type="button"
@@ -1803,7 +1810,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  4. KẾ HOẠCH HÀNH ĐỘNG & NHIỆM VỤ (ACTION ITEMS)
+                  {tr("4. KẾ HOẠCH HÀNH ĐỘNG & NHIỆM VỤ (ACTION ITEMS)", "4. ACTION ITEMS")}
                 </h4>
                 {!isAddingAction && canEditMinutes && (
                   <button
@@ -1812,7 +1819,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="size-3" />
-                    <span>Thêm việc cần làm</span>
+                    <span>{tr("Thêm việc cần làm", "Add action item")}</span>
                   </button>
                 )}
               </div>
@@ -1823,17 +1830,17 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   <thead className="bg-slate-50 dark:bg-muted/40 border-b border-border/80 text-muted-foreground font-mono uppercase text-[11px]">
                     <tr>
                       <th className="py-2.5 px-3 font-semibold w-12 text-center">
-                        XONG
+                        {tr("XONG", "DONE")}
                       </th>
-                      <th className="py-2.5 px-3 font-semibold">NHIỆM VỤ</th>
+                      <th className="py-2.5 px-3 font-semibold">{tr("NHIỆM VỤ", "TASK")}</th>
                       <th className="py-2.5 px-3 font-semibold">
-                        NGƯỜI CHỊU TRÁCH NHIỆM
+                        {tr("NGƯỜI CHỊU TRÁCH NHIỆM", "ASSIGNEE")}
                       </th>
                       <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
-                        HẠN CHÓT
+                        {tr("HẠN CHÓT", "DEADLINE")}
                       </th>
                       <th className="py-2.5 px-3 font-semibold w-20 text-right">
-                        THAO TÁC
+                        {tr("THAO TÁC", "ACTIONS")}
                       </th>
                     </tr>
                   </thead>
@@ -1857,7 +1864,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         <td className="py-2.5 px-3">
                           <input
                             type="text"
-                            placeholder="Nhập tên việc cần làm / nhiệm vụ..."
+                            placeholder={tr("Nhập tên việc cần làm / nhiệm vụ...", "Enter task description...")}
                             value={newAction.task}
                             onChange={(e) =>
                               setNewAction((prev) => ({
@@ -1891,7 +1898,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                 </option>
                               ))
                             ) : (
-                              <option value="Thành viên cuộc họp">Thành viên cuộc họp</option>
+                              <option value="Thành viên cuộc họp">{tr("Thành viên cuộc họp", "Meeting Participant")}</option>
                             )}
                           </select>
                         </td>
@@ -1918,7 +1925,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1"
                             >
                               <Check className="size-3" />
-                              <span>Lưu</span>
+                              <span>{tr("Lưu", "Save")}</span>
                             </Button>
                             <Button
                               type="button"
@@ -1940,11 +1947,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           colSpan={5}
                           className="py-8 text-center text-xs text-muted-foreground"
                         >
-                          Chưa có nhiệm vụ hành động nào được phân công. Bấm{" "}
+                          {tr("Chưa có nhiệm vụ hành động nào được phân công. Bấm", "No action items assigned yet. Click")}{" "}
                           <span className="font-semibold text-blue-600 dark:text-blue-400">
-                            "+ Thêm việc cần làm"
+                            {tr('"+ Thêm việc cần làm"', '"+ Add action item"')}
                           </span>{" "}
-                          để giao nhiệm vụ mới.
+                          {tr("để giao nhiệm vụ mới.", "to assign a new task.")}
                         </td>
                       </tr>
                     ) : (
@@ -2077,7 +2084,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                   <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-end gap-1">
                                     <button
                                       type="button"
-                                      title="Sửa nhiệm vụ này"
+                                      title={tr("Sửa nhiệm vụ này", "Edit task")}
                                       onClick={() => handleStartEditAction(item)}
                                       className="p-1 text-muted-foreground hover:text-blue-600 rounded-md hover:bg-muted cursor-pointer"
                                     >
@@ -2085,7 +2092,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                     </button>
                                     <button
                                       type="button"
-                                      title="Xóa nhiệm vụ này"
+                                      title={tr("Xóa nhiệm vụ này", "Delete task")}
                                       onClick={() => handleDeleteAction(item.id)}
                                       className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
                                     >
@@ -2116,10 +2123,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 )}
                 <span>
                   {minutes.isApproved
-                    ? "TRẠNG THÁI THẨM ĐỊNH BIÊN BẢN"
+                    ? tr("TRẠNG THÁI THẨM ĐỊNH BIÊN BẢN", "MINUTES REVIEW STATUS")
                     : isUserSecretary
-                    ? "BẢN THẢO BIÊN BẢN (THƯ KÝ)"
-                    : "TRẠNG THÁI THẨM ĐỊNH BIÊN BẢN"}
+                    ? tr("BẢN THẢO BIÊN BẢN (THƯ KÝ)", "DRAFT MINUTES (SECRETARY)")
+                    : tr("TRẠNG THÁI THẨM ĐỊNH BIÊN BẢN", "MINUTES REVIEW STATUS")}
                 </span>
               </h4>
 
@@ -2129,16 +2136,16 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   <div className="p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl space-y-2">
                     <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-400 font-bold text-xs">
                       <CheckCircle2 className="size-4 shrink-0" />
-                      <span>ĐÃ ĐƯỢC PHÊ DUYỆT CHÍNH THỨC</span>
+                      <span>{tr("ĐÃ ĐƯỢC PHÊ DUYỆT CHÍNH THỨC", "OFFICIALLY APPROVED")}</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                      Phê duyệt bởi:{" "}
+                      {tr("Phê duyệt bởi:", "Approved by:")}{" "}
                       <strong className="text-foreground">
                         {minutes.approvedBy}
                       </strong>
                     </p>
                     <p className="text-[10px] font-mono text-muted-foreground">
-                      Thời gian: {minutes.approvedAt}
+                      {tr("Thời gian:", "Time:")} {minutes.approvedAt}
                     </p>
                   </div>
 
@@ -2154,18 +2161,18 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       ) : (
                         <FileDown className="size-3.5" />
                       )}
-                      <span>{isExportingPdf ? "Đang tạo tệp PDF..." : "Xuất Tệp PDF Biên Bản"}</span>
+                      <span>{isExportingPdf ? tr("Đang tạo tệp PDF...", "Generating PDF...") : tr("Xuất Tệp PDF Biên Bản", "Export Minutes as PDF")}</span>
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() =>
-                        toast.success("Đã gửi email biên bản đến tất cả thành viên!")
+                        toast.success(tr("Đã gửi email biên bản đến tất cả thành viên!", "Minutes emailed to all participants!"))
                       }
                       className="w-full h-10 text-xs font-semibold rounded-xl gap-2 cursor-pointer"
                     >
                       <Mail className="size-3.5 text-blue-600" />
-                      <span>Gửi Email Cho Thành Viên</span>
+                      <span>{tr("Gửi Email Cho Thành Viên", "Email to Participants")}</span>
                     </Button>
                   </div>
                 </div>
@@ -2174,12 +2181,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <div className="p-4 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900 rounded-2xl space-y-3">
                   <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-bold text-xs">
                     <AlertCircle className="size-4 shrink-0 text-blue-600" />
-                    <span>CHỜ QUẢN LÝ PHÊ DUYỆT</span>
+                    <span>{tr("CHỜ QUẢN LÝ PHÊ DUYỆT", "PENDING MANAGER APPROVAL")}</span>
                   </div>
 
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Vui lòng rà soát nội dung trước khi bấm phê duyệt để xuất bản
-                    tệp PDF và gửi email cho người tham gia.
+                    {tr(
+                      "Vui lòng rà soát nội dung trước khi bấm phê duyệt để xuất bản tệp PDF và gửi email cho người tham gia.",
+                      "Please review the content before approving to publish the PDF and email participants."
+                    )}
                   </p>
 
                   <div className="space-y-2 pt-1">
@@ -2190,14 +2199,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         onClick={handleRequestRevision}
                         className="flex-1 h-9 text-xs font-semibold rounded-xl bg-card hover:bg-muted/40 cursor-pointer"
                       >
-                        Yêu cầu sửa đổi
+                        {tr("Yêu cầu sửa đổi", "Request Revision")}
                       </Button>
                       <Button
                         type="button"
                         onClick={handleApprove}
                         className="flex-1 h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer"
                       >
-                        Phê duyệt
+                        {tr("Phê duyệt", "Approve")}
                       </Button>
                     </div>
 
@@ -2213,7 +2222,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       ) : (
                         <Save className="size-3.5" />
                       )}
-                      <span>Lưu Thay Đổi Biên Bản</span>
+                      <span>{tr("Lưu Thay Đổi Biên Bản", "Save Minutes Changes")}</span>
                     </Button>
                   </div>
                 </div>
@@ -2222,11 +2231,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900 rounded-2xl space-y-3">
                   <div className="flex items-center gap-2 text-purple-800 dark:text-purple-300 font-bold text-xs">
                     <FileText className="size-4 shrink-0 text-purple-600" />
-                    <span>ĐANG CHỈNH SỬA BẢN THẢO</span>
+                    <span>{tr("ĐANG CHỈNH SỬA BẢN THẢO", "EDITING DRAFT")}</span>
                   </div>
 
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Thư ký là người trực tiếp biên soạn & hiệu chỉnh biên bản. Sau khi hoàn tất cập nhật các mục, hãy bấm lưu để chuyển Quản lý thẩm định và phê duyệt.
+                    {tr(
+                      "Thư ký là người trực tiếp biên soạn & hiệu chỉnh biên bản. Sau khi hoàn tất cập nhật các mục, hãy bấm lưu để chuyển Quản lý thẩm định và phê duyệt.",
+                      "The Secretary drafts and edits the meeting minutes. After updating the sections, click save so the Manager can review and approve."
+                    )}
                   </p>
 
                   <div className="space-y-2 pt-1">
@@ -2241,7 +2253,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       ) : (
                         <Save className="size-3.5" />
                       )}
-                      <span>Lưu Thay Đổi Biên Bản</span>
+                      <span>{tr("Lưu Thay Đổi Biên Bản", "Save Minutes Changes")}</span>
                     </Button>
                   </div>
                 </div>
@@ -2250,10 +2262,13 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <div className="p-4 bg-muted/40 border border-border/80 rounded-2xl space-y-2">
                   <div className="flex items-center gap-2 text-muted-foreground font-bold text-xs">
                     <Clock className="size-4 shrink-0" />
-                    <span>CHỜ QUẢN LÝ PHÊ DUYỆT</span>
+                    <span>{tr("CHỜ QUẢN LÝ PHÊ DUYỆT", "PENDING MANAGER APPROVAL")}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Biên bản cuộc họp đang trong quá trình hoàn thiện bởi Thư ký và chờ Quản lý phê duyệt chính thức.
+                    {tr(
+                      "Biên bản cuộc họp đang trong quá trình hoàn thiện bởi Thư ký và chờ Quản lý phê duyệt chính thức.",
+                      "Meeting minutes are being finalized by the Secretary and awaiting official Manager approval."
+                    )}
                   </p>
                 </div>
               )}
@@ -2269,7 +2284,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       setMinutes((prev) => ({
                         ...prev,
                         isApproved: true,
-                        approvedBy: "Quản lý cuộc họp (Manager)",
+                        approvedBy: tr("Quản lý cuộc họp (Manager)", "Meeting Manager"),
                         approvedAt: new Date().toLocaleString("vi-VN"),
                       }));
                       await saveMinuteToBackend(undefined, "approved");
@@ -2299,7 +2314,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <div>
                   <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                     <Volume2 className="size-4 text-blue-600" />
-                    <span>Trình Phát Âm Thanh Cuộc Họp</span>
+                    <span>{tr("Trình Phát Âm Thanh Cuộc Họp", "Meeting Audio Player")}</span>
                   </h3>
                   <p className="text-xs text-muted-foreground font-mono mt-0.5">
                     {audioFileName} • 48.2 MB
@@ -2307,7 +2322,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 </div>
 
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  Đã tải lên hoàn tất
+                  {tr("Đã tải lên hoàn tất", "Upload complete")}
                 </span>
               </div>
 
@@ -2336,7 +2351,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     type="button"
                     onClick={() => setCurrentTime(Math.max(0, currentTime - 10))}
                     className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-xl transition-colors cursor-pointer"
-                    title="Lùi 10 giây"
+                    title={tr("Lùi 10 giây", "Rewind 10s")}
                   >
                     <RotateCcw className="size-4" />
                   </button>
@@ -2415,10 +2430,13 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
               <div>
                 <h4 className="text-sm font-bold text-foreground">
-                  Nội Dung Hội Thoại & Nhận Diện Người Nói
+                  {tr("Nội Dung Hội Thoại & Nhận Diện Người Nói", "Conversation Transcript & Speaker Identification")}
                 </h4>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Người nói và timeline được tự động trích xuất từ dữ liệu phân đoạn âm thanh (Audio Segments) và hồ sơ giọng.
+                  {tr(
+                    "Người nói và timeline được tự động trích xuất từ dữ liệu phân đoạn âm thanh (Audio Segments) và hồ sơ giọng.",
+                    "Speakers and timeline are automatically extracted from audio segments and voice profiles."
+                  )}
                 </p>
               </div>
 
@@ -2428,7 +2446,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   type="text"
                   value={transcriptSearch}
                   onChange={(e) => setTranscriptSearch(e.target.value)}
-                  placeholder="Tìm kiếm lời thoại, người nói..."
+                  placeholder={tr("Tìm kiếm lời thoại, người nói...", "Search transcript, speaker...")}
                   className="w-full pl-8 pr-3 py-1.5 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -2438,11 +2456,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               {(isLoadingTranscripts || isLoadingAllSegments) && activeUtterances.length === 0 ? (
                 <div className="py-8 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
                   <Loader2 className="size-4 animate-spin text-blue-600" />
-                  <span>Đang tải và kết nối dữ liệu lời thoại từ hệ thống...</span>
+                  <span>{tr("Đang tải và kết nối dữ liệu lời thoại từ hệ thống...", "Loading and connecting transcript data from system...")}</span>
                 </div>
               ) : filteredUtterances.length === 0 ? (
                 <div className="py-8 text-center text-xs text-muted-foreground">
-                  Không tìm thấy nội dung phù hợp
+                  {tr("Không tìm thấy nội dung phù hợp", "No matching transcript found")}
                 </div>
               ) : (
                 filteredUtterances.map((utt) => {
@@ -2476,19 +2494,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                                   : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                               }`}
-                              title="Độ khớp sinh trắc học giọng nói"
+                              title={tr("Độ khớp sinh trắc học giọng nói", "Biometric voice match confidence")}
                             >
-                              Khớp: {utt.confidencePercent}%
-                            </span>
-                          )}
-                          {utt.segmentId && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-mono bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                              seg: {utt.segmentId.slice(0, 8)}
+                              {tr("Khớp:", "Match:")} {utt.confidencePercent}%
                             </span>
                           )}
                           {isPlayingThis && (
                             <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-blue-600 text-white animate-pulse shrink-0">
-                              Đang phát câu này
+                              {tr("Đang phát câu này", "Playing snippet")}
                             </span>
                           )}
                         </div>
@@ -2502,10 +2515,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                 handleStartEditUtterance(utt);
                               }}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 transition-colors cursor-pointer"
-                              title="Chỉnh sửa nội dung lời thoại này"
+                              title={tr("Chỉnh sửa nội dung lời thoại này", "Edit this transcript utterance")}
                             >
                               <Pencil className="size-3" />
-                              <span>Sửa</span>
+                              <span>{tr("Sửa", "Edit")}</span>
                             </button>
                           )}
 
@@ -2523,8 +2536,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               }`}
                               title={
                                 isPlayingThis
-                                  ? "Bấm để tạm dừng"
-                                  : "Chỉ phát riêng đoạn câu nói này"
+                                  ? tr("Bấm để tạm dừng", "Click to pause")
+                                  : tr("Chỉ phát riêng đoạn câu nói này", "Play only this utterance segment")
                               }
                             >
                               {isPlayingThis ? (
@@ -2559,7 +2572,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                 setEditingUtteranceText("");
                               }
                             }}
-                            placeholder="Nhập nội dung lời thoại..."
+                            placeholder={tr("Nhập nội dung lời thoại...", "Enter utterance text...")}
                             className="w-full resize-none rounded-xl border border-blue-400 bg-background px-3 py-2 text-xs text-foreground leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
                           />
                           <div className="flex items-center justify-end gap-2">
@@ -2575,7 +2588,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               className="h-7 px-2.5 text-xs text-muted-foreground hover:bg-muted rounded-lg gap-1 cursor-pointer"
                             >
                               <X className="size-3" />
-                              <span>Hủy</span>
+                              <span>{tr("Hủy", "Cancel")}</span>
                             </Button>
                             <Button
                               type="button"
@@ -2592,7 +2605,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               ) : (
                                 <Check className="size-3" />
                               )}
-                              <span>Lưu</span>
+                              <span>{tr("Lưu", "Save")}</span>
                             </Button>
                           </div>
                         </div>
@@ -2610,7 +2623,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           }`}
                           title={
                             utt.transcriptId
-                              ? "Nhấn vào lời thoại hoặc bấm nút Sửa để chỉnh sửa nội dung"
+                              ? tr("Nhấn vào lời thoại hoặc bấm nút Sửa để chỉnh sửa nội dung", "Click utterance or Edit button to modify text")
                               : undefined
                           }
                         >
@@ -2632,16 +2645,19 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
             <div>
               <h4 className="text-sm font-bold text-foreground">
-                Danh Sách Người Tham Gia & Nhận Diện Sinh Trắc Học
+                {tr("Danh Sách Người Tham Gia & Nhận Diện Sinh Trắc Học", "Participants & Biometric Voice Identification")}
               </h4>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Thông tin người tham gia được đồng bộ với hồ sơ mẫu giọng nói (Voice Profile) từ hệ thống ASR & Diarization.
+                {tr(
+                  "Thông tin người tham gia được đồng bộ với hồ sơ mẫu giọng nói (Voice Profile) từ hệ thống ASR & Diarization.",
+                  "Participant info is synced with Voice Profiles from the ASR & Diarization system."
+                )}
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                {participantCards.filter((c) => c.voiceMatched).length} / {participantCards.length} nhận diện giọng thành công
+                {participantCards.filter((c) => c.voiceMatched).length} / {participantCards.length} {tr("nhận diện giọng thành công", "voices matched")}
               </span>
             </div>
           </div>
@@ -2684,7 +2700,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 </div>
 
                 <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Độ khớp giọng:</span>
+                  <span className="text-muted-foreground">{tr("Độ khớp giọng:", "Voice match:")}</span>
                   <span
                     className={`font-bold ${
                       card.isUnknown
@@ -2700,7 +2716,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
                 {card.segmentCount > 0 && (
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono pt-0.5">
-                    <span>{card.segmentCount} đoạn phát biểu</span>
+                    <span>{card.segmentCount} {tr("đoạn phát biểu", "utterances")}</span>
                     {card.speakingDuration && <span>{card.speakingDuration}</span>}
                   </div>
                 )}
@@ -2714,26 +2730,26 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       {activeTab === "overview" && (
         <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-6 animate-in fade-in duration-200">
           <h4 className="text-sm font-bold text-foreground">
-            Thông Số & Cấu Hình Phiên Họp
+            {tr("Thông Số & Cấu Hình Phiên Họp", "Meeting Metrics & Configuration")}
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
-              <span className="text-muted-foreground">Thời lượng ghi âm</span>
+              <span className="text-muted-foreground">{tr("Thời lượng ghi âm", "Recording Duration")}</span>
               <p className="text-base font-bold text-foreground">
-                {formatSeconds(durationSeconds || 2171)} phút
+                {formatSeconds(durationSeconds || 2171)} {tr("phút", "min")}
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
-              <span className="text-muted-foreground">Mô hình STT & Diarization</span>
+              <span className="text-muted-foreground">{tr("Mô hình STT & Diarization", "STT & Diarization Model")}</span>
               <p className="text-base font-bold text-foreground">
                 Whisper & PyAnnote AI
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
-              <span className="text-muted-foreground">Hạ tầng phân tích</span>
+              <span className="text-muted-foreground">{tr("Hạ tầng phân tích", "Analysis Infrastructure")}</span>
               <p className="text-base font-bold text-foreground">
-                Hệ thống ASR & LLM Server
+                {tr("Hệ thống ASR & LLM Server", "ASR & LLM Server Cluster")}
               </p>
             </div>
           </div>

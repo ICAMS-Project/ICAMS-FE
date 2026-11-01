@@ -35,6 +35,7 @@ import {
 import { toast } from "sonner";
 import { MeetingAudioPlayer } from "../MeetingAudioPlayer";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { useTranslation } from "@/shared/i18n";
 import type { MeetingAudioInfo } from "../../utils/audio";
 
 export interface Step1FormData {
@@ -98,31 +99,32 @@ const getAvatarBg = (name: string) => {
   return colors[Math.abs(hash) % colors.length];
 };
 
-const getStageBadge = (stage?: string) => {
+const getStageBadge = (stage?: string, tr?: (vi: string, en: string) => string) => {
   if (!stage) return null;
+  const _tr = tr || ((vi: string) => vi);
   switch (stage) {
     case "start":
-      return { label: "Bắt đầu khởi tạo", color: "bg-blue-500/10 text-blue-600 border-blue-500/20" };
+      return { label: _tr("Bắt đầu khởi tạo", "Initializing"), color: "bg-blue-500/10 text-blue-600 border-blue-500/20" };
     case "converting_init":
     case "converting":
     case "converting_done":
-      return { label: "FFmpeg • Bóc tách & Chuẩn hóa WAV 16kHz", color: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20" };
+      return { label: _tr("FFmpeg • Bóc tách & Chuẩn hóa WAV 16kHz", "FFmpeg • Extract & Normalize WAV 16kHz"), color: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20" };
     case "probing":
     case "converted":
-      return { label: "Audio Probing • Trích xuất thời lượng", color: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/20" };
+      return { label: _tr("Audio Probing • Trích xuất thời lượng", "Audio Probing • Extracting duration"), color: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/20" };
     case "storage_init":
     case "storage_check":
     case "storage_uploading":
     case "storage_url":
-      return { label: "RustFS NAS • Lưu trữ đám mây", color: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/20" };
+      return { label: _tr("RustFS NAS • Lưu trữ đám mây", "RustFS NAS • Cloud storage"), color: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/20" };
     case "database_saving":
     case "audio_upload_saving":
-      return { label: "PostgreSQL • Lưu thông tin DB", color: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20" };
+      return { label: _tr("PostgreSQL • Lưu thông tin DB", "PostgreSQL • Saving DB metadata"), color: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20" };
     case "diarization_dispatched":
     case "diarization_waiting":
-      return { label: "RabbitMQ • Phân tách người nói (Diarization)", color: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20" };
+      return { label: _tr("RabbitMQ • Phân tách người nói (Diarization)", "RabbitMQ • Speaker Diarization"), color: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20" };
     case "completed":
-      return { label: "Hoàn tất tải lên • Sẵn sàng AI", color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20" };
+      return { label: _tr("Hoàn tất tải lên • Sẵn sàng AI", "Upload Complete • Ready for AI"), color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20" };
     default:
       return { label: stage, color: "bg-blue-500/10 text-blue-600 border-blue-500/20" };
   }
@@ -146,6 +148,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   audioInfo,
   audioUrl,
 }) => {
+  const { tr } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
@@ -336,17 +339,23 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-bold text-sm text-foreground">
-                        Bản ghi âm cuộc họp đã sẵn sàng
+                        {tr("Bản ghi âm cuộc họp đã sẵn sàng", "Meeting Recording Ready")}
                       </h3>
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shrink-0">
-                        Đã tải lên
+                        {tr("Đã tải lên", "Uploaded")}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {audioInfo?.uploadedBy
-                        ? `Thư ký ${audioInfo.uploadedBy} đã tải lên bản ghi âm cho cuộc họp này.`
-                        : "Thư ký cuộc họp đã tải lên bản ghi âm."}{" "}
-                      Người tham gia có thể nghe lại bên dưới.
+                        ? tr(
+                            `Thư ký ${audioInfo.uploadedBy} đã tải lên bản ghi âm cho cuộc họp này.`,
+                            `Secretary ${audioInfo.uploadedBy} uploaded the recording for this meeting.`
+                          )
+                        : tr(
+                            "Thư ký cuộc họp đã tải lên bản ghi âm.",
+                            "The meeting secretary uploaded the recording."
+                          )}{" "}
+                      {tr("Người tham gia có thể nghe lại bên dưới.", "Participants can listen below.")}
                     </p>
                   </div>
                 </div>
@@ -359,10 +368,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     size="sm"
                     onClick={() => setShowReuploadForm(true)}
                     className="text-xs font-semibold rounded-xl h-8 gap-1.5 shrink-0 border-blue-200 dark:border-blue-900 hover:bg-blue-100/50 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300"
-                    title="Tải lên bản ghi mới để thay thế file hiện tại"
+                    title={tr("Tải lên bản ghi mới để thay thế file hiện tại", "Upload a new recording to replace the current file")}
                   >
                     <RotateCcw className="size-3.5" />
-                    <span>Đổi file khác</span>
+                    <span>{tr("Đổi file khác", "Replace File")}</span>
                   </Button>
                 )}
               </div>
@@ -372,7 +381,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             {activeAudioUrl ? (
               <MeetingAudioPlayer
                 src={activeAudioUrl}
-                title={audioInfo?.fileName || formData.audioFile?.name || "Bản ghi âm cuộc họp"}
+                title={audioInfo?.fileName || formData.audioFile?.name || tr("Bản ghi âm cuộc họp", "Meeting Recording")}
                 fileSize={audioInfo?.fileSize || formData.audioFile?.size}
                 duration={audioInfo?.durationSeconds}
                 uploadedBy={audioInfo?.uploadedBy || secretaryName || undefined}
@@ -382,7 +391,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             ) : (
               <div className="p-5 rounded-3xl bg-muted/30 border border-border text-center text-xs text-muted-foreground">
                 <FileAudio className="size-8 mx-auto text-muted-foreground/60 mb-2" />
-                <p>Đang chuẩn bị file âm thanh để phát trực tiếp...</p>
+                <p>{tr("Đang chuẩn bị file âm thanh để phát trực tiếp...", "Preparing audio file for playback...")}</p>
               </div>
             )}
 
@@ -392,9 +401,12 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <CheckCircle2 className="size-4.5" />
               </div>
               <div className="text-xs">
-                <p className="font-bold text-foreground">Sẵn sàng để xử lý AI</p>
+                <p className="font-bold text-foreground">{tr("Sẵn sàng để xử lý AI", "Ready for AI Processing")}</p>
                 <p className="text-muted-foreground text-[11px]">
-                  Bản ghi âm đã được đồng bộ với hệ thống. Nhấn &quot;Chuyển sang bước Phân tích AI&quot; ở cột bên phải để tiếp tục.
+                  {tr(
+                    'Bản ghi âm đã được đồng bộ với hệ thống. Nhấn "Chuyển sang bước Phân tích AI" ở cột bên phải để tiếp tục.',
+                    'The recording is synced with the system. Click "Proceed to AI Analysis" in the right column to continue.'
+                  )}
                 </p>
               </div>
             </div>
@@ -406,7 +418,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             {hasExistingAudio && showReuploadForm && (
               <div className="flex items-center justify-between p-3.5 rounded-2xl bg-muted/40 border border-border text-xs">
                 <span className="font-medium text-foreground">
-                  Đang ở chế độ tải lên file âm thanh mới để thay thế
+                  {tr("Đang ở chế độ tải lên file âm thanh mới để thay thế", "In new audio file replacement mode")}
                 </span>
                 <Button
                   type="button"
@@ -415,7 +427,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   onClick={() => setShowReuploadForm(false)}
                   className="h-7 text-xs font-semibold text-muted-foreground hover:text-foreground"
                 >
-                  Hủy & Quay lại nghe bản ghi hiện tại
+                  {tr("Hủy & Quay lại nghe bản ghi hiện tại", "Cancel & Return to Current Recording")}
                 </Button>
               </div>
             )}
@@ -427,30 +439,33 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <div className="space-y-1.5 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-bold text-sm text-foreground">
-                      Chờ Thư ký (Secretary) tải lên bản ghi âm
+                      {tr("Chờ Thư ký (Secretary) tải lên bản ghi âm", "Waiting for Secretary to upload recording")}
                     </p>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
-                      Chưa có bản ghi
+                      {tr("Chưa có bản ghi", "No recording")}
                     </span>
                   </div>
                   <p className="leading-relaxed text-xs opacity-90 text-muted-foreground">
-                    Cuộc họp này hiện chưa có file ghi âm. Khi Thư ký tải lên bản ghi, bạn và các thành viên tham gia sẽ có thể nghe lại và xem biên bản tóm tắt tự động.
+                    {tr(
+                      "Cuộc họp này hiện chưa có file ghi âm. Khi Thư ký tải lên bản ghi, bạn và các thành viên tham gia sẽ có thể nghe lại và xem biên bản tóm tắt tự động.",
+                      "This meeting does not have an audio recording yet. Once the Secretary uploads the recording, you and other participants can listen and view the automated meeting minutes."
+                    )}
                   </p>
                   <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
                     <span className="text-muted-foreground">
-                      Vai trò của bạn:{" "}
+                      {tr("Vai trò của bạn:", "Your role:")}{" "}
                       <strong className="text-foreground">
-                        {userMeetingRole || "Người tham gia"}
+                        {userMeetingRole || tr("Người tham gia", "Participant")}
                       </strong>
                     </span>
                     {secretaryName ? (
                       <span className="text-muted-foreground border-l border-border pl-2">
-                        Thư ký cuộc họp:{" "}
+                        {tr("Thư ký cuộc họp:", "Meeting Secretary:")}{" "}
                         <strong className="text-foreground">{secretaryName}</strong>
                       </span>
                     ) : (
                       <span className="text-amber-600 dark:text-amber-400 border-l border-border pl-2 font-medium">
-                        Cuộc họp này chưa có Thư ký
+                        {tr("Cuộc họp này chưa có Thư ký", "This meeting has no Secretary yet")}
                       </span>
                     )}
                   </div>
@@ -464,7 +479,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                         className="h-8 text-xs font-semibold rounded-xl border-amber-500/30 hover:bg-amber-500/10 text-amber-900 dark:text-amber-200"
                       >
                         <FileSignature className="mr-1.5 size-3.5" />
-                        Phân công Thư ký cuộc họp
+                        {tr("Phân công Thư ký cuộc họp", "Assign Meeting Secretary")}
                       </Button>
                     </div>
                   )}
@@ -515,13 +530,19 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
 
               <h3 className="text-base font-bold text-foreground">
                 {!canUpload
-                  ? "Quyền tải lên bị khóa (Chỉ Secretary)"
-                  : "Kéo & thả file ghi âm cuộc họp tại đây"}
+                  ? tr("Quyền tải lên bị khóa (Chỉ Secretary)", "Upload Restricted (Secretary Only)")
+                  : tr("Kéo & thả file ghi âm cuộc họp tại đây", "Drag & drop meeting recording file here")}
               </h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
                 {!canUpload
-                  ? "Vui lòng đăng nhập với tài khoản Thư ký (Secretary) hoặc phân công Thư ký để tải file ghi âm."
-                  : "Hỗ trợ định dạng MP3, WAV, M4A, FLAC, MP4 (Hỗ trợ file dung lượng lớn >800MB, không giới hạn timeout)"}
+                  ? tr(
+                      "Vui lòng đăng nhập với tài khoản Thư ký (Secretary) hoặc phân công Thư ký để tải file ghi âm.",
+                      "Please sign in with a Secretary account or assign a Secretary to upload the recording."
+                    )
+                  : tr(
+                      "Hỗ trợ định dạng MP3, WAV, M4A, FLAC, MP4 (Hỗ trợ file dung lượng lớn >800MB, không giới hạn timeout)",
+                      "Supports MP3, WAV, M4A, FLAC, MP4 (Supports large files >800MB, no timeout limit)"
+                    )}
               </p>
 
               <div className="flex items-center gap-2 mt-5 max-w-full">
@@ -531,7 +552,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   onClick={() => {
                     if (!canUpload) {
                       toast.error(
-                        "Chỉ Thư ký cuộc họp (Secretary) mới có quyền tải lên file ghi âm!"
+                        tr(
+                          "Chỉ Thư ký cuộc họp (Secretary) mới có quyền tải lên file ghi âm!",
+                          "Only the Meeting Secretary has permission to upload recording files!"
+                        )
                       );
                       return;
                     }
@@ -550,10 +574,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   )}
                   <span className="truncate max-w-[240px] sm:max-w-xs">
                     {!canUpload
-                      ? "Khóa tải lên (Cần vai trò Secretary)"
+                      ? tr("Khóa tải lên (Cần vai trò Secretary)", "Upload Locked (Requires Secretary Role)")
                       : formData.audioFile
-                      ? `Đã chọn: ${formData.audioFile.name} (${formData.audioFile.size})`
-                      : "Duyệt file từ máy tính"}
+                      ? `${tr("Đã chọn:", "Selected:")} ${formData.audioFile.name} (${formData.audioFile.size})`
+                      : tr("Duyệt file từ máy tính", "Browse from computer")}
                   </span>
                 </Button>
                 {formData.audioFile && canUpload && (
@@ -568,7 +592,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                       if (fileInputRef.current) fileInputRef.current.value = "";
                     }}
                     className="size-10 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/50 shrink-0"
-                    title="Hủy chọn file"
+                    title={tr("Hủy chọn file", "Deselect file")}
                   >
                     <X className="size-4" />
                   </Button>
@@ -586,10 +610,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-xs text-foreground truncate">
-                        Đang tải lên: {formData.audioFile?.name || "Bản ghi âm"}
+                        {tr("Đang tải lên:", "Uploading:")} {formData.audioFile?.name || tr("Bản ghi âm", "Recording")}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        Dung lượng: {formData.audioFile?.size || "Đang xử lý..."}
+                        {tr("Dung lượng:", "Size:")} {formData.audioFile?.size || tr("Đang xử lý...", "Processing...")}
                       </p>
                     </div>
                   </div>
@@ -613,11 +637,11 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="size-2 rounded-full bg-blue-600 animate-ping shrink-0" />
                     <span className="text-xs text-foreground font-medium truncate">
-                      {uploadMessage || "Hệ thống đang chuẩn bị xử lý file..."}
+                      {uploadMessage || tr("Hệ thống đang chuẩn bị xử lý file...", "Preparing file for processing...")}
                     </span>
                   </div>
                   {uploadStage && (() => {
-                    const badge = getStageBadge(uploadStage);
+                    const badge = getStageBadge(uploadStage, tr);
                     return badge ? (
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${badge.color}`}>
                         {badge.label}
@@ -636,17 +660,20 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-sm font-bold text-foreground">
-                  Thành viên tham gia ({formData.selectedParticipantIds.length} người)
+                  {tr("Thành viên tham gia", "Participants")} ({formData.selectedParticipantIds.length} {tr("người", "selected")})
                 </h4>
                 {missingVoiceParticipants.length > 0 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25">
                     <AlertTriangle className="size-3" />
-                    {missingVoiceParticipants.length} người chưa có mẫu giọng
+                    {missingVoiceParticipants.length} {tr("người chưa có mẫu giọng", "missing voice profile")}
                   </span>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                AI sẽ dùng mẫu giọng nói (Voice Profile) để tự động định danh người phát biểu.
+                {tr(
+                  "AI sẽ dùng mẫu giọng nói (Voice Profile) để tự động định danh người phát biểu.",
+                  "AI will use Voice Profiles to automatically identify speakers."
+                )}
               </p>
             </div>
 
@@ -657,10 +684,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 size="sm"
                 onClick={handleDeselectMissingVoiceUsers}
                 className="h-7 px-2.5 text-[11px] font-semibold rounded-lg text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100/50 dark:hover:bg-amber-950/50 shrink-0 self-start sm:self-auto"
-                title="Bỏ chọn nhanh những người chưa có mẫu giọng để có thể tải lên ngay"
+                title={tr("Bỏ chọn nhanh những người chưa có mẫu giọng để có thể tải lên ngay", "Quickly deselect members without voice samples to upload immediately")}
               >
                 <UserX className="size-3 mr-1" />
-                Bỏ chọn người thiếu giọng
+                {tr("Bỏ chọn người thiếu giọng", "Deselect missing voice")}
               </Button>
             )}
           </div>
@@ -672,7 +699,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               type="text"
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
-              placeholder="Tìm theo tên hoặc email..."
+              placeholder={tr("Tìm theo tên hoặc email...", "Search by name or email...")}
               className="w-full pl-9 pr-4 py-2 bg-muted/30 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
             />
           </div>
@@ -681,7 +708,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
             {filteredParticipants.length === 0 ? (
               <div className="col-span-full py-8 text-center text-xs text-muted-foreground border border-dashed border-border/80 rounded-2xl">
-                Không tìm thấy thành viên phù hợp
+                {tr("Không tìm thấy thành viên phù hợp", "No matching participants found")}
               </div>
             ) : (
               filteredParticipants.map((member) => {
@@ -739,12 +766,12 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                           {hasVoice ? (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                               <Mic className="size-2.5" />
-                              Có mẫu giọng
+                              {tr("Có mẫu giọng", "Voice ready")}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
                               <MicOff className="size-2.5" />
-                              Chưa có mẫu giọng
+                              {tr("Chưa có mẫu giọng", "No voice sample")}
                             </span>
                           )}
                         </div>
@@ -778,14 +805,17 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-amber-900 dark:text-amber-200">
-                    Cảnh báo: {missingVoiceParticipants.length} người được chọn chưa có hồ sơ giọng nói (Voice Profile)
+                    {tr(
+                      `Cảnh báo: ${missingVoiceParticipants.length} người được chọn chưa có hồ sơ giọng nói (Voice Profile)`,
+                      `Warning: ${missingVoiceParticipants.length} selected participant(s) do not have a Voice Profile`
+                    )}
                   </p>
                   <p className="text-[11px] text-amber-800/90 dark:text-amber-300/80 mt-0.5 leading-relaxed">
-                    AI không thể phân tách người nói nếu thành viên chưa có mẫu giọng:{" "}
+                    {tr("AI không thể phân tách người nói nếu thành viên chưa có mẫu giọng:", "AI cannot identify speakers if participants lack a voice sample:")}{" "}
                     <strong className="text-amber-900 dark:text-amber-100">
                       {missingVoiceParticipants.map((p) => p.name).join(", ")}
                     </strong>
-                    . Vui lòng tạo mẫu giọng cho họ hoặc bỏ chọn trước khi tải bản ghi.
+                    {tr(". Vui lòng tạo mẫu giọng cho họ hoặc bỏ chọn trước khi tải bản ghi.", ". Please create voice samples for them or deselect them before uploading.")}
                   </p>
                 </div>
               </div>
@@ -798,7 +828,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   className="h-7 px-2.5 text-[11px] font-semibold rounded-lg bg-amber-100/70 dark:bg-amber-900/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 shadow-2xs"
                 >
                   <UserX className="size-3 mr-1" />
-                  Bỏ chọn {missingVoiceParticipants.length} người này
+                  {tr(`Bỏ chọn ${missingVoiceParticipants.length} người này`, `Deselect ${missingVoiceParticipants.length} participant(s)`)}
                 </Button>
                 <a
                   href="/voice-samples/upload"
@@ -806,7 +836,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline px-2"
                 >
-                  <span>Tới trang tạo mẫu giọng nói</span>
+                  <span>{tr("Tới trang tạo mẫu giọng nói", "Go to Voice Sample Upload")}</span>
                   <ExternalLink className="size-3" />
                 </a>
               </div>
@@ -819,14 +849,14 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
       <div className="lg:col-span-5">
         <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-5">
           <h3 className="text-base font-bold text-foreground">
-            Thông Tin Cuộc Họp
+            {tr("Thông Tin Cuộc Họp", "Meeting Information")}
           </h3>
 
           <div className="space-y-4">
             {/* Tiêu đề cuộc họp */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground">
-                Tiêu đề cuộc họp
+                {tr("Tiêu đề cuộc họp", "Meeting Title")}
               </label>
               <input
                 type="text"
@@ -834,7 +864,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, title: e.target.value }))
                 }
-                placeholder="Nhập tiêu đề cuộc họp..."
+                placeholder={tr("Nhập tiêu đề cuộc họp...", "Enter meeting title...")}
                 className="w-full px-3.5 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               />
             </div>
@@ -842,7 +872,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             {/* Không gian làm việc (Workspace) */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground">
-                Không gian làm việc (Workspace)
+                {tr("Không gian làm việc (Workspace)", "Workspace")}
               </label>
               <div className="relative flex items-center">
                 <select
@@ -867,7 +897,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               {/* Ngày diễn ra */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground">
-                  Ngày diễn ra
+                  {tr("Ngày diễn ra", "Date")}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -885,7 +915,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               {/* Giờ bắt đầu */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground">
-                  Giờ bắt đầu
+                  {tr("Giờ bắt đầu", "Start Time")}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -907,7 +937,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             {/* Mô tả mục tiêu */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground">
-                Mô tả mục tiêu
+                {tr("Mô tả mục tiêu", "Objectives / Description")}
               </label>
               <textarea
                 rows={3}
@@ -918,7 +948,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     description: e.target.value,
                   }))
                 }
-                placeholder="Nhập mục tiêu cuộc họp..."
+                placeholder={tr("Nhập mục tiêu cuộc họp...", "Enter meeting objectives...")}
                 className="w-full p-3 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none"
               />
             </div>
@@ -932,7 +962,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 onClick={onGoToStep2}
                 className="w-full h-11 font-bold text-xs sm:text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer active:scale-[0.99] transition-all"
               >
-                <span>Chuyển sang bước Phân tích AI</span>
+                <span>{tr("Chuyển sang bước Phân tích AI", "Proceed to AI Analysis")}</span>
                 <ArrowRight className="size-4" />
               </Button>
             ) : (
@@ -957,12 +987,12 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 )}
                 <span>
                   {!canUpload
-                    ? "Chờ Thư ký tải lên bản ghi âm"
+                    ? tr("Chờ Thư ký tải lên bản ghi âm", "Waiting for Secretary to Upload")
                     : isUploading
-                    ? `Đang tải bản ghi (${uploadProgress ?? 0}%)...`
+                    ? `${tr("Đang tải bản ghi", "Uploading recording")} (${uploadProgress ?? 0}%)...`
                     : missingVoiceParticipants.length > 0
-                    ? `Cần bổ sung ${missingVoiceParticipants.length} mẫu giọng nói`
-                    : "Tải bản ghi & Bắt đầu xử lý AI"}
+                    ? tr(`Cần bổ sung ${missingVoiceParticipants.length} mẫu giọng nói`, `Requires ${missingVoiceParticipants.length} voice sample(s)`)
+                    : tr("Tải bản ghi & Bắt đầu xử lý AI", "Upload Recording & Start AI Processing")}
                 </span>
                 {canUpload && !isUploading && <ArrowRight className="size-4" />}
               </Button>
@@ -982,10 +1012,13 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                 <AlertTriangle className="size-4.5" />
               </div>
-              Chưa đủ điều kiện tải lên bản ghi
+              {tr("Chưa đủ điều kiện tải lên bản ghi", "Missing Voice Profiles")}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-              Hệ thống AI yêu cầu tất cả người tham gia được chọn phải có mẫu giọng nói (Voice Profile) để phân tách và định danh người nói. Các thành viên sau chưa có mẫu giọng:
+              {tr(
+                "Hệ thống AI yêu cầu tất cả người tham gia được chọn phải có mẫu giọng nói (Voice Profile) để phân tách và định danh người nói. Các thành viên sau chưa có mẫu giọng:",
+                "The AI system requires all selected participants to have a Voice Profile for speaker diarization and identification. The following members do not have a voice sample:"
+              )}
             </DialogDescription>
           </DialogHeader>
 
@@ -1012,7 +1045,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 </div>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25 shrink-0">
                   <MicOff className="size-2.5" />
-                  Chưa có mẫu giọng
+                  {tr("Chưa có mẫu giọng", "No voice sample")}
                 </span>
               </div>
             ))}
@@ -1026,7 +1059,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               onClick={() => setShowMissingVoiceModal(false)}
               className="text-xs font-semibold rounded-xl"
             >
-              Đóng & Kiểm tra lại
+              {tr("Đóng & Kiểm tra lại", "Close & Review")}
             </Button>
             <Button
               type="button"
@@ -1035,7 +1068,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               className="text-xs font-semibold rounded-xl bg-amber-600 hover:bg-amber-700 text-white gap-1.5 shadow-xs"
             >
               <UserX className="size-3.5" />
-              Bỏ chọn {missingVoiceParticipants.length} người này để tiếp tục
+              {tr(`Bỏ chọn ${missingVoiceParticipants.length} người này để tiếp tục`, `Deselect ${missingVoiceParticipants.length} participant(s) to continue`)}
             </Button>
           </DialogFooter>
         </DialogContent>

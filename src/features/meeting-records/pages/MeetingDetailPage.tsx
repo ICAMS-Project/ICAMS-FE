@@ -28,6 +28,7 @@ import {
   useMeetingMinutes,
   useMyMeetingMinutes,
 } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
+import { useTranslation } from "@/shared/i18n";
 import { toast } from "sonner";
 
 const PRIORITY_MAP: Record<string, number> = {
@@ -98,6 +99,7 @@ const getParticipantsList = (
 };
 
 export default function MeetingDetailPage() {
+  const { tr } = useTranslation();
   const { meetingId, id, workspaceId } = useParams<{
     meetingId?: string;
     id?: string;
@@ -588,15 +590,18 @@ export default function MeetingDetailPage() {
           >
             <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
             <span>
-              Quay lại Không gian làm việc
+              {tr("Quay lại Không gian làm việc", "Back to Workspace")}
               {formData.workspaceName ? ` (${formData.workspaceName})` : ""}
             </span>
           </Link>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {formData.title || "Chi Tiết Cuộc Họp"}
+            {formData.title || tr("Chi Tiết Cuộc Họp", "Meeting Details")}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Quy trình 3 bước xử lý: Tải file ghi âm • Phân tích AI sinh trắc học • Thẩm định và duyệt biên bản.
+            {tr(
+              "Quy trình 3 bước xử lý: Tải file ghi âm • Phân tích AI sinh trắc học • Thẩm định và duyệt biên bản.",
+              "3-step workflow: Upload audio recording • Biometric AI analysis • Review & approve minutes."
+            )}
           </p>
         </div>
 
@@ -611,12 +616,12 @@ export default function MeetingDetailPage() {
                   : "bg-muted text-muted-foreground border-border"
               }`}
             >
-              <span>Vai trò: {currentUserMeetingRole}</span>
-              {isUserSecretary && <span>(Được quyền Up)</span>}
+              <span>{tr("Vai trò:", "Role:")} {currentUserMeetingRole}</span>
+              {isUserSecretary && <span>{tr("(Được quyền Up)", "(Can Upload)")}</span>}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">
-              Chưa tham gia cuộc họp
+              {tr("Chưa tham gia cuộc họp", "Not in meeting")}
             </span>
           )}
 
@@ -625,10 +630,10 @@ export default function MeetingDetailPage() {
             size="sm"
             onClick={() => setIsManageUsersOpen(true)}
             className="text-xs font-semibold rounded-xl gap-1.5"
-            title="Quản lý thành viên & phân công Thư ký"
+            title={tr("Quản lý thành viên & phân công Thư ký", "Manage participants & assign Secretary")}
           >
             <UserPlus className="size-3.5" />
-            <span>Thành viên</span>
+            <span>{tr("Thành viên", "Participants")}</span>
           </Button>
 
           <Button
@@ -637,7 +642,7 @@ export default function MeetingDetailPage() {
             onClick={() => navigate(backUrl)}
             className="text-xs font-semibold rounded-xl"
           >
-            Hủy thao tác
+            {tr("Hủy thao tác", "Cancel")}
           </Button>
         </div>
       </div>
@@ -654,7 +659,7 @@ export default function MeetingDetailPage() {
       {isLoading && (
         <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-6 animate-spin text-primary" />
-          <span>Đang tải thông tin cuộc họp...</span>
+          <span>{tr("Đang tải thông tin cuộc họp...", "Loading meeting details...")}</span>
         </div>
       )}
 

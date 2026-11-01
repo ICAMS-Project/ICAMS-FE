@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/ui/button";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useDeleteWorkspace } from "../hooks";
 import type { Workspace } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 interface DeleteWorkspaceModalProps {
   workspace: Workspace | null;
@@ -21,6 +22,7 @@ export function DeleteWorkspaceModal({
   open,
   onOpenChange,
 }: DeleteWorkspaceModalProps) {
+  const { tr } = useTranslation();
   const deleteMutation = useDeleteWorkspace({
     onSuccess: () => {
       onOpenChange(false);
@@ -43,25 +45,44 @@ export function DeleteWorkspaceModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-destructive/10 text-destructive border border-destructive/20">
               <AlertTriangle className="size-4" />
             </div>
-            {isCurrentlyActive ? "Tạm ngưng Không gian làm việc" : "Kích hoạt lại Không gian làm việc"}
+            {isCurrentlyActive
+              ? tr("Tạm ngưng Không gian làm việc", "Pause Workspace")
+              : tr("Kích hoạt lại Không gian làm việc", "Reactivate Workspace")}
           </DialogTitle>
           <DialogDescription className="text-xs pt-1">
             {isCurrentlyActive ? (
               <>
-                Bạn có chắc chắn muốn chuyển trạng thái không gian làm việc{" "}
+                {tr(
+                  "Bạn có chắc chắn muốn chuyển trạng thái không gian làm việc",
+                  "Are you sure you want to change the status of workspace"
+                )}{" "}
                 <span className="font-semibold text-foreground">
                   "{workspace.name}"
                 </span>{" "}
-                sang <span className="font-semibold text-destructive">Tạm ngưng (Inactive)</span>?
-                Thành viên sẽ tạm thời không thể tạo hoặc tham gia các phiên họp mới.
+                {tr("sang", "to")}{" "}
+                <span className="font-semibold text-destructive">
+                  {tr("Tạm ngưng (Inactive)", "Paused (Inactive)")}
+                </span>
+                ?{" "}
+                {tr(
+                  "Thành viên sẽ tạm thời không thể tạo hoặc tham gia các phiên họp mới.",
+                  "Members will temporarily be unable to create or join new meeting sessions."
+                )}
               </>
             ) : (
               <>
-                Bạn có muốn kích hoạt lại không gian làm việc{" "}
+                {tr(
+                  "Bạn có muốn kích hoạt lại không gian làm việc",
+                  "Do you want to reactivate workspace"
+                )}{" "}
                 <span className="font-semibold text-foreground">
                   "{workspace.name}"
                 </span>{" "}
-                sang trạng thái <span className="font-semibold text-emerald-600">Hoạt động (Active)</span>?
+                {tr("sang trạng thái", "to")}{" "}
+                <span className="font-semibold text-emerald-600">
+                  {tr("Hoạt động (Active)", "Active")}
+                </span>
+                ?
               </>
             )}
           </DialogDescription>
@@ -75,7 +96,7 @@ export function DeleteWorkspaceModal({
             onClick={() => onOpenChange(false)}
             disabled={deleteMutation.isPending}
           >
-            Hủy
+            {tr("Hủy", "Cancel")}
           </Button>
           <Button
             type="button"
@@ -87,12 +108,12 @@ export function DeleteWorkspaceModal({
             {deleteMutation.isPending ? (
               <>
                 <Loader2 className="mr-2 size-3.5 animate-spin" />
-                Đang xử lý...
+                {tr("Đang xử lý...", "Processing...")}
               </>
             ) : isCurrentlyActive ? (
-              "Xác nhận tạm ngưng"
+              tr("Xác nhận tạm ngưng", "Confirm Pause")
             ) : (
-              "Kích hoạt lại"
+              tr("Kích hoạt lại", "Reactivate")
             )}
           </Button>
         </div>

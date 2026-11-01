@@ -31,7 +31,7 @@ import { useTranslation } from "@/shared/i18n";
 import { isSystemAdmin } from "@/shared/utils/role";
 
 const Header = () => {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const logoutMutation = useLogoutMutation();
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
@@ -41,11 +41,11 @@ const Header = () => {
   const roleName =
     typeof currentUser?.role === "object"
       ? currentUser.role.name
-      : (currentUser?.role || role || "Thành viên");
+      : (currentUser?.role || role || tr("Thành viên", "Member"));
 
   const isAdmin = isSystemAdmin(currentUser?.role || role);
 
-  const displayName = currentUser?.fullName || currentUser?.email || "Người dùng";
+  const displayName = currentUser?.fullName || currentUser?.email || tr("Người dùng", "User");
   const initials = currentUser?.fullName
     ? currentUser.fullName
         .trim()

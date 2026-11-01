@@ -14,12 +14,14 @@ import { updateUserSchema, type UpdateUserFormData } from "../schema";
 import { useUpdateUser } from "../hooks";
 import type { EditUserModalProps } from "../types";
 import { getRoleDisplayName } from "@/shared/utils/role";
+import { useTranslation } from "@/shared/i18n";
 
 export function EditUserModal({
   user,
   open,
   onOpenChange,
 }: EditUserModalProps) {
+  const { tr } = useTranslation();
   const {
     register,
     handleSubmit,
@@ -78,10 +80,10 @@ export function EditUserModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <Edit3 className="size-4" />
             </div>
-            Cập nhật thông tin người dùng
+            {tr("Cập nhật thông tin người dùng", "Update User Information")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Chỉnh sửa thông tin cá nhân và số điện thoại của tài khoản người dùng.
+            {tr("Chỉnh sửa thông tin cá nhân và số điện thoại của tài khoản người dùng.", "Edit personal details and phone number of the user account.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -90,11 +92,11 @@ export function EditUserModal({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <UserIcon className="size-3.5 text-muted-foreground" />
-              Họ và tên <span className="text-destructive">*</span>
+              {tr("Họ và tên", "Full Name")} <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
-              placeholder="VD: Nguyen Van A"
+              placeholder={tr("VD: Nguyen Van A", "E.g., John Doe")}
               {...register("fullName")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
             />
@@ -128,11 +130,11 @@ export function EditUserModal({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <Phone className="size-3.5 text-muted-foreground" />
-              Số điện thoại
+              {tr("Số điện thoại", "Phone Number")}
             </label>
             <input
               type="tel"
-              placeholder="VD: 0987654321"
+              placeholder={tr("VD: 0987654321", "E.g., 0987654321")}
               {...register("phoneNumber")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background font-mono"
             />
@@ -148,19 +150,19 @@ export function EditUserModal({
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <Shield className="size-3.5 text-primary" />
-                Vai trò tài khoản (Role)
+                {tr("Vai trò tài khoản (Role)", "Account Role")}
               </span>
               <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400 border border-amber-500/20">
                 <Lock className="size-3" />
-                Không thể sửa qua API này
+                {tr("Không thể sửa qua API này", "Read-only here")}
               </span>
             </div>
             <div className="pt-1 flex items-center justify-between">
               <span className="text-xs font-bold text-foreground uppercase tracking-wider">
-                {user ? getRoleDisplayName(user.role) : "Chưa xác định"}
+                {user ? getRoleDisplayName(user.role) : tr("Chưa xác định", "Undefined")}
               </span>
               <span className="text-[11px] text-muted-foreground italic">
-                Sử dụng Quản lý vai trò để phân quyền
+                {tr("Sử dụng Quản lý vai trò để phân quyền", "Use Role Management to assign roles")}
               </span>
             </div>
           </div>
@@ -174,7 +176,7 @@ export function EditUserModal({
               onClick={() => onOpenChange(false)}
               disabled={updateMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -185,10 +187,10 @@ export function EditUserModal({
               {updateMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  Đang lưu...
+                  {tr("Đang lưu...", "Saving...")}
                 </>
               ) : (
-                "Lưu thay đổi"
+                tr("Lưu thay đổi", "Save Changes")
               )}
             </Button>
           </div>

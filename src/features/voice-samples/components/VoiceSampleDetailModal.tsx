@@ -14,7 +14,7 @@ interface VoiceSampleDetailModalProps {
 }
 
 export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalProps) {
-  const { t, language } = useTranslation();
+  const { t, tr, language } = useTranslation();
   const { data: sample, isLoading, error } = useVoiceSampleDetail(id || "");
   const deleteMutation = useDeleteVoiceSample();
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
@@ -51,7 +51,7 @@ export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalPr
             <LoadingSpinner />
           </div>
         ) : error ? (
-          <ErrorState message="Có lỗi xảy ra khi tải thông tin." />
+          <ErrorState message={tr("Có lỗi xảy ra khi tải thông tin.", "An error occurred while loading details.")} />
         ) : sample ? (
           <div className="space-y-6">
             {/* Header info */}
@@ -61,10 +61,10 @@ export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalPr
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="text-lg font-bold text-foreground leading-tight truncate" title={sample.storageObject?.originalFileName}>
-                  {sample.storageObject?.originalFileName || `Mẫu giọng nói #${sample.id}`}
+                  {sample.storageObject?.originalFileName || `${tr("Mẫu giọng nói", "Voice Sample")} #${sample.id}`}
                 </h3>
                 <p className="text-sm text-muted-foreground mb-1.5 truncate">
-                  {sample.user?.fullName || sample.speaker?.fullName || "Người dùng"}
+                  {sample.user?.fullName || sample.speaker?.fullName || tr("Người dùng", "User")}
                 </p>
                 <Badge className={`shadow-none gap-1 px-2 py-0.5 rounded-md border ${
                   sample.sampleStatus?.toLowerCase() === "completed" 
@@ -140,7 +140,7 @@ export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalPr
             ) : (
               <div className="pt-4">
                 <div className="w-full py-2.5 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-xs font-semibold text-amber-700 dark:text-amber-400">
-                  Hồ sơ này đã chuyển sang trạng thái Deleted
+                  {tr("Hồ sơ này đã chuyển sang trạng thái Deleted", "This profile has been marked as Deleted")}
                 </div>
               </div>
             )}

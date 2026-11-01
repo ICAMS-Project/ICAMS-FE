@@ -6,6 +6,7 @@ import { TicketStatusBadge } from "./TicketStatusBadge";
 import { getTicketRecipientMeta } from "../utils";
 import type { TicketRoom, TicketRoomStatus } from "../types";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/shared/i18n";
 
 interface TicketRoomListProps {
   rooms: TicketRoom[];
@@ -17,12 +18,12 @@ interface TicketRoomListProps {
   onStatusFilterChange?: (status?: string) => void;
 }
 
-const STATUS_FILTERS: { label: string; value?: TicketRoomStatus }[] = [
-  { label: "Tất cả", value: undefined },
-  { label: "Mới mở", value: "open" },
-  { label: "Đang xử lý", value: "in_progress" },
-  { label: "Đã giải quyết", value: "resolved" },
-  { label: "Đã đóng", value: "closed" },
+const STATUS_FILTERS: { labelVi: string; labelEn: string; value?: TicketRoomStatus }[] = [
+  { labelVi: "Tất cả", labelEn: "All", value: undefined },
+  { labelVi: "Mới mở", labelEn: "Open", value: "open" },
+  { labelVi: "Đang xử lý", labelEn: "In Progress", value: "in_progress" },
+  { labelVi: "Đã giải quyết", labelEn: "Resolved", value: "resolved" },
+  { labelVi: "Đã đóng", labelEn: "Closed", value: "closed" },
 ];
 
 export function TicketRoomList({
@@ -34,6 +35,7 @@ export function TicketRoomList({
   statusFilter,
   onStatusFilterChange,
 }: TicketRoomListProps) {
+  const { tr, isEnglish } = useTranslation();
   const [searchTerm, setSearchTerm] = useState("");
 
   const filteredRooms = useMemo(() => {
@@ -58,9 +60,9 @@ export function TicketRoomList({
               <MessageSquare className="size-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Hỗ trợ trực tuyến</h2>
+              <h2 className="text-sm font-bold text-foreground">{tr("Hỗ trợ trực tuyến", "Online Support")}</h2>
               <p className="text-[10px] text-muted-foreground">
-                {rooms.length} phòng hỗ trợ
+                {rooms.length} {tr("phòng hỗ trợ", "support rooms")}
               </p>
             </div>
           </div>
@@ -70,7 +72,7 @@ export function TicketRoomList({
             className="h-8 gap-1.5 text-xs font-semibold"
           >
             <Plus className="size-3.5" />
-            Tạo mới
+            {tr("Tạo mới", "New")}
           </Button>
         </div>
 
@@ -78,7 +80,7 @@ export function TicketRoomList({
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
           <Input
-            placeholder="Tìm theo tiêu đề, ID..."
+            placeholder={tr("Tìm theo tiêu đề, ID...", "Search by title, ID...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="h-8 pl-8 text-xs bg-background/80"
@@ -92,7 +94,7 @@ export function TicketRoomList({
             const active = statusFilter === f.value;
             return (
               <button
-                key={f.label}
+                key={f.labelEn}
                 type="button"
                 onClick={() => onStatusFilterChange?.(f.value)}
                 className={cn(
@@ -102,7 +104,7 @@ export function TicketRoomList({
                     : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
-                {f.label}
+                {tr(f.labelVi, f.labelEn)}
               </button>
             );
           })}
@@ -114,16 +116,16 @@ export function TicketRoomList({
         {isLoading ? (
           <div className="flex flex-col items-center justify-center p-8 text-center text-xs text-muted-foreground space-y-2">
             <div className="size-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-            <p>Đang tải danh sách phòng hỗ trợ...</p>
+            <p>{tr("Đang tải danh sách phòng hỗ trợ...", "Loading support rooms...")}</p>
           </div>
         ) : filteredRooms.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-8 text-center text-xs text-muted-foreground space-y-2">
             <MessageSquare className="size-8 text-muted-foreground/40" />
-            <p className="font-medium text-foreground">Không tìm thấy phòng nào</p>
+            <p className="font-medium text-foreground">{tr("Không tìm thấy phòng nào", "No rooms found")}</p>
             <p className="text-[11px]">
               {searchTerm
-                ? "Thử thay đổi từ khóa tìm kiếm"
-                : "Nhấn nút 'Tạo mới' để bắt đầu gửi yêu cầu hỗ trợ."}
+                ? tr("Thử thay đổi từ khóa tìm kiếm", "Try changing your search keyword")
+                : tr("Nhấn nút 'Tạo mới' để bắt đầu gửi yêu cầu hỗ trợ.", "Click 'New' to start a support request.")}
             </p>
           </div>
         ) : (
@@ -132,7 +134,7 @@ export function TicketRoomList({
             const roomId = targetRoom?.id || (targetRoom as any)?._id || String(index);
             const isSelected = selectedRoomId === roomId;
             const formattedDate = targetRoom?.createdAt && !isNaN(new Date(targetRoom.createdAt).getTime())
-              ? new Date(targetRoom.createdAt).toLocaleDateString("vi-VN", {
+              ? new Date(targetRoom.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN", {
                   day: "2-digit",
                   month: "2-digit",
                   hour: "2-digit",
@@ -158,7 +160,7 @@ export function TicketRoomList({
                       isSelected ? "text-primary" : "text-foreground"
                     )}
                   >
-                    {targetRoom?.title || "Phòng hỗ trợ không tiêu đề"}
+                    {targetRoom?.title || tr("Phòng hỗ trợ không tiêu đề", "Untitled support room")}
                   </h3>
                   <TicketStatusBadge
                     status={targetRoom?.status || "open"}
@@ -170,7 +172,7 @@ export function TicketRoomList({
                 <p className="text-[11px] text-muted-foreground line-clamp-2">
                   {room.lastMessage?.content ||
                     room.initialMessage ||
-                    "Nhấn vào để tham gia trao đổi hỗ trợ..."}
+                    tr("Nhấn vào để tham gia trao đổi hỗ trợ...", "Click to join support chat...")}
                 </p>
 
                 {/* Footer of card */}
@@ -185,13 +187,13 @@ export function TicketRoomList({
                       return (
                         <span
                           className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 truncate max-w-[165px]"
-                          title={`${meta.recipientName || "Thành viên"}${
+                          title={`${meta.recipientName || tr("Thành viên", "Member")}${
                             meta.workspaceName ? ` (${meta.workspaceName})` : ""
                           }`}
                         >
                           <Users className="size-3 shrink-0" />
                           <span className="truncate">
-                            {meta.recipientName || "Thành viên"}
+                            {meta.recipientName || tr("Thành viên", "Member")}
                             {meta.workspaceName ? ` • ${meta.workspaceName}` : ""}
                           </span>
                         </span>

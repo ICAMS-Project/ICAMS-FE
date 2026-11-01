@@ -3,8 +3,10 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { TicketChatWindow } from "../components";
 import { useTicketRoomDetail, useTicketSocket } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 
 export default function TicketDetailPage() {
+  const { tr } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -17,7 +19,7 @@ export default function TicketDetailPage() {
     return (
       <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)] text-xs text-muted-foreground space-y-2">
         <div className="size-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-        <p>Đang tải thông tin phòng hỗ trợ...</p>
+        <p>{tr("Đang tải thông tin phòng hỗ trợ...", "Loading support room details...")}</p>
       </div>
     );
   }
@@ -26,7 +28,7 @@ export default function TicketDetailPage() {
     return (
       <div className="flex flex-col items-center justify-center h-[calc(100vh-4rem)] text-center p-8 space-y-3">
         <p className="text-sm font-bold text-destructive">
-          Không tìm thấy phòng hỗ trợ hoặc bạn không có quyền truy cập
+          {tr("Không tìm thấy phòng hỗ trợ hoặc bạn không có quyền truy cập", "Support room not found or you do not have permission to access")}
         </p>
         <Button
           variant="outline"
@@ -35,7 +37,7 @@ export default function TicketDetailPage() {
           className="gap-1.5 text-xs"
         >
           <ArrowLeft className="size-3.5" />
-          Quay lại
+          {tr("Quay lại", "Go Back")}
         </Button>
       </div>
     );
@@ -51,7 +53,7 @@ export default function TicketDetailPage() {
           className="gap-1.5 text-xs font-semibold"
         >
           <ArrowLeft className="size-4" />
-          Quay lại danh sách
+          {tr("Quay lại danh sách", "Back to list")}
         </Button>
       </div>
       <div className="flex-1 min-h-0">

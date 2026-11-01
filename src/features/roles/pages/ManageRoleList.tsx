@@ -31,8 +31,10 @@ import {
   AssignRoleModal,
 } from "../components";
 import type { Role } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export default function ManageRoleList() {
+  const { tr } = useTranslation();
   const {
     data: rolesData,
     isLoading,
@@ -94,7 +96,7 @@ export default function ManageRoleList() {
     e.stopPropagation();
     navigator.clipboard.writeText(id);
     setCopiedId(id);
-    toast.success("Đã sao chép mã vai trò!");
+    toast.success(tr("Đã sao chép mã vai trò!", "Role ID copied!"));
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -139,16 +141,16 @@ export default function ManageRoleList() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                  Quản lý Vai trò
+                  {tr("Quản lý Vai trò", "Role Management")}
                 </h1>
                 {!isLoading && (
                   <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary border border-primary/20">
-                    {totalRoles} vai trò
+                    {totalRoles} {tr("vai trò", "roles")}
                   </span>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Quản lý các vai trò phân quyền (System Admin, Customer, Manager...) trong toàn hệ thống.
+                {tr("Quản lý các vai trò phân quyền (System Admin, Customer, Manager...) trong toàn hệ thống.", "Manage authorization roles (System Admin, Customer, Manager...) across the system.")}
               </p>
             </div>
           </div>
@@ -161,12 +163,12 @@ export default function ManageRoleList() {
             onClick={() => refetch()}
             disabled={isFetching}
             className="text-xs h-9 gap-1.5"
-            title="Làm mới danh sách"
+            title={tr("Làm mới danh sách", "Refresh list")}
           >
             <RefreshCw
               className={`size-3.5 ${isFetching ? "animate-spin text-primary" : "text-muted-foreground"}`}
             />
-            <span className="hidden sm:inline">Làm mới</span>
+            <span className="hidden sm:inline">{tr("Làm mới", "Refresh")}</span>
           </Button>
 
           <Button
@@ -176,7 +178,7 @@ export default function ManageRoleList() {
             className="text-xs h-9 shadow-sm gap-1.5 border-primary/20 hover:bg-primary/5 text-foreground"
           >
             <UserCheck className="size-3.5 text-primary" />
-            Gán vai trò cho người dùng
+            {tr("Gán vai trò cho người dùng", "Assign Role to User")}
           </Button>
 
           <Button
@@ -185,7 +187,7 @@ export default function ManageRoleList() {
             className="text-xs h-9 shadow-sm gap-1.5"
           >
             <ShieldPlus className="size-3.5" />
-            Tạo vai trò mới
+            {tr("Tạo vai trò mới", "Create New Role")}
           </Button>
         </div>
       </div>
@@ -194,36 +196,36 @@ export default function ManageRoleList() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-medium">Tổng vai trò</span>
+            <span className="text-xs font-medium">{tr("Tổng vai trò", "Total Roles")}</span>
             <Shield className="size-4 text-primary" />
           </div>
           <p className="text-2xl font-bold text-foreground">{totalRoles}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Đã định nghĩa</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">{tr("Đã định nghĩa", "Defined")}</p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-medium">Đang hoạt động</span>
+            <span className="text-xs font-medium">{tr("Đang hoạt động", "Active")}</span>
             <CheckCircle2 className="size-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {activeRoles}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Hiệu lực hệ thống</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">{tr("Hiệu lực hệ thống", "System active")}</p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-medium">Đã vô hiệu hóa</span>
+            <span className="text-xs font-medium">{tr("Đã vô hiệu hóa", "Disabled")}</span>
             <XCircle className="size-4 text-destructive" />
           </div>
           <p className="text-2xl font-bold text-destructive">{inactiveRoles}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Tạm ngưng sử dụng</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">{tr("Tạm ngưng sử dụng", "Suspended")}</p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
-            <span className="text-xs font-medium">Quyền Quản trị</span>
+            <span className="text-xs font-medium">{tr("Quyền Quản trị", "Admin Roles")}</span>
             <ShieldCheck className="size-4 text-primary" />
           </div>
           <p className="text-2xl font-bold text-primary">{systemRoles}</p>
@@ -239,7 +241,7 @@ export default function ManageRoleList() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm theo tên vai trò, mã ID..."
+            placeholder={tr("Tìm theo tên vai trò, mã ID...", "Search by role name, ID...")}
             className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-4 text-xs outline-none focus:border-primary focus:bg-background focus:ring-1 focus:ring-ring"
           />
         </div>
@@ -250,9 +252,9 @@ export default function ManageRoleList() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
           >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang hoạt động (active)</option>
-            <option value="INACTIVE">Đã vô hiệu hóa (inactive)</option>
+            <option value="ALL">{tr("Tất cả trạng thái", "All Statuses")}</option>
+            <option value="ACTIVE">{tr("Đang hoạt động (active)", "Active")}</option>
+            <option value="INACTIVE">{tr("Đã vô hiệu hóa (inactive)", "Disabled")}</option>
           </select>
 
           {(searchTerm || statusFilter !== "ALL") && (
@@ -265,7 +267,7 @@ export default function ManageRoleList() {
               }}
               className="text-xs h-9 text-muted-foreground hover:text-foreground"
             >
-              Đặt lại
+              {tr("Đặt lại", "Reset")}
             </Button>
           )}
         </div>
@@ -276,27 +278,27 @@ export default function ManageRoleList() {
         <div className="rounded-2xl border border-border bg-card p-12 text-center shadow-sm">
           <LoadingSpinner />
           <p className="mt-3 text-xs text-muted-foreground">
-            Đang tải danh sách vai trò từ hệ thống...
+            {tr("Đang tải danh sách vai trò từ hệ thống...", "Loading roles from system...")}
           </p>
         </div>
       ) : isError ? (
         <ErrorState
-          title="Không thể tải danh sách vai trò"
+          title={tr("Không thể tải danh sách vai trò", "Failed to load roles")}
           message={
             error instanceof Error
               ? error.message
-              : "Đã có lỗi xảy ra khi kết nối máy chủ. Vui lòng thử lại."
+              : tr("Đã có lỗi xảy ra khi kết nối máy chủ. Vui lòng thử lại.", "An error occurred while connecting to the server. Please try again.")
           }
           onRetry={() => refetch()}
         />
       ) : filteredRoles.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card shadow-sm p-8 text-center">
           <EmptyState
-            title="Không tìm thấy vai trò"
+            title={tr("Không tìm thấy vai trò", "No roles found")}
             description={
               searchTerm || statusFilter !== "ALL"
-                ? "Không có vai trò nào khớp với bộ lọc tìm kiếm hiện tại."
-                : "Chưa có dữ liệu vai trò trong hệ thống."
+                ? tr("Không có vai trò nào khớp với bộ lọc tìm kiếm hiện tại.", "No roles match the current search filters.")
+                : tr("Chưa có dữ liệu vai trò trong hệ thống.", "No role data in the system yet.")
             }
           />
           {(searchTerm || statusFilter !== "ALL") && (
@@ -309,7 +311,7 @@ export default function ManageRoleList() {
               }}
               className="mt-4 text-xs rounded-xl"
             >
-              Xóa bộ lọc
+              {tr("Xóa bộ lọc", "Clear filters")}
             </Button>
           )}
         </div>
@@ -320,11 +322,11 @@ export default function ManageRoleList() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground font-semibold">
-                  <th className="p-4">Vai trò (Role)</th>
-                  <th className="p-4">Mã định danh (ID)</th>
-                  <th className="p-4">Phân loại</th>
-                  <th className="p-4">Trạng thái</th>
-                  <th className="p-4 text-right">Thao tác</th>
+                  <th className="p-4">{tr("Vai trò (Role)", "Role")}</th>
+                  <th className="p-4">{tr("Mã định danh (ID)", "Role ID")}</th>
+                  <th className="p-4">{tr("Phân loại", "Category")}</th>
+                  <th className="p-4">{tr("Trạng thái", "Status")}</th>
+                  <th className="p-4 text-right">{tr("Thao tác", "Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -342,7 +344,7 @@ export default function ManageRoleList() {
                         <div
                           onClick={() => handleOpenDetail(role)}
                           className="flex items-center gap-3 cursor-pointer group/item"
-                          title="Nhấn để xem chi tiết vai trò"
+                          title={tr("Nhấn để xem chi tiết vai trò", "Click to view role details")}
                         >
                           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20 transition-transform group-hover/item:scale-105">
                             {isSystemAdminRole ? (
@@ -356,14 +358,14 @@ export default function ManageRoleList() {
                               <span>{role.name}</span>
                               {isSystemAdminRole && (
                                 <span className="rounded bg-primary/10 px-1.5 py-0.2 text-[9px] font-bold text-primary border border-primary/20">
-                                  Hệ thống
+                                  {tr("Hệ thống", "System")}
                                 </span>
                               )}
                             </div>
                             <span className="text-[11px] text-muted-foreground">
                               {isSystemAdminRole
-                                ? "Quyền quản trị toàn diện"
-                                : "Người dùng / Nghiệp vụ"}
+                                ? tr("Quyền quản trị toàn diện", "Full administrative privileges")
+                                : tr("Người dùng / Nghiệp vụ", "User / Business role")}
                             </span>
                           </div>
                         </div>
@@ -378,7 +380,7 @@ export default function ManageRoleList() {
                           <button
                             onClick={(e) => handleCopyId(e, role.id)}
                             className="p-1 rounded-md hover:bg-muted hover:text-foreground text-muted-foreground/70 transition-colors"
-                            title="Sao chép ID"
+                            title={tr("Sao chép ID", "Copy ID")}
                           >
                             {copiedId === role.id ? (
                               <Check className="size-3 text-emerald-500" />
@@ -413,7 +415,7 @@ export default function ManageRoleList() {
                               isActive ? "bg-emerald-500 animate-pulse" : "bg-destructive"
                             }`}
                           />
-                          {isActive ? "Đang hoạt động" : "Đã vô hiệu hóa"}
+                          {isActive ? tr("Đang hoạt động", "Active") : tr("Đã vô hiệu hóa", "Disabled")}
                         </span>
                       </td>
 
@@ -425,7 +427,7 @@ export default function ManageRoleList() {
                             size="sm"
                             onClick={() => handleOpenDetail(role)}
                             className="size-8 p-0 text-muted-foreground hover:text-foreground hover:bg-muted"
-                            title="Xem chi tiết"
+                            title={tr("Xem chi tiết", "View details")}
                           >
                             <Eye className="size-4" />
                           </Button>
@@ -435,7 +437,7 @@ export default function ManageRoleList() {
                             size="sm"
                             onClick={() => handleOpenAssign(role.id)}
                             className="size-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                            title="Gán vai trò này cho người dùng"
+                            title={tr("Gán vai trò này cho người dùng", "Assign this role to user")}
                           >
                             <UserCheck className="size-4" />
                           </Button>
@@ -445,7 +447,7 @@ export default function ManageRoleList() {
                             size="sm"
                             onClick={() => handleOpenEdit(role)}
                             className="size-8 p-0 text-muted-foreground hover:text-foreground hover:bg-muted"
-                            title="Chỉnh sửa vai trò"
+                            title={tr("Chỉnh sửa vai trò", "Edit role")}
                           >
                             <Edit2 className="size-4" />
                           </Button>
@@ -461,8 +463,8 @@ export default function ManageRoleList() {
                             }`}
                             title={
                               isActive
-                                ? "Vô hiệu hóa vai trò (Soft delete)"
-                                : "Kích hoạt lại vai trò"
+                                ? tr("Vô hiệu hóa vai trò (Soft delete)", "Disable role")
+                                : tr("Kích hoạt lại vai trò", "Reactivate role")
                             }
                           >
                             {isActive ? (

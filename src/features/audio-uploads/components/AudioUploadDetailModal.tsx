@@ -23,6 +23,7 @@ import {
 } from "@/features/audio-upload-speakers/hooks/useAudioUploadSpeakers";
 import { useAudioSegments, useDispatchQueue, useIdentifyAll } from "@/features/audio-segments/hooks/useAudioSegments";
 import { useSendSttAll } from "@/features/transcripts/hooks/useTranscripts";
+import { useTranslation } from "@/shared/i18n";
 
 interface AudioUploadDetailModalProps {
   id: string | number | null;
@@ -30,6 +31,7 @@ interface AudioUploadDetailModalProps {
 }
 
 export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalProps) {
+  const { tr, isEnglish } = useTranslation();
   const [activeTab, setActiveTab] = useState<'info' | 'speakers' | 'segments'>('info');
   const [selectedSpeakerId, setSelectedSpeakerId] = useState<string>("");
   const [deleteSpeakerId, setDeleteSpeakerId] = useState<number | null>(null);
@@ -153,7 +155,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
       <Dialog open={id !== null} onOpenChange={handleOpenChange}>
         <DialogContent className="max-w-4xl w-[95vw]">
           <DialogHeader>
-            <DialogTitle>Chi tiết bản ghi cuộc họp</DialogTitle>
+            <DialogTitle>{tr("Chi tiết bản ghi cuộc họp", "Meeting Recording Details")}</DialogTitle>
           </DialogHeader>
           
           {isLoadingUpload ? (
@@ -162,7 +164,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
             </div>
           ) : errorUpload ? (
             <ErrorState 
-              message="Có lỗi xảy ra khi tải thông tin chi tiết. Vui lòng thử lại sau."
+              message={tr("Có lỗi xảy ra khi tải thông tin chi tiết. Vui lòng thử lại sau.", "An error occurred while loading details. Please try again later.")}
             />
           ) : upload ? (
             <div className="py-2 overflow-x-hidden">
@@ -177,7 +179,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                   onClick={() => setActiveTab('info')}
                 >
                   <Info className="w-4 h-4" />
-                  Thông tin chung
+                  {tr("Thông tin chung", "General Info")}
                 </button>
                 <button
                   className={`flex items-center gap-2 px-4 py-2 border-b-2 font-medium text-sm transition-colors ${
@@ -188,7 +190,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                   onClick={() => setActiveTab('speakers')}
                 >
                   <Users className="w-4 h-4" />
-                  Diễn giả ({assignedSpeakers?.length || 0})
+                  {tr("Diễn giả", "Speakers")} ({assignedSpeakers?.length || 0})
                 </button>
                 <button
                   className={`flex items-center gap-2 px-4 py-2 border-b-2 font-medium text-sm transition-colors ${
@@ -199,7 +201,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                   onClick={() => setActiveTab('segments')}
                 >
                   <FileAudio className="w-4 h-4" />
-                  Kết quả phân tích
+                  {tr("Kết quả phân tích", "Analysis Results")}
                 </button>
               </div>
 
@@ -207,37 +209,37 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
               {activeTab === 'info' && (
                 <div className="space-y-4 text-sm animate-in fade-in slide-in-from-bottom-2 duration-300">
                   <div className="grid grid-cols-3 gap-2 bg-muted/20 p-4 rounded-xl border border-border">
-                    <div className="font-semibold text-muted-foreground">ID Bản ghi</div>
+                    <div className="font-semibold text-muted-foreground">{tr("ID Bản ghi", "Recording ID")}</div>
                     <div className="col-span-2 text-foreground font-medium">{upload.id}</div>
 
-                    <div className="font-semibold text-muted-foreground">Trạng thái xử lý</div>
+                    <div className="font-semibold text-muted-foreground">{tr("Trạng thái xử lý", "Processing Status")}</div>
                     <div className="col-span-2">
                       <Badge variant={upload.processingStatus === "COMPLETED" ? "default" : "outline"}>
                         {upload.processingStatus}
                       </Badge>
                     </div>
 
-                    <div className="font-semibold text-muted-foreground">Tên file</div>
+                    <div className="font-semibold text-muted-foreground">{tr("Tên file", "File Name")}</div>
                     <div className="col-span-2 break-words text-foreground font-medium">
                       {upload.storageObject?.originalFileName}
                     </div>
 
-                    <div className="font-semibold text-muted-foreground">Định dạng</div>
+                    <div className="font-semibold text-muted-foreground">{tr("Định dạng", "Format")}</div>
                     <div className="col-span-2">
                       {upload.storageObject?.mimeType || "N/A"}
                     </div>
 
-                    <div className="font-semibold text-muted-foreground">Dung lượng</div>
+                    <div className="font-semibold text-muted-foreground">{tr("Dung lượng", "File Size")}</div>
                     <div className="col-span-2">
                       {upload.storageObject?.fileSize ? (Number(upload.storageObject.fileSize) / 1024).toFixed(2) + " KB" : "N/A"}
                     </div>
 
-                    <div className="font-semibold text-muted-foreground">Thời lượng</div>
-                    <div className="col-span-2">{upload.durationSeconds} giây</div>
+                    <div className="font-semibold text-muted-foreground">{tr("Thời lượng", "Duration")}</div>
+                    <div className="col-span-2">{upload.durationSeconds} {tr("giây", "seconds")}</div>
 
-                    <div className="font-semibold text-muted-foreground">Ngày tạo</div>
+                    <div className="font-semibold text-muted-foreground">{tr("Ngày tạo", "Created Date")}</div>
                     <div className="col-span-2">
-                      {upload.uploadedAt ? new Intl.DateTimeFormat('vi-VN', {
+                      {upload.uploadedAt ? new Intl.DateTimeFormat(isEnglish ? 'en-GB' : 'vi-VN', {
                         day: '2-digit',
                         month: '2-digit',
                         year: 'numeric',
@@ -248,7 +250,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                   </div>
 
                   <div className="mt-4 pt-4 border-t border-border">
-                    <p className="font-semibold text-foreground mb-3">Phát bản ghi</p>
+                    <p className="font-semibold text-foreground mb-3">{tr("Phát bản ghi", "Play Recording")}</p>
                     {upload.storageObject?.mimeType?.startsWith("video/") ? (
                       <video controls src={upload.url} className="w-full rounded-xl border border-border shadow-sm" />
                     ) : (
@@ -260,7 +262,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                   <div className="mt-6 pt-4 border-t border-border">
                     <div className="flex items-center gap-2 mb-3">
                       <Activity className="w-4 h-4 text-primary" />
-                      <p className="font-semibold text-foreground">Tiến trình phân tích</p>
+                      <p className="font-semibold text-foreground">{tr("Tiến trình phân tích", "Analysis Steps")}</p>
                     </div>
                     <div
   className="
@@ -289,7 +291,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
     )}
 
     <span>
-      1. Tách đoạn âm thanh
+      {tr("1. Tách đoạn âm thanh", "1. Segment Audio")}
     </span>
   </Button>
 
@@ -312,7 +314,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
     )}
 
     <span>
-      2. Nhận diện người nói
+      {tr("2. Nhận diện người nói", "2. Identify Speakers")}
     </span>
   </Button>
 
@@ -335,7 +337,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
     )}
 
     <span>
-      3. Chuyển văn bản
+      {tr("3. Chuyển văn bản", "3. Speech-to-Text")}
     </span>
   </Button>
 </div>
@@ -353,7 +355,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                       value={selectedSpeakerId}
                       onChange={(e) => setSelectedSpeakerId(e.target.value)}
                     >
-                      <option value="" disabled>-- Chọn người dùng để gán --</option>
+                      <option value="" disabled>{tr("-- Chọn người dùng để gán --", "-- Select user to assign --")}</option>
                       {users?.map(user => (
                         <option key={user.id} value={user.id}>
                           {user.fullName} ({user.email})
@@ -370,13 +372,13 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                       ) : (
                         <Plus className="w-4 h-4 mr-2" />
                       )}
-                      Thêm
+                      {tr("Thêm", "Add")}
                     </Button>
                   </div>
 
                   {/* List assigned speakers */}
                   <div>
-                    <h4 className="font-semibold text-foreground mb-3">Danh sách diễn giả đã gán</h4>
+                    <h4 className="font-semibold text-foreground mb-3">{tr("Danh sách diễn giả đã gán", "Assigned Speakers")}</h4>
                     
                     {isLoadingSpeakers ? (
                       <div className="flex justify-center py-4">
@@ -384,7 +386,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                       </div>
                     ) : !assignedSpeakers || assignedSpeakers.length === 0 ? (
                       <div className="text-center py-8 bg-muted/20 border border-dashed rounded-xl border-border">
-                        <p className="text-muted-foreground">Chưa có diễn giả nào được gán.</p>
+                        <p className="text-muted-foreground">{tr("Chưa có diễn giả nào được gán.", "No speakers assigned yet.")}</p>
                       </div>
                     ) : (
                       <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
@@ -401,7 +403,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                               onClick={() => setDeleteSpeakerId(assoc.speakerId)}
                               disabled={removeMutation.isPending}
                             >
-                              <Trash2 className="w-3 h-3 mr-1" /> Xóa
+                              <Trash2 className="w-3 h-3 mr-1" /> {tr("Xóa", "Remove")}
                             </Button>
                           </div>
                         ))}
@@ -414,11 +416,11 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
               {/* Tab 3: Segments */}
               {activeTab === 'segments' && (
                 <div className="space-y-4 text-sm animate-in fade-in slide-in-from-bottom-2 duration-300">
-                  <h4 className="font-semibold text-foreground mb-3">Các đoạn âm thanh đã tách</h4>
+                  <h4 className="font-semibold text-foreground mb-3">{tr("Các đoạn âm thanh đã tách", "Extracted Audio Segments")}</h4>
                   
                   {uploadSegments.length === 0 ? (
                     <div className="text-center py-8 bg-muted/20 border border-dashed rounded-xl border-border">
-                      <p className="text-muted-foreground">Chưa có dữ liệu phân tích. Hãy thực hiện tách đoạn và nhận diện ở tab Thông tin chung.</p>
+                      <p className="text-muted-foreground">{tr("Chưa có dữ liệu phân tích. Hãy thực hiện tách đoạn và nhận diện ở tab Thông tin chung.", "No analysis data yet. Please run segmentation and speaker identification in the General Info tab.")}</p>
                     </div>
                   ) : (
                     <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
@@ -427,15 +429,15 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                           <div className="flex justify-between items-start gap-4">
                             <div>
                               <p className="font-semibold text-foreground text-base">
-                                Người nói: <span className="text-primary">{segment.person || 'Chưa nhận diện'}</span>
+                                {tr("Người nói:", "Speaker:")} <span className="text-primary">{segment.person || tr('Chưa nhận diện', 'Unidentified')}</span>
                               </p>
                               <div className="text-xs text-muted-foreground flex gap-4 mt-1">
-                                <span>Thời gian: {segment.startTime} - {segment.endTime}</span>
-                                <span>Độ tin cậy: {segment.confidenceScore ? Number(segment.confidenceScore).toFixed(2) : 'N/A'}</span>
+                                <span>{tr("Thời gian:", "Time:")} {segment.startTime} - {segment.endTime}</span>
+                                <span>{tr("Độ tin cậy:", "Confidence:")} {segment.confidenceScore ? Number(segment.confidenceScore).toFixed(2) : 'N/A'}</span>
                               </div>
                             </div>
                             <Badge variant={segment.person ? "default" : "secondary"}>
-                              {segment.person ? "Đã nhận diện" : "Chưa nhận diện"}
+                              {segment.person ? tr("Đã nhận diện", "Identified") : tr("Chưa nhận diện", "Unidentified")}
                             </Badge>
                           </div>
                           {segment.url || segment.segmentStorageObject?.url ? (
@@ -443,7 +445,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
                               <audio controls src={segment.url || segment.segmentStorageObject?.url} className="w-full h-10" />
                             </div>
                           ) : (
-                            <p className="text-xs text-muted-foreground italic mt-2">Không có file âm thanh</p>
+                            <p className="text-xs text-muted-foreground italic mt-2">{tr("Không có file âm thanh", "No audio file")}</p>
                           )}
                         </div>
                       ))}
@@ -454,7 +456,7 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
             </div>
           ) : (
             <div className="text-center text-muted-foreground py-8">
-              Không tìm thấy thông tin
+              {tr("Không tìm thấy thông tin", "Information not found")}
             </div>
           )}
         </DialogContent>
@@ -462,8 +464,8 @@ export function AudioUploadDetailModal({ id, onClose }: AudioUploadDetailModalPr
 
       <ConfirmationModal
           isOpen={deleteSpeakerId !== null}
-          title="Xóa liên kết"
-          description="Bạn có chắc chắn muốn xóa diễn giả này khỏi bản ghi? Hành động này không thể hoàn tác."
+          title={tr("Xóa liên kết", "Remove Speaker")}
+          description={tr("Bạn có chắc chắn muốn xóa diễn giả này khỏi bản ghi? Hành động này không thể hoàn tác.", "Are you sure you want to remove this speaker from the recording? This action cannot be undone.")}
           onConfirm={handleConfirmRemoveSpeaker}
           onCancel={() => setDeleteSpeakerId(null)}
           isPending={removeMutation.isPending}

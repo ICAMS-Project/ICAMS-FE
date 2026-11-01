@@ -15,6 +15,7 @@ import {
   type CreateMeetingRecordFormData,
 } from "../schema";
 import { useCreateMeetingRecord } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 
 interface CreateMeetingRecordModalProps {
   workspaceId: string;
@@ -29,6 +30,7 @@ export function CreateMeetingRecordModal({
   open,
   onOpenChange,
 }: CreateMeetingRecordModalProps) {
+  const { t } = useTranslation();
   // Format current datetime for datetime-local input (YYYY-MM-DDTHH:mm)
   const getDefaultDatetime = () => {
     const now = new Date();
@@ -87,18 +89,18 @@ export function CreateMeetingRecordModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <CalendarPlus className="size-4" />
             </div>
-            Tạo mới Biên bản Cuộc họp
+            {t("createMeeting.title")}
           </DialogTitle>
           <DialogDescription className="text-xs">
             {workspaceName ? (
               <>
-                Tạo phiên họp mới trong Không gian làm việc:{" "}
+                {t("createMeeting.descWithWorkspace")}{" "}
                 <span className="font-semibold text-foreground">
                   {workspaceName}
                 </span>
               </>
             ) : (
-              "Lên lịch và khởi tạo biên bản phiên họp mới trong hệ thống."
+              t("createMeeting.descDefault")
             )}
           </DialogDescription>
         </DialogHeader>
@@ -110,11 +112,11 @@ export function CreateMeetingRecordModal({
           {/* Tiêu đề cuộc họp */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Tiêu đề cuộc họp <span className="text-destructive">*</span>
+              {t("createMeeting.meetingTitle")} <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
-              placeholder="VD: Họp định kỳ tuần 42 - Đánh giá tiến độ..."
+              placeholder={t("createMeeting.meetingTitlePlaceholder")}
               {...register("title")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
             />
@@ -128,7 +130,7 @@ export function CreateMeetingRecordModal({
           {/* Thời gian bắt đầu */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Thời gian bắt đầu dự kiến <span className="text-destructive">*</span>
+              {t("createMeeting.startTime")} <span className="text-destructive">*</span>
             </label>
             <input
               type="datetime-local"
@@ -145,11 +147,11 @@ export function CreateMeetingRecordModal({
           {/* Mô tả cuộc họp */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Mô tả / Nội dung chương trình
+              {t("createMeeting.description")}
             </label>
             <textarea
               rows={3}
-              placeholder="Ghi chú tóm tắt nội dung cuộc họp hoặc agenda thảo luận..."
+              placeholder={t("createMeeting.descriptionPlaceholder")}
               {...register("description")}
               className="w-full rounded-xl border border-input bg-muted/40 p-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background resize-none"
             />
@@ -170,7 +172,7 @@ export function CreateMeetingRecordModal({
               onClick={() => onOpenChange(false)}
               className="h-9 text-xs rounded-xl"
             >
-              Hủy
+              {t("createMeeting.cancel")}
             </Button>
             <Button
               type="submit"
@@ -181,7 +183,7 @@ export function CreateMeetingRecordModal({
               {createMutation.isPending && (
                 <Loader2 className="mr-1.5 size-3.5 animate-spin" />
               )}
-              Tạo cuộc họp
+              {t("createMeeting.submit")}
             </Button>
           </div>
         </form>

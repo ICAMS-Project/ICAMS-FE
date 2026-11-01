@@ -20,6 +20,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { useCreateRequestRevision } from "../hooks";
 import { useMeetingRecords, useMeetingRecordUsers } from "@/features/meeting-records/hooks";
 import { isSecretary, isManager } from "@/shared/utils/role";
+import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision } from "../types";
 
 export interface CreateRevisionModalProps {
@@ -45,6 +46,7 @@ export function CreateRevisionModal({
   secretaries: providedSecretaries,
   onSuccess,
 }: CreateRevisionModalProps) {
+  const { tr, isEnglish } = useTranslation();
   const currentUser = useAuthStore((s) => s.user);
   const currentUserId = currentUser?.id || useAuthStore((s) => s.userId);
 
@@ -131,14 +133,14 @@ export function CreateRevisionModal({
     setErrorMsg(null);
 
     if (!activeMeetingId) {
-      setErrorMsg("Vui lòng chọn cuộc họp cần yêu cầu chỉnh sửa biên bản.");
+      setErrorMsg(tr("Vui lòng chọn cuộc họp cần yêu cầu chỉnh sửa biên bản.", "Please select a meeting to request minutes revision."));
       return;
     }
 
     // Luồng: Thư ký (Secretary) gửi đến Quản lý (Manager)
     const finalSecretaryId = currentUserId || "";
     if (!finalSecretaryId) {
-      setErrorMsg("Không tìm thấy thông tin tài khoản Thư ký gửi yêu cầu.");
+      setErrorMsg(tr("Không tìm thấy thông tin tài khoản Thư ký gửi yêu cầu.", "Secretary account information not found."));
       return;
     }
 
@@ -168,10 +170,13 @@ export function CreateRevisionModal({
             </div>
             <div>
               <DialogTitle className="text-base font-bold text-foreground">
-                Đề xuất chỉnh sửa biên bản
+                {tr("Đề xuất chỉnh sửa biên bản", "Propose Minutes Revision")}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                Thư ký gửi nội dung đề xuất chỉnh sửa biên bản đến Quản lý (Manager) để thẩm định và phê duyệt.
+                {tr(
+                  "Thư ký gửi nội dung đề xuất chỉnh sửa biên bản đến Quản lý (Manager) để thẩm định và phê duyệt.",
+                  "Secretary sends a minutes revision request to the Manager for review and approval."
+                )}
               </DialogDescription>
             </div>
           </div>
@@ -191,7 +196,7 @@ export function CreateRevisionModal({
               <Calendar className="size-4 text-primary shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
-                  Cuộc họp áp dụng
+                  {tr("Cuộc họp áp dụng", "Target Meeting")}
                 </p>
                 <p className="font-semibold text-foreground truncate">
                   {currentMeetingObj?.title || initialMeetingId}
@@ -202,7 +207,7 @@ export function CreateRevisionModal({
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <Calendar className="size-3.5 text-muted-foreground" />
-                <span>Chọn cuộc họp cần chỉnh sửa *</span>
+                <span>{tr("Chọn cuộc họp cần chỉnh sửa *", "Select meeting to revise *")}</span>
               </label>
               <select
                 value={selectedMeetingId}
@@ -210,10 +215,10 @@ export function CreateRevisionModal({
                 disabled={isLoadingMeetings}
                 className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
-                <option value="">-- Chọn cuộc họp từ danh sách --</option>
+                <option value="">{tr("-- Chọn cuộc họp từ danh sách --", "-- Select meeting from list --")}</option>
                 {allMeetings.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.title} ({new Date(m.scheduledStart).toLocaleDateString("vi-VN")})
+                    {m.title} ({new Date(m.scheduledStart).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")})
                   </option>
                 ))}
               </select>
@@ -224,7 +229,7 @@ export function CreateRevisionModal({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <ShieldCheck className="size-3.5 text-amber-500" />
-              <span>Quản lý / Người duyệt nhận yêu cầu (Manager) *</span>
+              <span>{tr("Quản lý / Người duyệt nhận yêu cầu (Manager) *", "Manager / Reviewer *")}</span>
             </label>
             {availableManagers.length > 0 ? (
               <select
@@ -240,7 +245,10 @@ export function CreateRevisionModal({
               </select>
             ) : (
               <p className="text-[11px] text-muted-foreground italic px-1">
-                Cuộc họp chưa gán Quản lý riêng, yêu cầu sẽ được chuyển tới người chủ trì cuộc họp.
+                {tr(
+                  "Cuộc họp chưa gán Quản lý riêng, yêu cầu sẽ được chuyển tới người chủ trì cuộc họp.",
+                  "No dedicated Manager assigned; the request will be routed to the meeting host."
+                )}
               </p>
             )}
           </div>
@@ -253,7 +261,7 @@ export function CreateRevisionModal({
               onClick={() => onOpenChange(false)}
               className="h-9 text-xs"
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -264,12 +272,12 @@ export function CreateRevisionModal({
               {createMutation.isPending ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
-                  <span>Đang gửi...</span>
+                  <span>{tr("Đang gửi...", "Sending...")}</span>
                 </>
               ) : (
                 <>
                   <Send className="size-3.5" />
-                  <span>Gửi yêu cầu tới Quản lý</span>
+                  <span>{tr("Gửi yêu cầu tới Quản lý", "Send Request to Manager")}</span>
                 </>
               )}
             </Button>

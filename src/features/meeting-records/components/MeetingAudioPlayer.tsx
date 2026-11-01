@@ -9,10 +9,10 @@ import {
   Download,
   Music,
   Clock,
-  Sparkles,
   ExternalLink,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { useTranslation } from "@/shared/i18n";
 import { formatDuration } from "../utils/audio";
 
 interface MeetingAudioPlayerProps {
@@ -32,7 +32,7 @@ const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
 export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
   src,
-  title = "Bản ghi âm cuộc họp",
+  title: rawTitle,
   fileSize,
   duration: initialDuration = 0,
   uploadedBy,
@@ -42,6 +42,8 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
   autoPlay = false,
   seekTime,
 }) => {
+  const { tr, isEnglish } = useTranslation();
+  const title = rawTitle || tr("Bản ghi âm cuộc họp", "Meeting Recording");
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -215,7 +217,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
               type="button"
               onClick={handleSpeedToggle}
               className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors cursor-pointer"
-              title="Tốc độ phát"
+              title={tr("Tốc độ phát", "Playback speed")}
             >
               {playbackSpeed}x
             </button>
@@ -225,7 +227,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
               rel="noopener noreferrer"
               download={title}
               className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              title="Tải file âm thanh"
+              title={tr("Tải file âm thanh", "Download audio file")}
             >
               <Download className="size-3.5" />
             </a>
@@ -277,16 +279,12 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
               <h4 className="font-bold text-sm sm:text-base text-foreground truncate max-w-[260px] sm:max-w-md" title={title}>
                 {title}
               </h4>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                <Sparkles className="size-3" />
-                <span>Bản ghi âm cuộc họp</span>
-              </span>
             </div>
 
             <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
               {uploadedBy && (
                 <span>
-                  Tải lên bởi: <strong className="text-foreground font-semibold">{uploadedBy}</strong>
+                  {tr("Tải lên bởi:", "Uploaded by:")} <strong className="text-foreground font-semibold">{uploadedBy}</strong>
                 </span>
               )}
               {fileSize && (
@@ -299,7 +297,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
                 <>
                   <span>•</span>
                   <span>
-                    {new Date(uploadedAt).toLocaleDateString("vi-VN", {
+                    {new Date(uploadedAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN", {
                       day: "2-digit",
                       month: "2-digit",
                       year: "numeric",
@@ -319,9 +317,9 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
             size="sm"
             className="text-xs h-8 rounded-xl gap-1.5 border-border hover:bg-muted"
           >
-            <a href={src} target="_blank" rel="noopener noreferrer" download={title} title="Tải file âm thanh về máy">
+            <a href={src} target="_blank" rel="noopener noreferrer" download={title} title={tr("Tải file âm thanh về máy", "Download audio file")}>
               <Download className="size-3.5" />
-              <span className="hidden sm:inline">Tải file</span>
+              <span className="hidden sm:inline">{tr("Tải file", "Download")}</span>
             </a>
           </Button>
 
@@ -330,7 +328,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
             variant="ghost"
             size="icon"
             className="size-8 rounded-xl text-muted-foreground hover:text-foreground"
-            title="Mở link trực tiếp trong tab mới"
+            title={tr("Mở link trực tiếp trong tab mới", "Open direct link in new tab")}
           >
             <a href={src} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="size-3.5" />
@@ -385,7 +383,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
           <span className="text-foreground font-semibold">{formatDuration(currentTime)}</span>
           <div className="flex items-center gap-1.5 text-[11px]">
             <Clock className="size-3 text-muted-foreground" />
-            <span>Thời lượng: {formatDuration(duration)}</span>
+            <span>{tr("Thời lượng:", "Duration:")} {formatDuration(duration)}</span>
           </div>
         </div>
       </div>
@@ -401,7 +399,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
             size="icon"
             onClick={() => handleSkip(-10)}
             className="size-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Lùi 10 giây"
+            title={tr("Lùi 10 giây", "Rewind 10s")}
           >
             <RotateCcw className="size-4" />
           </Button>
@@ -411,7 +409,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
             type="button"
             onClick={togglePlay}
             className="size-11 sm:size-12 rounded-2xl bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white flex items-center justify-center shadow-md hover:shadow-lg active:scale-95 transition-all cursor-pointer"
-            title={isPlaying ? "Tạm dừng" : "Phát ghi âm"}
+            title={isPlaying ? tr("Tạm dừng", "Pause") : tr("Phát ghi âm", "Play recording")}
           >
             {isPlaying ? (
               <Pause className="size-5.5" />
@@ -427,7 +425,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
             size="icon"
             onClick={() => handleSkip(10)}
             className="size-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Tua tới 10 giây"
+            title={tr("Tua tới 10 giây", "Forward 10s")}
           >
             <RotateCw className="size-4" />
           </Button>
@@ -440,7 +438,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
             type="button"
             onClick={handleSpeedToggle}
             className="px-2.5 py-1 rounded-xl text-xs font-bold font-mono bg-muted/60 hover:bg-muted text-foreground border border-border/80 transition-colors cursor-pointer"
-            title="Nhấp để thay đổi tốc độ phát"
+            title={tr("Nhấp để thay đổi tốc độ phát", "Click to change playback speed")}
           >
             {playbackSpeed}x
           </button>
@@ -451,7 +449,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
               type="button"
               onClick={toggleMute}
               className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              title={isMuted ? "Bật âm thanh" : "Tắt âm thanh"}
+              title={isMuted ? tr("Bật âm thanh", "Unmute") : tr("Tắt âm thanh", "Mute")}
             >
               {isMuted || volume === 0 ? (
                 <VolumeX className="size-4 text-destructive" />
@@ -467,7 +465,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
               value={isMuted ? 0 : volume}
               onChange={handleVolumeChange}
               className="w-16 lg:w-20 h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-blue-600"
-              title={`Âm lượng: ${Math.round((isMuted ? 0 : volume) * 100)}%`}
+              title={`${tr("Âm lượng:", "Volume:")} ${Math.round((isMuted ? 0 : volume) * 100)}%`}
             />
           </div>
         </div>
@@ -475,14 +473,14 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
 
       {hasError && (
         <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-xs text-destructive flex items-center justify-between gap-2">
-          <span>Không thể phát bản ghi âm trực tiếp qua trình duyệt (Link có thể đã hết hạn).</span>
+          <span>{tr("Không thể phát bản ghi âm trực tiếp qua trình duyệt (Link có thể đã hết hạn).", "Cannot play recording directly in browser (link may have expired).")}</span>
           <a
             href={src}
             target="_blank"
             rel="noopener noreferrer"
             className="underline font-bold shrink-0 hover:opacity-80"
           >
-            Tải về để nghe
+            {tr("Tải về để nghe", "Download to listen")}
           </a>
         </div>
       )}

@@ -13,6 +13,7 @@ import type { AudioUpload } from "../types";
 import { ConfirmationModal } from "@/shared/components/common/ConfirmationModal";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "@/shared/i18n";
 
 interface AudioUploadTableProps {
   uploads: AudioUpload[];
@@ -25,6 +26,7 @@ export function AudioUploadTable({
   onDelete,
   isDeleting,
 }: AudioUploadTableProps) {
+  const { tr } = useTranslation();
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
 
   const handleDeleteConfirm = () => {
@@ -40,11 +42,11 @@ export function AudioUploadTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Tên file</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead>Dung lượng</TableHead>
-              <TableHead>Thời lượng (s)</TableHead>
-              <TableHead className="text-right">Hành động</TableHead>
+              <TableHead>{tr("Tên file", "File Name")}</TableHead>
+              <TableHead>{tr("Trạng thái", "Status")}</TableHead>
+              <TableHead>{tr("Dung lượng", "File Size")}</TableHead>
+              <TableHead>{tr("Thời lượng (s)", "Duration (s)")}</TableHead>
+              <TableHead className="text-right">{tr("Hành động", "Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -82,7 +84,7 @@ export function AudioUploadTable({
                       disabled={isDeleting}
                     >
                       <Trash2 className="mr-1 h-3 w-3" />
-                      Xóa
+                      {tr("Xóa", "Delete")}
                     </Button>
                   </div>
                 </TableCell>
@@ -94,8 +96,8 @@ export function AudioUploadTable({
 
       <ConfirmationModal
         isOpen={deleteId !== null}
-        title="Xóa bản ghi cuộc họp"
-        description="Bạn có chắc chắn muốn xóa bản ghi này không? Hành động này không thể hoàn tác."
+        title={tr("Xóa bản ghi cuộc họp", "Delete Meeting Recording")}
+        description={tr("Bạn có chắc chắn muốn xóa bản ghi này không? Hành động này không thể hoàn tác.", "Are you sure you want to delete this recording? This action cannot be undone.")}
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteId(null)}
         isPending={isDeleting}

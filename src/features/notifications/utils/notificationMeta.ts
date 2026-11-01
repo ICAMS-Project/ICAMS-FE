@@ -16,6 +16,7 @@ import type { AppNotification, NotificationType } from "../types";
 export interface NotificationTypeMeta {
   type: NotificationType | string;
   label: string;
+  labelEn?: string;
   icon: LucideIcon;
   iconColorClass: string;
   bgColorClass: string;
@@ -26,6 +27,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   chat_message: {
     type: "chat_message",
     label: "Tin nhắn hỗ trợ",
+    labelEn: "Support Message",
     icon: MessageSquare,
     iconColorClass: "text-blue-600 dark:text-blue-400",
     bgColorClass: "bg-blue-500/10",
@@ -34,6 +36,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   support_ticket: {
     type: "support_ticket",
     label: "Ticket hỗ trợ",
+    labelEn: "Support Ticket",
     icon: Headphones,
     iconColorClass: "text-orange-600 dark:text-orange-400",
     bgColorClass: "bg-orange-500/10",
@@ -42,6 +45,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   workspace_invite: {
     type: "workspace_invite",
     label: "Lời mời Workspace",
+    labelEn: "Workspace Invite",
     icon: Briefcase,
     iconColorClass: "text-emerald-600 dark:text-emerald-400",
     bgColorClass: "bg-emerald-500/10",
@@ -50,6 +54,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   meeting_invite: {
     type: "meeting_invite",
     label: "Lời mời cuộc họp",
+    labelEn: "Meeting Invite",
     icon: Calendar,
     iconColorClass: "text-purple-600 dark:text-purple-400",
     bgColorClass: "bg-purple-500/10",
@@ -58,6 +63,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   upload_completed: {
     type: "upload_completed",
     label: "Upload âm thanh",
+    labelEn: "Audio Upload",
     icon: UploadCloud,
     iconColorClass: "text-cyan-600 dark:text-cyan-400",
     bgColorClass: "bg-cyan-500/10",
@@ -66,6 +72,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   analyze_completed: {
     type: "analyze_completed",
     label: "Phân tích giọng nói",
+    labelEn: "Voice Analysis",
     icon: Mic,
     iconColorClass: "text-blue-700 dark:text-blue-400",
     bgColorClass: "bg-blue-600/10",
@@ -74,6 +81,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   summary_completed: {
     type: "summary_completed",
     label: "Tóm tắt AI hoàn tất",
+    labelEn: "AI Summary Completed",
     icon: Sparkles,
     iconColorClass: "text-amber-600 dark:text-amber-400",
     bgColorClass: "bg-amber-500/10",
@@ -82,6 +90,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   request_revision_created: {
     type: "request_revision_created",
     label: "Yêu cầu chỉnh sửa mới",
+    labelEn: "New Revision Request",
     icon: FileEdit,
     iconColorClass: "text-orange-500 dark:text-orange-400",
     bgColorClass: "bg-orange-500/10",
@@ -90,6 +99,7 @@ const NOTIFICATION_META_MAP: Record<NotificationType, NotificationTypeMeta> = {
   request_revision_updated: {
     type: "request_revision_updated",
     label: "Cập nhật chỉnh sửa",
+    labelEn: "Revision Updated",
     icon: FileCheck2,
     iconColorClass: "text-teal-600 dark:text-teal-400",
     bgColorClass: "bg-teal-500/10",
@@ -104,6 +114,7 @@ export function getNotificationMeta(type?: string): NotificationTypeMeta {
   return {
     type: type || "system",
     label: "Thông báo hệ thống",
+    labelEn: "System Notification",
     icon: Bell,
     iconColorClass: "text-primary",
     bgColorClass: "bg-primary/10",
@@ -111,16 +122,16 @@ export function getNotificationMeta(type?: string): NotificationTypeMeta {
   };
 }
 
-export const ALL_NOTIFICATION_TYPES: { value: NotificationType; label: string }[] = [
-  { value: "chat_message", label: "Tin nhắn hỗ trợ" },
-  { value: "support_ticket", label: "Ticket hỗ trợ" },
-  { value: "workspace_invite", label: "Lời mời Workspace" },
-  { value: "meeting_invite", label: "Lời mời cuộc họp" },
-  { value: "upload_completed", label: "Upload âm thanh" },
-  { value: "analyze_completed", label: "Phân tích giọng nói" },
-  { value: "summary_completed", label: "Tóm tắt AI hoàn tất" },
-  { value: "request_revision_created", label: "Yêu cầu chỉnh sửa mới" },
-  { value: "request_revision_updated", label: "Cập nhật chỉnh sửa" },
+export const ALL_NOTIFICATION_TYPES: { value: NotificationType; label: string; labelEn: string }[] = [
+  { value: "chat_message", label: "Tin nhắn hỗ trợ", labelEn: "Support Message" },
+  { value: "support_ticket", label: "Ticket hỗ trợ", labelEn: "Support Ticket" },
+  { value: "workspace_invite", label: "Lời mời Workspace", labelEn: "Workspace Invite" },
+  { value: "meeting_invite", label: "Lời mời cuộc họp", labelEn: "Meeting Invite" },
+  { value: "upload_completed", label: "Upload âm thanh", labelEn: "Audio Upload" },
+  { value: "analyze_completed", label: "Phân tích giọng nói", labelEn: "Voice Analysis" },
+  { value: "summary_completed", label: "Tóm tắt AI hoàn tất", labelEn: "AI Summary Completed" },
+  { value: "request_revision_created", label: "Yêu cầu chỉnh sửa mới", labelEn: "New Revision Request" },
+  { value: "request_revision_updated", label: "Cập nhật chỉnh sửa", labelEn: "Revision Updated" },
 ];
 
 /**
@@ -184,7 +195,7 @@ export function resolveNotificationTargetRoute(
 /**
  * Format thời gian tương đối tiếng Việt (vừa xong, X phút trước, X giờ trước...)
  */
-export function formatNotificationTime(dateString?: string): string {
+export function formatNotificationTime(dateString?: string, isEnglish?: boolean): string {
   if (!dateString) return "";
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return dateString;
@@ -192,15 +203,15 @@ export function formatNotificationTime(dateString?: string): string {
   const now = Date.now();
   const diffSec = Math.floor((now - date.getTime()) / 1000);
 
-  if (diffSec < 60) return "Vừa xong";
+  if (diffSec < 60) return isEnglish ? "Just now" : "Vừa xong";
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 60) return isEnglish ? `${diffMin}m ago` : `${diffMin} phút trước`;
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} giờ trước`;
+  if (diffHour < 24) return isEnglish ? `${diffHour}h ago` : `${diffHour} giờ trước`;
   const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 7) return `${diffDay} ngày trước`;
+  if (diffDay < 7) return isEnglish ? `${diffDay}d ago` : `${diffDay} ngày trước`;
 
-  return date.toLocaleString("vi-VN", {
+  return date.toLocaleString(isEnglish ? "en-GB" : "vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
     day: "2-digit",

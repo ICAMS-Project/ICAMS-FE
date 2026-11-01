@@ -27,6 +27,7 @@ import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 import { useWorkspaces } from "@/features/workspaces/hooks";
 import type { UserDetailModalProps } from "../types";
 import type { Workspace, WorkspaceUser } from "@/features/workspaces/types";
+import { useTranslation } from "@/shared/i18n";
 
 export function UserDetailModal({
   user,
@@ -34,7 +35,7 @@ export function UserDetailModal({
   onOpenChange,
   onEdit,
 }: UserDetailModalProps) {
-  const [copiedId, setCopiedId] = useState(false);
+  const { tr, isEnglish } = useTranslation();
   const { data: workspacesData, isLoading: isLoadingWorkspaces } = useWorkspaces();
 
   // Find all workspaces that this user has joined
@@ -68,13 +69,6 @@ export function UserDetailModal({
   const roleName = getRoleDisplayName(user.role);
   const isActive = user.isActive === "active";
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(user.id);
-    setCopiedId(true);
-    toast.success("Đã sao chép ID người dùng vào clipboard");
-    setTimeout(() => setCopiedId(false), 2000);
-  };
-
   const getInitial = (name?: string, email?: string) => {
     if (name && name.trim().length > 0) return name.trim().charAt(0).toUpperCase();
     if (email && email.trim().length > 0) return email.trim().charAt(0).toUpperCase();
@@ -87,7 +81,7 @@ export function UserDetailModal({
       const date = new Date(dateString);
       return isNaN(date.getTime())
         ? dateString
-        : date.toLocaleDateString("vi-VN", {
+        : date.toLocaleDateString(isEnglish ? "en-GB" : "vi-VN", {
             day: "2-digit",
             month: "2-digit",
             year: "numeric",
@@ -105,10 +99,13 @@ export function UserDetailModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <Users className="size-4" />
             </div>
-            Hồ sơ Người dùng & Lịch sử Cuộc họp
+            {tr("Hồ sơ Người dùng & Lịch sử Cuộc họp", "User Profile & Meeting History")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Xem thông tin tài khoản và danh sách các Không gian làm việc, Cuộc họp mà người dùng này đã tham gia.
+            {tr(
+              "Xem thông tin tài khoản và danh sách các Không gian làm việc, Cuộc họp mà người dùng này đã tham gia.",
+              "View account details and the list of Workspaces and Meetings this user has participated in."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -125,7 +122,7 @@ export function UserDetailModal({
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-bold text-foreground">
-                      {user.fullName || "Chưa cập nhật tên"}
+                      {user.fullName || tr("Chưa cập nhật tên", "Unnamed")}
                     </h3>
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -149,7 +146,7 @@ export function UserDetailModal({
                           isActive ? "bg-emerald-500" : "bg-destructive"
                         }`}
                       />
-                      {isActive ? "Hoạt động" : "Đã khóa"}
+                      {isActive ? tr("Hoạt động", "Active") : tr("Đã khóa", "Locked")}
                     </span>
                   </div>
 
@@ -170,7 +167,7 @@ export function UserDetailModal({
                   className="text-xs h-8 self-start sm:self-center"
                 >
                   <Edit2 className="size-3 mr-1.5" />
-                  Sửa thông tin
+                  {tr("Sửa thông tin", "Edit Info")}
                 </Button>
               )}
             </div>
@@ -180,46 +177,23 @@ export function UserDetailModal({
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Phone className="size-3.5 text-primary shrink-0" />
                 <span>
-                  SĐT: <strong className="text-foreground font-mono">{user.phoneNumber || user.phone || "-"}</strong>
+                  {tr("SĐT:", "Phone:")} <strong className="text-foreground font-mono">{user.phoneNumber || user.phone || "-"}</strong>
                 </span>
               </div>
 
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Calendar className="size-3.5 text-primary shrink-0" />
                 <span>
-                  Gia nhập: <strong className="text-foreground">{formatDate(user.createdAt)}</strong>
+                  {tr("Gia nhập:", "Joined:")} <strong className="text-foreground">{formatDate(user.createdAt)}</strong>
                 </span>
               </div>
 
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Layers className="size-3.5 text-primary shrink-0" />
                 <span>
-                  Tham gia: <strong className="text-foreground">{participatedWorkspaces.length} cuộc họp</strong>
+                  {tr("Tham gia:", "Joined:")} <strong className="text-foreground">{participatedWorkspaces.length} {tr("cuộc họp", "workspaces")}</strong>
                 </span>
               </div>
-            </div>
-
-            {/* User ID copy row */}
-            <div className="flex items-center justify-between rounded-xl bg-muted/40 px-3 py-1.5 text-[11px] font-mono text-muted-foreground">
-              <span className="truncate mr-2">ID: {user.id}</span>
-              <button
-                type="button"
-                onClick={handleCopyId}
-                className="shrink-0 hover:text-foreground inline-flex items-center gap-1 transition-colors"
-                title="Sao chép ID"
-              >
-                {copiedId ? (
-                  <>
-                    <Check className="size-3 text-emerald-600" />
-                    <span className="text-emerald-600">Đã chép</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-3" />
-                    <span>Sao chép</span>
-                  </>
-                )}
-              </button>
             </div>
           </div>
 
@@ -228,7 +202,7 @@ export function UserDetailModal({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Không gian làm việc & Cuộc họp đã tham gia
+                  {tr("Không gian làm việc & Cuộc họp đã tham gia", "Participated Workspaces & Meetings")}
                 </h4>
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary border border-primary/20">
                   {participatedWorkspaces.length}
@@ -240,7 +214,7 @@ export function UserDetailModal({
                 onClick={() => onOpenChange(false)}
                 className="text-[11px] text-primary hover:underline flex items-center gap-1"
               >
-                <span>Xem tất cả không gian</span>
+                <span>{tr("Xem tất cả không gian", "View all workspaces")}</span>
                 <ExternalLink className="size-3" />
               </Link>
             </div>
@@ -248,7 +222,7 @@ export function UserDetailModal({
             {isLoadingWorkspaces ? (
               <div className="rounded-2xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
                 <div className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                <span>Đang tải lịch sử cuộc họp của người dùng...</span>
+                <span>{tr("Đang tải lịch sử cuộc họp của người dùng...", "Loading user's workspace history...")}</span>
               </div>
             ) : participatedWorkspaces.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-muted/10 p-8 text-center space-y-2">
@@ -256,15 +230,18 @@ export function UserDetailModal({
                   <Folder className="size-5" />
                 </div>
                 <p className="text-xs font-bold text-foreground">
-                  Chưa tham gia cuộc họp hay không gian làm việc nào
+                  {tr("Chưa tham gia cuộc họp hay không gian làm việc nào", "Has not joined any workspaces or meetings yet")}
                 </p>
                 <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
-                  Người dùng này hiện chưa được gán vào bất kỳ Không gian làm việc hay Cuộc họp nào trong hệ thống.
+                  {tr(
+                    "Người dùng này hiện chưa được gán vào bất kỳ Không gian làm việc hay Cuộc họp nào trong hệ thống.",
+                    "This user has not been assigned to any Workspace or Meeting in the system."
+                  )}
                 </p>
                 <div className="pt-2">
                   <Link to="/admin/workspaces" onClick={() => onOpenChange(false)}>
                     <Button size="sm" variant="outline" className="text-xs rounded-xl">
-                      Đến trang Quản lý Không gian để gán
+                      {tr("Đến trang Quản lý Không gian để gán", "Go to Workspaces to assign")}
                     </Button>
                   </Link>
                 </div>
@@ -277,8 +254,8 @@ export function UserDetailModal({
                     membership.workspaceRole === "Mana" ||
                     membership.workspaceRole === "admin" ||
                     membership.workspaceRole === "owner"
-                      ? "Quản lí (Manager)"
-                      : "Thành viên (Member)";
+                      ? tr("Quản lí (Manager)", "Manager")
+                      : tr("Thành viên (Member)", "Member");
 
                   return (
                     <div
@@ -307,7 +284,7 @@ export function UserDetailModal({
                                     wsActive ? "bg-emerald-500" : "bg-muted-foreground"
                                   }`}
                                 />
-                                {wsActive ? "Đang hoạt động" : "Tạm ngưng"}
+                                {wsActive ? tr("Đang hoạt động", "Active") : tr("Tạm ngưng", "Suspended")}
                               </span>
                             </div>
                           </div>
@@ -335,7 +312,7 @@ export function UserDetailModal({
                       <div className="mt-4 pt-3 border-t border-border/50 flex items-center justify-between text-[10px] text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Clock className="size-3 text-muted-foreground/70" />
-                          Tham gia: {formatDate(membership.joinedAt)}
+                          {tr("Tham gia:", "Joined:")} {formatDate(membership.joinedAt)}
                         </span>
 
                         <Link
@@ -343,7 +320,7 @@ export function UserDetailModal({
                           onClick={() => onOpenChange(false)}
                           className="font-semibold text-primary hover:underline flex items-center gap-0.5"
                         >
-                          Chi tiết
+                          {tr("Chi tiết", "Details")}
                           <ExternalLink className="size-2.5" />
                         </Link>
                       </div>
@@ -363,7 +340,7 @@ export function UserDetailModal({
               onClick={() => onOpenChange(false)}
               className="text-xs rounded-xl px-5"
             >
-              Đóng
+              {tr("Đóng", "Close")}
             </Button>
           </div>
         </div>

@@ -25,6 +25,7 @@ import { useAssignUserToWorkspace } from "../hooks";
 import { useUsers } from "@/features/users/hooks";
 import type { WorkspaceUser } from "../types";
 import { getRoleDisplayName } from "@/shared/utils/role";
+import { useTranslation } from "@/shared/i18n";
 
 interface AssignUserModalProps {
   workspaceId: string;
@@ -41,6 +42,7 @@ export function AssignUserModal({
   open,
   onOpenChange,
 }: AssignUserModalProps) {
+  const { tr } = useTranslation();
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const [searchFilter, setSearchFilter] = useState("");
   const [isManualInput, setIsManualInput] = useState(false);
@@ -131,12 +133,15 @@ export function AssignUserModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <UserPlus className="size-4" />
             </div>
-            Gán người dùng vào Workspace
+            {tr("Gán người dùng vào Workspace", "Assign User to Workspace")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Thêm thành viên đang hoạt động vào không gian làm việc{" "}
+            {tr(
+              "Thêm thành viên đang hoạt động vào không gian làm việc",
+              "Add an active member to workspace"
+            )}{" "}
             <span className="font-semibold text-foreground">
-              {workspaceName || "này"}
+              {workspaceName || tr("này", "this workspace")}
             </span>
             .
           </DialogDescription>
@@ -148,7 +153,9 @@ export function AssignUserModal({
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <UserIcon className="size-3.5 text-muted-foreground" />
-                {isManualInput ? "Mã người dùng (User ID UUID)" : "Chọn người dùng đang hoạt động"}
+                {isManualInput
+                  ? tr("Mã người dùng (User ID UUID)", "User ID (UUID)")
+                  : tr("Chọn người dùng đang hoạt động", "Select Active User")}
                 <span className="text-destructive">*</span>
               </label>
 
@@ -163,12 +170,12 @@ export function AssignUserModal({
                 {isManualInput ? (
                   <>
                     <UserIcon className="size-3" />
-                    Chọn từ danh sách
+                    {tr("Chọn từ danh sách", "Select from list")}
                   </>
                 ) : (
                   <>
                     <Binary className="size-3" />
-                    Nhập UUID thủ công
+                    {tr("Nhập UUID thủ công", "Enter UUID manually")}
                   </>
                 )}
               </button>
@@ -179,7 +186,10 @@ export function AssignUserModal({
               <div className="space-y-1">
                 <input
                   type="text"
-                  placeholder="Nhập User UUID (VD: b816bfe7-5703-414f-...)"
+                  placeholder={tr(
+                    "Nhập User UUID (VD: b816bfe7-5703-414f-...)",
+                    "Enter User UUID (e.g. b816bfe7-5703-414f-...)"
+                  )}
                   {...register("userId")}
                   className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs font-mono outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
                 />
@@ -194,7 +204,10 @@ export function AssignUserModal({
                     type="text"
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
-                    placeholder="Lọc nhanh theo họ tên, email..."
+                    placeholder={tr(
+                      "Lọc nhanh theo họ tên, email...",
+                      "Quick filter by full name, email..."
+                    )}
                     className="h-8 w-full rounded-lg border border-input bg-muted/30 pl-8 pr-7 text-xs outline-none focus:border-primary focus:bg-background"
                   />
                   {searchFilter && (
@@ -212,7 +225,9 @@ export function AssignUserModal({
                 {isLoadingUsers ? (
                   <div className="flex items-center justify-center p-3 text-xs text-muted-foreground gap-2 border border-dashed rounded-xl bg-muted/20">
                     <Loader2 className="size-3.5 animate-spin text-primary" />
-                    <span>Đang tải danh sách người dùng...</span>
+                    <span>
+                      {tr("Đang tải danh sách người dùng...", "Loading users list...")}
+                    </span>
                   </div>
                 ) : (
                   <select
@@ -223,7 +238,10 @@ export function AssignUserModal({
                     className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary transition-colors cursor-pointer"
                   >
                     <option value="">
-                      -- Chọn người dùng ({filteredActiveUsers.length} người hoạt động) --
+                      {tr(
+                        `-- Chọn người dùng (${filteredActiveUsers.length} người hoạt động) --`,
+                        `-- Select user (${filteredActiveUsers.length} active users) --`
+                      )}
                     </option>
                     {filteredActiveUsers.map((u) => {
                       const isAlreadyIn = existingUserIds.has(u.id);
@@ -233,8 +251,10 @@ export function AssignUserModal({
                           value={u.id}
                           disabled={isAlreadyIn}
                         >
-                          {u.fullName || "Chưa cập nhật tên"} ({u.email})
-                          {isAlreadyIn ? " — [Đã trong Workspace]" : ""}
+                          {u.fullName || tr("Chưa cập nhật tên", "Unnamed")} ({u.email})
+                          {isAlreadyIn
+                            ? tr(" — [Đã trong Workspace]", " — [Already in Workspace]")
+                            : ""}
                         </option>
                       );
                     })}
@@ -253,7 +273,7 @@ export function AssignUserModal({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <p className="text-xs font-bold text-foreground truncate">
-                            {selectedUser.fullName || "Chưa cập nhật tên"}
+                            {selectedUser.fullName || tr("Chưa cập nhật tên", "Unnamed")}
                           </p>
                           <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[9px] font-semibold bg-primary/10 text-primary border border-primary/20">
                             <Shield className="size-2.5" />
@@ -269,7 +289,7 @@ export function AssignUserModal({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="size-3" />
-                        Đang hoạt động
+                        {tr("Đang hoạt động", "Active")}
                       </span>
                     </div>
                   </div>
@@ -277,13 +297,19 @@ export function AssignUserModal({
 
                 {!isLoadingUsers && activeUsers.length === 0 && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                    Hiện không tìm thấy người dùng nào ở trạng thái Hoạt động trong hệ thống.
+                    {tr(
+                      "Hiện không tìm thấy người dùng nào ở trạng thái Hoạt động trong hệ thống.",
+                      "No active users found in the system."
+                    )}
                   </p>
                 )}
 
                 {!isLoadingUsers && availableCount === 0 && activeUsers.length > 0 && (
                   <p className="text-[11px] text-muted-foreground">
-                    Tất cả {activeUsers.length} người dùng đang hoạt động đều đã có mặt trong Workspace này.
+                    {tr(
+                      `Tất cả ${activeUsers.length} người dùng đang hoạt động đều đã có mặt trong Workspace này.`,
+                      `All ${activeUsers.length} active users are already in this Workspace.`
+                    )}
                   </p>
                 )}
               </div>
@@ -299,14 +325,14 @@ export function AssignUserModal({
           {/* Role in Workspace */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Vai trò trong Workspace
+              {tr("Vai trò trong Workspace", "Role in Workspace")}
             </label>
             <select
               {...register("role")}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
             >
-              <option value="member">Thành viên (Member)</option>
-              <option value="Mana">Quản lí (Manager)</option>
+              <option value="member">{tr("Thành viên (Member)", "Member")}</option>
+              <option value="Mana">{tr("Quản lí (Manager)", "Manager")}</option>
             </select>
           </div>
 
@@ -319,7 +345,7 @@ export function AssignUserModal({
               onClick={() => onOpenChange(false)}
               disabled={assignMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -330,10 +356,10 @@ export function AssignUserModal({
               {assignMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  Đang gán...
+                  {tr("Đang gán...", "Assigning...")}
                 </>
               ) : (
-                "Xác nhận gán"
+                tr("Xác nhận gán", "Confirm Assign")
               )}
             </Button>
           </div>

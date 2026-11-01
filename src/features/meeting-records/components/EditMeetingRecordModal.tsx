@@ -15,6 +15,7 @@ import {
   type UpdateMeetingRecordFormData,
 } from "../schema";
 import { useUpdateMeetingRecord } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 import type { MeetingRecord } from "../types";
 
 interface EditMeetingRecordModalProps {
@@ -28,6 +29,7 @@ export function EditMeetingRecordModal({
   open,
   onOpenChange,
 }: EditMeetingRecordModalProps) {
+  const { tr } = useTranslation();
   const formatDatetimeForInput = (isoString?: string) => {
     if (!isoString) return "";
     try {
@@ -93,10 +95,10 @@ export function EditMeetingRecordModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <Edit3 className="size-4" />
             </div>
-            Chỉnh sửa Biên bản Cuộc họp
+            {tr("Chỉnh sửa Cuộc họp", "Edit Meeting")}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Cập nhật tiêu đề, thời gian bắt đầu hoặc mô tả cho phiên họp.
+            {tr("Cập nhật tiêu đề, thời gian bắt đầu hoặc mô tả cho phiên họp.", "Update the title, scheduled start time, or description for the meeting.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -104,11 +106,11 @@ export function EditMeetingRecordModal({
           {/* Tiêu đề cuộc họp */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Tiêu đề cuộc họp <span className="text-destructive">*</span>
+              {tr("Tiêu đề cuộc họp", "Meeting Title")} <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
-              placeholder="VD: Họp định kỳ..."
+              placeholder={tr("VD: Họp định kỳ...", "e.g., Weekly Sync...")}
               {...register("title")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
             />
@@ -122,7 +124,7 @@ export function EditMeetingRecordModal({
           {/* Thời gian bắt đầu */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Thời gian bắt đầu dự kiến <span className="text-destructive">*</span>
+              {tr("Thời gian bắt đầu dự kiến", "Scheduled Start Time")} <span className="text-destructive">*</span>
             </label>
             <input
               type="datetime-local"
@@ -139,11 +141,11 @@ export function EditMeetingRecordModal({
           {/* Mô tả cuộc họp */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Mô tả / Nội dung chương trình
+              {tr("Mô tả / Nội dung chương trình", "Description / Agenda")}
             </label>
             <textarea
               rows={3}
-              placeholder="Ghi chú tóm tắt nội dung cuộc họp..."
+              placeholder={tr("Ghi chú tóm tắt nội dung cuộc họp...", "Brief summary of meeting content...")}
               {...register("description")}
               className="w-full rounded-xl border border-input bg-muted/40 p-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background resize-none"
             />
@@ -164,7 +166,7 @@ export function EditMeetingRecordModal({
               onClick={() => onOpenChange(false)}
               className="h-9 text-xs rounded-xl"
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -175,7 +177,7 @@ export function EditMeetingRecordModal({
               {updateMutation.isPending && (
                 <Loader2 className="mr-1.5 size-3.5 animate-spin" />
               )}
-              Lưu thay đổi
+              {tr("Lưu thay đổi", "Save Changes")}
             </Button>
           </div>
         </form>

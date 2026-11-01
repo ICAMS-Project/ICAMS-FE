@@ -20,8 +20,10 @@ import { useNotifications, useNotificationSocket } from "../hooks";
 import type { AppNotification } from "../types";
 import { resolveNotificationTargetRoute } from "../utils/notificationMeta";
 import { NotificationItem } from "./NotificationItem";
+import { useTranslation } from "@/shared/i18n";
 
 export function NotificationBellDropdown() {
+  const { tr } = useTranslation();
   const [open, setOpen] = useState(false);
   const [filterUnread, setFilterUnread] = useState(false);
   const navigate = useNavigate();
@@ -73,7 +75,7 @@ export function NotificationBellDropdown() {
           variant="ghost"
           size="icon"
           className="relative size-9 rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
-          aria-label="Thông báo"
+          aria-label={tr("Thông báo", "Notifications")}
         >
           <Bell className="size-4 sm:size-5" />
           {unreadCount > 0 && (
@@ -93,11 +95,11 @@ export function NotificationBellDropdown() {
         <div className="flex items-center justify-between px-4 py-3 bg-muted/30 border-b border-border">
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-foreground text-xs sm:text-sm">
-              Thông báo
+              {tr("Thông báo", "Notifications")}
             </h3>
             {unreadCount > 0 && (
               <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary border border-primary/20">
-                {unreadCount} mới
+                {unreadCount} {tr("mới", "new")}
               </span>
             )}
           </div>
@@ -109,7 +111,7 @@ export function NotificationBellDropdown() {
               className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
               <CheckCheck className="size-3.5" />
-              <span>Đọc tất cả</span>
+              <span>{tr("Đọc tất cả", "Mark all read")}</span>
             </button>
           )}
         </div>
@@ -129,7 +131,7 @@ export function NotificationBellDropdown() {
                 : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            Tất cả
+            {tr("Tất cả", "All")}
           </button>
           <button
             type="button"
@@ -144,7 +146,7 @@ export function NotificationBellDropdown() {
                 : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            Chưa đọc ({unreadCount})
+            {tr("Chưa đọc", "Unread")} ({unreadCount})
           </button>
         </div>
 
@@ -153,7 +155,7 @@ export function NotificationBellDropdown() {
           {loading && displayedList.length === 0 ? (
             <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-5 animate-spin text-primary" />
-              <span>Đang tải thông báo...</span>
+              <span>{tr("Đang tải thông báo...", "Loading notifications...")}</span>
             </div>
           ) : displayedList.length === 0 ? (
             <div className="py-10 px-4 text-center space-y-2">
@@ -162,11 +164,11 @@ export function NotificationBellDropdown() {
               </div>
               <p className="text-xs font-semibold text-foreground">
                 {filterUnread
-                  ? "Không có thông báo chưa đọc"
-                  : "Chưa có thông báo nào"}
+                  ? tr("Không có thông báo chưa đọc", "No unread notifications")
+                  : tr("Chưa có thông báo nào", "No notifications yet")}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Mọi cập nhật về cuộc họp, AI tóm tắt và biên bản sẽ hiển thị tại đây.
+                {tr("Mọi cập nhật về cuộc họp, AI tóm tắt và biên bản sẽ hiển thị tại đây.", "All updates on meetings, AI summaries, and minutes will appear here.")}
               </p>
             </div>
           ) : (
@@ -190,7 +192,7 @@ export function NotificationBellDropdown() {
             onClick={() => setOpen(false)}
             className="text-xs font-semibold text-primary hover:underline inline-flex items-center justify-center gap-1.5 w-full py-0.5"
           >
-            <span>Xem tất cả thông báo</span>
+            <span>{tr("Xem tất cả thông báo", "View all notifications")}</span>
             <ExternalLink className="size-3" />
           </Link>
         </div>

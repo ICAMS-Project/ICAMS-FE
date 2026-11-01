@@ -15,6 +15,7 @@ import { useRoles, useAssignUserRole } from "../hooks";
 import { useUsers } from "@/features/users/hooks";
 import { getRoleDisplayName } from "@/shared/utils/role";
 import type { AssignRoleModalProps } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export function AssignRoleModal({
   open,
@@ -22,6 +23,7 @@ export function AssignRoleModal({
   defaultRoleId,
   defaultUserId,
 }: AssignRoleModalProps) {
+  const { tr } = useTranslation();
   const { data: rolesData, isLoading: isLoadingRoles } = useRoles();
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const [userSearch, setUserSearch] = useState("");
@@ -89,10 +91,10 @@ export function AssignRoleModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <UserCheck className="size-4" />
             </div>
-            Gán vai trò cho người dùng
+            {tr("Gán vai trò cho người dùng", "Assign Role to User")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Chọn người dùng và vai trò để cập nhật quyền truy cập tương ứng trong hệ thống.
+            {tr("Chọn người dùng và vai trò để cập nhật quyền truy cập tương ứng trong hệ thống.", "Select a user and role to update their access permissions in the system.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -102,11 +104,11 @@ export function AssignRoleModal({
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <UserIcon className="size-3.5 text-muted-foreground" />
-                Người dùng nhận vai trò <span className="text-destructive">*</span>
+                {tr("Người dùng nhận vai trò", "Target User")} <span className="text-destructive">*</span>
               </span>
               {selectedUser && (
                 <span className="text-[10px] text-muted-foreground">
-                  Vai trò hiện tại: <strong className="text-foreground">{getRoleDisplayName(selectedUser.role)}</strong>
+                  {tr("Vai trò hiện tại:", "Current role:")} <strong className="text-foreground">{getRoleDisplayName(selectedUser.role)}</strong>
                 </span>
               )}
             </label>
@@ -116,7 +118,7 @@ export function AssignRoleModal({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Tìm nhanh người dùng theo họ tên, email..."
+                placeholder={tr("Tìm nhanh người dùng theo họ tên, email...", "Quick search user by name, email...")}
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 className="h-8 w-full rounded-xl border border-input bg-muted/40 pl-8 pr-3 text-xs outline-none focus:border-primary focus:bg-background"
@@ -128,10 +130,10 @@ export function AssignRoleModal({
               disabled={isLoadingUsers}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring"
             >
-              <option value="">-- Chọn người dùng ({filteredUsers.length} tài khoản) --</option>
+              <option value="">{tr(`-- Chọn người dùng (${filteredUsers.length} tài khoản) --`, `-- Select user (${filteredUsers.length} accounts) --`)}</option>
               {filteredUsers.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.fullName || "Chưa đặt tên"} ({u.email}) - [{getRoleDisplayName(u.role)}]
+                  {u.fullName || tr("Chưa đặt tên", "Unnamed")} ({u.email}) - [{getRoleDisplayName(u.role)}]
                 </option>
               ))}
             </select>
@@ -147,17 +149,17 @@ export function AssignRoleModal({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <Shield className="size-3.5 text-muted-foreground" />
-              Vai trò cần gán <span className="text-destructive">*</span>
+              {tr("Vai trò cần gán", "Role to Assign")} <span className="text-destructive">*</span>
             </label>
             <select
               {...register("roleId")}
               disabled={isLoadingRoles}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring capitalize"
             >
-              <option value="">-- Chọn vai trò ({roles.length} vai trò) --</option>
+              <option value="">{tr(`-- Chọn vai trò (${roles.length} vai trò) --`, `-- Select role (${roles.length} roles) --`)}</option>
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} {r.isActive !== "active" ? "(Đã vô hiệu hóa)" : ""}
+                  {r.name} {r.isActive !== "active" ? tr("(Đã vô hiệu hóa)", "(Disabled)") : ""}
                 </option>
               ))}
             </select>
@@ -173,17 +175,17 @@ export function AssignRoleModal({
           {selectedUser && selectedRole && (
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-1 text-xs">
               <div className="font-semibold text-foreground flex items-center justify-between">
-                <span>Xác nhận thông tin gán:</span>
+                <span>{tr("Xác nhận thông tin gán:", "Assignment Summary:")}</span>
                 <span className="capitalize font-bold text-primary">
                   {selectedRole.name}
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Tài khoản <strong className="text-foreground">{selectedUser.fullName || selectedUser.email}</strong> sẽ được chuyển từ vai trò{" "}
+                {tr("Tài khoản", "Account")} <strong className="text-foreground">{selectedUser.fullName || selectedUser.email}</strong> {tr("sẽ được chuyển từ vai trò", "will be changed from role")}{" "}
                 <span className="line-through text-muted-foreground/80">
                   {getRoleDisplayName(selectedUser.role)}
                 </span>{" "}
-                sang vai trò mới: <strong className="text-primary capitalize">{selectedRole.name}</strong>.
+                {tr("sang vai trò mới:", "to new role:")} <strong className="text-primary capitalize">{selectedRole.name}</strong>.
               </p>
             </div>
           )}
@@ -197,7 +199,7 @@ export function AssignRoleModal({
               onClick={() => onOpenChange(false)}
               disabled={assignMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -208,12 +210,12 @@ export function AssignRoleModal({
               {assignMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  Đang gán vai trò...
+                  {tr("Đang gán vai trò...", "Assigning role...")}
                 </>
               ) : (
                 <>
                   <UserCheck className="size-3.5" />
-                  Xác nhận gán vai trò
+                  {tr("Xác nhận gán vai trò", "Confirm Role Assignment")}
                 </>
               )}
             </Button>

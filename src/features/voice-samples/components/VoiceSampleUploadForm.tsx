@@ -61,7 +61,7 @@ export function VoiceSampleUploadForm({
   onSubmit,
   isPending,
 }: VoiceSampleUploadFormProps) {
-  const { t } = useTranslation();
+  const { t, tr, isEnglish } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Tab mode: "file" (Tải file từ máy) hoặc "record" (Ghi âm trực tiếp)
@@ -346,14 +346,14 @@ export function VoiceSampleUploadForm({
       !file.name.endsWith(".flac")
     ) {
       setFileError(
-        "Vui lòng chọn file âm thanh hợp lệ (Hỗ trợ: .wav, .mp3, .m4a, .webm, .flac)"
+        tr("Vui lòng chọn file âm thanh hợp lệ (Hỗ trợ: .wav, .mp3, .m4a, .webm, .flac)", "Please select a valid audio file (Supported: .wav, .mp3, .m4a, .webm, .flac)")
       );
       setSelectedFile(null);
       return false;
     }
 
     if (file.size > 50 * 1024 * 1024) {
-      setFileError("Dung lượng file vượt quá giới hạn cho phép (Tối đa 50MB)");
+      setFileError(tr("Dung lượng file vượt quá giới hạn cho phép (Tối đa 50MB)", "File size exceeds the maximum limit (Max 50MB)"));
       setSelectedFile(null);
       return false;
     }
@@ -395,12 +395,12 @@ export function VoiceSampleUploadForm({
 
   const handleFormSubmit = (data: { userId?: string }) => {
     if (isRecording) {
-      setFileError("Vui lòng nhấn nút Dừng ghi âm trước khi tải lên");
+      setFileError(tr("Vui lòng nhấn nút Dừng ghi âm trước khi tải lên", "Please stop recording before uploading"));
       return;
     }
 
     if (!selectedFile) {
-      setFileError("Vui lòng tải lên file hoặc thực hiện ghi âm trực tiếp");
+      setFileError(tr("Vui lòng tải lên file hoặc thực hiện ghi âm trực tiếp", "Please upload an audio file or record directly"));
       return;
     }
 
@@ -435,7 +435,7 @@ export function VoiceSampleUploadForm({
 
   const activeUsers = (users || []).filter((u) => u.isActive === "active");
 
-  const displayName = currentUser?.fullName || currentUser?.email || "Người dùng";
+  const displayName = currentUser?.fullName || currentUser?.email || tr("Người dùng", "User");
   const initials = currentUser?.fullName
     ? currentUser.fullName
         .trim()
@@ -490,14 +490,14 @@ export function VoiceSampleUploadForm({
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">
-                  {currentUser?.email || "Không có email"}
+                  {currentUser?.email || tr("Không có email", "No email")}
                 </p>
               </div>
             </div>
             <div className="text-right shrink-0 hidden sm:block">
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-emerald-500 inline-block" />
-                Đang kích hoạt
+                {tr("Đang kích hoạt", "Active")}
               </span>
             </div>
           </div>
@@ -539,17 +539,20 @@ export function VoiceSampleUploadForm({
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h4 className="font-bold text-sm text-amber-900 dark:text-amber-200">
-                  Lưu ý: Tài khoản đã có 1 hồ sơ giọng nói đang hoạt động
+                  {tr("Lưu ý: Tài khoản đã có 1 hồ sơ giọng nói đang hoạt động", "Note: Account already has 1 active voice profile")}
                 </h4>
                 <Badge
                   variant="outline"
                   className="text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
                 >
-                  Giới hạn 1 hồ sơ / tài khoản
+                  {tr("Giới hạn 1 hồ sơ / tài khoản", "Limit 1 profile / account")}
                 </Badge>
               </div>
               <p className="text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">
-                Hệ thống quy định mỗi tài khoản chỉ duy trì <strong>1 Voice Profile duy nhất</strong>. Khi tạo mới thành công, hồ sơ cũ sẽ tự động bị xóa và chuyển sang trạng thái <strong>Deleted</strong>.
+                {tr(
+                  "Hệ thống quy định mỗi tài khoản chỉ duy trì 1 Voice Profile duy nhất. Khi tạo mới thành công, hồ sơ cũ sẽ tự động bị xóa và chuyển sang trạng thái Deleted.",
+                  "Each account can only maintain 1 active Voice Profile. When a new profile is created, the old profile will be automatically deleted and marked as Deleted."
+                )}
               </p>
 
               {/* Thông tin chi tiết hồ sơ cũ đang tồn tại */}
@@ -561,10 +564,10 @@ export function VoiceSampleUploadForm({
                     </div>
                     <div className="min-w-0">
                       <p className="font-semibold text-foreground truncate max-w-[200px] sm:max-w-xs">
-                        {existingProfile.storageObject?.originalFileName || `Hồ sơ giọng #${existingProfile.id}`}
+                        {existingProfile.storageObject?.originalFileName || `${tr("Hồ sơ giọng", "Voice Profile")} #${existingProfile.id}`}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        Thời lượng: {existingProfile.durationSeconds ? `${existingProfile.durationSeconds}s` : "-"} • Tạo ngày: {new Date(existingProfile.createdAt).toLocaleDateString("vi-VN")}
+                        {tr("Thời lượng:", "Duration:")} {existingProfile.durationSeconds ? `${existingProfile.durationSeconds}s` : "-"} • {tr("Tạo ngày:", "Created:")} {new Date(existingProfile.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")}
                       </p>
                     </div>
                   </div>
@@ -572,7 +575,7 @@ export function VoiceSampleUploadForm({
                     variant="outline"
                     className="text-amber-700 dark:text-amber-400 border-amber-500/30 bg-amber-500/10 text-[10px] font-semibold shrink-0"
                   >
-                    Sẽ chuyển thành Deleted
+                    {tr("Sẽ chuyển thành Deleted", "Will become Deleted")}
                   </Badge>
                 </div>
               )}
@@ -653,10 +656,10 @@ export function VoiceSampleUploadForm({
               </div>
 
               <h3 className="text-base font-bold text-foreground">
-                Kéo & thả file mẫu giọng nói tại đây
+                {tr("Kéo & thả file mẫu giọng nói tại đây", "Drag & drop your voice sample file here")}
               </h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                {t("voiceProfiles.audioFormatHint")} (Khuyến nghị thời lượng từ 10s – 60s)
+                {t("voiceProfiles.audioFormatHint")} {tr("(Khuyến nghị thời lượng từ 10s – 60s)", "(Recommended duration: 10s – 60s)")}
               </p>
 
               <div className="flex items-center gap-2.5 mt-5">
@@ -668,8 +671,8 @@ export function VoiceSampleUploadForm({
                   <Music className="size-4 shrink-0" />
                   <span>
                     {selectedFile
-                      ? `Đã chọn: ${selectedFile.name}`
-                      : "Duyệt file từ máy tính"}
+                      ? `${tr("Đã chọn", "Selected")}: ${selectedFile.name}`
+                      : tr("Duyệt file từ máy tính", "Browse from computer")}
                   </span>
                 </Button>
                 <Button
@@ -679,7 +682,7 @@ export function VoiceSampleUploadForm({
                   className="font-semibold text-xs h-10 px-4 rounded-xl gap-2 text-muted-foreground hover:text-foreground hover:border-blue-300"
                 >
                   <Mic className="size-3.5 text-blue-600 dark:text-blue-400" />
-                  <span>Hoặc ghi âm trực tiếp</span>
+                  <span>{tr("Hoặc ghi âm trực tiếp", "Or record directly")}</span>
                 </Button>
               </div>
             </div>
@@ -697,7 +700,7 @@ export function VoiceSampleUploadForm({
                   type="button"
                   onClick={startRecording}
                   className="group relative size-20 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer mb-4"
-                  title="Nhấn để bắt đầu ghi âm"
+                  title={tr("Nhấn để bắt đầu ghi âm", "Click to start recording")}
                 >
                   <span className="absolute -inset-1.5 rounded-full bg-blue-400/30 animate-pulse" />
                   <Mic className="size-9 relative z-10 transition-transform group-hover:scale-110" />
@@ -707,7 +710,7 @@ export function VoiceSampleUploadForm({
                   {t("voiceProfiles.startRecord")}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                  Nhấn nút micro để bắt đầu. Hãy nói rõ ràng từ 10 – 60 giây trong môi trường yên tĩnh.
+                  {tr("Nhấn nút micro để bắt đầu. Hãy nói rõ ràng từ 10 – 60 giây trong môi trường yên tĩnh.", "Click the microphone button to start. Speak clearly for 10 – 60 seconds in a quiet environment.")}
                 </p>
 
                 {/* Suggested Reading Text Box */}
@@ -785,7 +788,7 @@ export function VoiceSampleUploadForm({
                     className="h-11 px-4 rounded-2xl text-xs font-semibold text-muted-foreground hover:text-foreground"
                   >
                     <X className="size-4 mr-1.5" />
-                    <span>Hủy</span>
+                    <span>{tr("Hủy", "Cancel")}</span>
                   </Button>
                 </div>
               </div>
@@ -814,11 +817,11 @@ export function VoiceSampleUploadForm({
                     {selectedFile.name}
                   </p>
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25 shrink-0">
-                    Sẵn sàng
+                    {tr("Sẵn sàng", "Ready")}
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Dung lượng: {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Mẫu âm thanh giọng nói
+                  {tr("Dung lượng:", "Size:")} {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {tr("Mẫu âm thanh giọng nói", "Voice audio sample")}
                 </p>
               </div>
             </div>
@@ -832,7 +835,7 @@ export function VoiceSampleUploadForm({
                   disabled={isPending || isSubmitting}
                   onClick={startRecording}
                   className="rounded-xl text-xs gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
-                  title="Ghi âm lại"
+                  title={tr("Ghi âm lại", "Re-record")}
                 >
                   <RotateCcw className="size-3.5" />
                   <span className="hidden sm:inline">{t("voiceProfiles.reRecord")}</span>
@@ -845,7 +848,7 @@ export function VoiceSampleUploadForm({
                 disabled={isPending || isSubmitting}
                 onClick={handleRemoveFile}
                 className="size-9 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/50 shrink-0 cursor-pointer"
-                title="Hủy chọn file"
+                title={tr("Hủy chọn file", "Remove file")}
               >
                 <X className="size-4" />
               </Button>
@@ -857,7 +860,7 @@ export function VoiceSampleUploadForm({
             <div className="pt-2 border-t border-blue-200/60 dark:border-blue-900/40">
               <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-foreground">
                 <Volume2 className="size-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Nghe thử bản ghi âm trước khi tải lên:</span>
+                <span>{tr("Nghe thử bản ghi âm trước khi tải lên:", "Preview recording before uploading:")}</span>
               </div>
               <audio controls src={previewUrl} className="w-full h-9 rounded-lg" />
             </div>
@@ -872,10 +875,13 @@ export function VoiceSampleUploadForm({
         </div>
         <div className="space-y-1 text-xs">
           <p className="font-semibold text-foreground">
-            Mẹo ghi âm mẫu giọng nói đạt độ chuẩn AI
+            {tr("Mẹo ghi âm mẫu giọng nói đạt độ chuẩn AI", "Tips for recording an AI-ready voice sample")}
           </p>
           <p className="text-muted-foreground leading-relaxed text-[11px]">
-            File âm thanh nên dài từ 10 - 60 giây của đúng một người nói trong môi trường yên tĩnh, không tiếng nhạc nền giúp hệ thống nhận diện chính xác nhất khi tham gia cuộc họp.
+            {tr(
+              "File âm thanh nên dài từ 10 - 60 giây của đúng một người nói trong môi trường yên tĩnh, không tiếng nhạc nền giúp hệ thống nhận diện chính xác nhất khi tham gia cuộc họp.",
+              "The audio file should be 10 - 60 seconds of a single speaker in a quiet environment without background music for accurate speaker identification during meetings."
+            )}
           </p>
         </div>
       </div>
@@ -898,7 +904,7 @@ export function VoiceSampleUploadForm({
         ) : hasExistingProfile ? (
           <>
             <RotateCcw className="size-4" />
-            <span>Tải lên & Thay thế hồ sơ cũ</span>
+            <span>{tr("Tải lên & Thay thế hồ sơ cũ", "Upload & Replace Old Profile")}</span>
           </>
         ) : (
           <>
@@ -912,12 +918,17 @@ export function VoiceSampleUploadForm({
       <ConfirmationModal
         isOpen={showOverwriteModal}
         variant="destructive"
-        title="Xác nhận thay thế hồ sơ giọng nói"
-        description={`Tài khoản này hiện đã có 1 hồ sơ giọng nói hoạt động (${
-          existingProfile?.storageObject?.originalFileName || `Mẫu giọng #${existingProfile?.id}`
-        }). Nếu bạn tiếp tục tạo mới, hồ sơ cũ sẽ tự động bị xóa và chuyển sang trạng thái Deleted để thay bằng hồ sơ mới. Bạn có chắc chắn muốn tiếp tục không?`}
-        confirmLabel="Đồng ý & Thay thế"
-        cancelLabel="Hủy bỏ"
+        title={tr("Xác nhận thay thế hồ sơ giọng nói", "Confirm Voice Profile Replacement")}
+        description={tr(
+          `Tài khoản này hiện đã có 1 hồ sơ giọng nói hoạt động (${
+            existingProfile?.storageObject?.originalFileName || `Mẫu giọng #${existingProfile?.id}`
+          }). Nếu bạn tiếp tục tạo mới, hồ sơ cũ sẽ tự động bị xóa và chuyển sang trạng thái Deleted để thay bằng hồ sơ mới. Bạn có chắc chắn muốn tiếp tục không?`,
+          `This account currently has 1 active voice profile (${
+            existingProfile?.storageObject?.originalFileName || `Voice Sample #${existingProfile?.id}`
+          }). If you continue, the old profile will be automatically deleted and replaced by the new profile. Are you sure you want to proceed?`
+        )}
+        confirmLabel={tr("Đồng ý & Thay thế", "Confirm & Replace")}
+        cancelLabel={tr("Hủy bỏ", "Cancel")}
         onConfirm={handleConfirmOverwrite}
         onCancel={() => {
           setShowOverwriteModal(false);

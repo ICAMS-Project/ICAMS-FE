@@ -13,12 +13,14 @@ import { Edit3, Loader2, Shield, CheckCircle2, AlertCircle } from "lucide-react"
 import { updateRoleSchema, type UpdateRoleFormData } from "../schema";
 import { useUpdateRole } from "../hooks";
 import type { EditRoleModalProps } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export function EditRoleModal({
   role,
   open,
   onOpenChange,
 }: EditRoleModalProps) {
+  const { tr } = useTranslation();
   const {
     register,
     handleSubmit,
@@ -66,10 +68,10 @@ export function EditRoleModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <Edit3 className="size-4" />
             </div>
-            Cập nhật vai trò
+            {tr("Cập nhật vai trò", "Update Role")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Chỉnh sửa tên vai trò hoặc trạng thái hiệu lực trong hệ thống.
+            {tr("Chỉnh sửa tên vai trò hoặc trạng thái hiệu lực trong hệ thống.", "Edit role name or active status in the system.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -78,11 +80,11 @@ export function EditRoleModal({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <Shield className="size-3.5 text-muted-foreground" />
-              Tên vai trò <span className="text-destructive">*</span>
+              {tr("Tên vai trò", "Role Name")} <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
-              placeholder="VD: manager, supervisor..."
+              placeholder={tr("VD: manager, supervisor...", "E.g., manager, supervisor...")}
               {...register("name")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
             />
@@ -98,14 +100,14 @@ export function EditRoleModal({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <CheckCircle2 className="size-3.5 text-muted-foreground" />
-              Trạng thái
+              {tr("Trạng thái", "Status")}
             </label>
             <select
               {...register("isActive")}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring"
             >
-              <option value="active">Đang hoạt động (active)</option>
-              <option value="inactive">Tạm ngưng / Vô hiệu hóa (inactive)</option>
+              <option value="active">{tr("Đang hoạt động (active)", "Active")}</option>
+              <option value="inactive">{tr("Tạm ngưng / Vô hiệu hóa (inactive)", "Disabled")}</option>
             </select>
           </div>
 
@@ -113,7 +115,7 @@ export function EditRoleModal({
           {role && (
             <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-1">
               <p className="text-[10px] text-muted-foreground">
-                Mã định danh vai trò:{" "}
+                {tr("Mã định danh vai trò:", "Role ID:")}{" "}
                 <span className="font-mono text-foreground font-semibold">
                   {role.id}
                 </span>
@@ -130,7 +132,7 @@ export function EditRoleModal({
               onClick={() => onOpenChange(false)}
               disabled={updateMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -141,10 +143,10 @@ export function EditRoleModal({
               {updateMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  Đang lưu...
+                  {tr("Đang lưu...", "Saving...")}
                 </>
               ) : (
-                "Lưu thay đổi"
+                tr("Lưu thay đổi", "Save Changes")
               )}
             </Button>
           </div>

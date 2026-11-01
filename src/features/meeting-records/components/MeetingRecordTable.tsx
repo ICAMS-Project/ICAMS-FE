@@ -6,7 +6,6 @@ import {
   Edit3,
   Power,
   UserPlus,
-  Sparkles,
   Loader2,
   ArrowRight,
   Headphones,
@@ -23,6 +22,7 @@ import { DeleteMeetingRecordModal } from "./DeleteMeetingRecordModal";
 import { AddMeetingRecordUserModal } from "./AddMeetingRecordUserModal";
 import { QuickAudioPlayerModal } from "./QuickAudioPlayerModal";
 import { getMeetingAudioInfo } from "../utils/audio";
+import { useTranslation } from "@/shared/i18n";
 
 interface MeetingRecordTableProps {
   meetingRecords: MeetingRecord[];
@@ -58,6 +58,7 @@ function MeetingMembersCell({
   onManageUsers: () => void;
 }) {
   const { data: meetingData, isLoading } = useMeetingRecordUsers(meeting.id);
+  const { t } = useTranslation();
 
   const members: MeetingRecordUser[] =
     meetingData?.meetingUsers ||
@@ -70,7 +71,7 @@ function MeetingMembersCell({
     return (
       <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
         <Loader2 className="size-3 animate-spin text-muted-foreground/70" />
-        <span className="text-[10px]">Đang tải...</span>
+        <span className="text-[10px]">{t("meetingTable.loading")}</span>
       </div>
     );
   }
@@ -81,9 +82,9 @@ function MeetingMembersCell({
         type="button"
         onClick={onManageUsers}
         className="text-[11px] text-muted-foreground hover:text-primary transition-colors cursor-pointer group flex items-center gap-1"
-        title="Nhấn để gán thành viên vào cuộc họp"
+        title={t("meetingTable.assignMembersTitle")}
       >
-        <span>Chưa có</span>
+        <span>{t("meetingTable.noMembers")}</span>
         <UserPlus className="size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
       </button>
     );
@@ -97,13 +98,13 @@ function MeetingMembersCell({
     <div
       onClick={onManageUsers}
       className="cursor-pointer group py-1 space-y-1"
-      title={`${members.length} thành viên tham gia - Nhấn để quản lý`}
+      title={t("meetingTable.membersCountTitle", { count: members.length })}
     >
       <div className="flex items-center -space-x-2.5">
         {preview.map((u, idx) => {
           const userObj = u.user;
           const name =
-            userObj?.fullName || userObj?.email || `Thành viên ${idx + 1}`;
+            userObj?.fullName || userObj?.email || `${t("meetingTable.member")} ${idx + 1}`;
           const role = u.meetingRole || "Participant";
           const isSec = role.toLowerCase() === "secretary";
           const uObj = userObj as (typeof userObj & { profilePicture?: string; avatar?: string }) | undefined;
@@ -115,7 +116,7 @@ function MeetingMembersCell({
               className={`size-8 border-2 border-background ring-1 shadow-xs transition-transform duration-200 group-hover:scale-105 ${
                 isSec ? "ring-purple-500/80" : "ring-border/80"
               }`}
-              title={`${name} (${role})${isSec ? " - Quyền upload" : ""}`}
+              title={`${name} (${role})${isSec ? ` - ${t("meetingTable.uploadPermission")}` : ""}`}
             >
               {avatarUrl && <AvatarImage src={avatarUrl} alt={name} />}
               <AvatarFallback
@@ -132,7 +133,7 @@ function MeetingMembersCell({
         {remaining > 0 && (
           <div
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-foreground border-2 border-background ring-1 ring-border/80 shadow-xs transition-transform duration-200 group-hover:scale-105"
-            title={`+${remaining} thành viên khác`}
+            title={t("meetingTable.moreMembers", { count: remaining })}
           >
             +{remaining}
           </div>
@@ -143,13 +144,13 @@ function MeetingMembersCell({
         {secretary ? (
           <span
             className="font-semibold text-purple-600 dark:text-purple-400 truncate block max-w-[150px]"
-            title={`Thư ký: ${secretary.user?.fullName || secretary.userId}`}
+            title={`${t("meetingTable.secretary")}: ${secretary.user?.fullName || secretary.userId}`}
           >
-            Thư ký: {secretary.user?.fullName || "Đã phân công"}
+            {t("meetingTable.secretary")}: {secretary.user?.fullName || t("meetingTable.assigned")}
           </span>
         ) : (
           <span className="font-medium text-amber-600 dark:text-amber-400 truncate block">
-            Chưa có Thư ký
+            {t("meetingTable.noSecretary")}
           </span>
         )}
       </div>
@@ -164,6 +165,8 @@ export function MeetingRecordTable({
 }: MeetingRecordTableProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t, isEnglish } = useTranslation();
+  const dateLocale = isEnglish ? "en-GB" : "vi-VN";
   const isAdminPath = location.pathname.startsWith("/admin");
 
   const [selectedMeetingForEdit, setSelectedMeetingForEdit] =
@@ -182,25 +185,25 @@ export function MeetingRecordTable({
           <table className="w-full text-left text-xs">
             <thead className="bg-muted/40 border-b border-border/70 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               <tr>
-                <th className="py-3.5 px-4 font-semibold">CUỘC HỌP</th>
-                <th className="py-3.5 px-4 font-semibold">THỜI GIAN BẮT ĐẦU</th>
-                <th className="py-3.5 px-4 font-semibold">TRẠNG THÁI</th>
-                <th className="py-3.5 px-4 font-semibold">BẢN GHI ÂM</th>
-                <th className="py-3.5 px-4 font-semibold">THÀNH VIÊN</th>
-                <th className="py-3.5 px-4 font-semibold text-right">THAO TÁC</th>
+                <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colMeeting")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colStartTime")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colStatus")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colRecording")}</th>
+                <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colMembers")}</th>
+                <th className="py-3.5 px-4 font-semibold text-right">{t("meetingTable.colActions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
               {meetingRecords.map((m) => {
                 const meetingDate = m.scheduledStart
-                  ? new Date(m.scheduledStart).toLocaleDateString("vi-VN", {
+                  ? new Date(m.scheduledStart).toLocaleDateString(dateLocale, {
                       day: "2-digit",
                       month: "2-digit",
                       year: "numeric",
                     })
-                  : "Chưa đặt ngày";
+                  : t("meetingTable.noDate");
                 const meetingTime = m.scheduledStart
-                  ? new Date(m.scheduledStart).toLocaleTimeString("vi-VN", {
+                  ? new Date(m.scheduledStart).toLocaleTimeString(dateLocale, {
                       hour: "2-digit",
                       minute: "2-digit",
                     })
@@ -236,7 +239,7 @@ export function MeetingRecordTable({
                             <ArrowRight className="size-3 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-blue-600" />
                           </p>
                           <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                            {m.description || "Chưa có mô tả chi tiết."}
+                            {m.description || t("meetingTable.noDescription")}
                           </p>
                         </div>
                       </div>
@@ -269,7 +272,7 @@ export function MeetingRecordTable({
                             isActive ? "bg-emerald-500" : "bg-muted-foreground"
                           }`}
                         />
-                        {isActive ? "Đang hoạt động" : "Tạm ngưng"}
+                        {isActive ? t("meetingTable.active") : t("meetingTable.inactive")}
                       </span>
                     </td>
 
@@ -283,12 +286,12 @@ export function MeetingRecordTable({
                           type="button"
                           onClick={() => setSelectedMeetingForAudio(m)}
                           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 transition-all group/btn cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
-                          title="Bấm để mở trình phát nghe lại bản ghi âm cuộc họp"
+                          title={t("meetingTable.listenAgainTitle")}
                         >
                           <span className="size-4.5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 group-hover/btn:scale-110 shadow-xs">
                             <Play className="size-2.5 ml-0.5" />
                           </span>
-                          <span>Nghe lại</span>
+                          <span>{t("meetingTable.listenAgain")}</span>
                           {audioInfo.durationSeconds > 0 && (
                             <span className="text-[10px] font-mono text-blue-700 dark:text-blue-300 font-semibold opacity-90">
                               • {audioInfo.formattedDuration}
@@ -298,7 +301,7 @@ export function MeetingRecordTable({
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/70 italic">
                           <MicOff className="size-3" />
-                          <span>Chờ Thư ký up</span>
+                          <span>{t("meetingTable.waitingSecretary")}</span>
                         </span>
                       )}
                     </td>
@@ -327,7 +330,7 @@ export function MeetingRecordTable({
                             size="icon"
                             onClick={() => setSelectedMeetingForAudio(m)}
                             className="size-8 rounded-lg text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                            title="Nghe lại bản ghi âm cuộc họp"
+                            title={t("meetingTable.listenAgainTitle")}
                           >
                             <Headphones className="size-3.5" />
                           </Button>
@@ -336,21 +339,10 @@ export function MeetingRecordTable({
                         {/* Process AI / Detail Workflow Button */}
                         <Button
                           variant="ghost"
-                          size="sm"
-                          onClick={() => navigate(detailUrl)}
-                          className="h-8 px-2.5 rounded-lg text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-xs font-semibold gap-1.5"
-                          title="Xử lý ghi âm & Thẩm định AI (3 bước)"
-                        >
-                          <Sparkles className="size-3.5" />
-                          <span className="hidden xl:inline">Quy trình AI</span>
-                        </Button>
-
-                        <Button
-                          variant="ghost"
                           size="icon"
                           onClick={() => setSelectedMeetingForUsers(m)}
                           className="size-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10"
-                          title="Quản lý thành viên cuộc họp"
+                          title={t("meetingTable.manageMembers")}
                         >
                           <UserPlus className="size-3.5" />
                         </Button>
@@ -360,7 +352,7 @@ export function MeetingRecordTable({
                           size="icon"
                           onClick={() => setSelectedMeetingForEdit(m)}
                           className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
-                          title="Chỉnh sửa thông tin cuộc họp"
+                          title={t("meetingTable.editMeeting")}
                         >
                           <Edit3 className="size-3.5" />
                         </Button>
@@ -376,8 +368,8 @@ export function MeetingRecordTable({
                           }`}
                           title={
                             isActive
-                              ? "Tạm ngưng cuộc họp"
-                              : "Kích hoạt lại cuộc họp"
+                              ? t("meetingTable.pauseMeeting")
+                              : t("meetingTable.reactivateMeeting")
                           }
                         >
                           <Power className="size-3.5" />

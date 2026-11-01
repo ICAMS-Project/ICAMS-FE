@@ -25,8 +25,10 @@ import {
   resolveNotificationTargetRoute,
 } from "../utils/notificationMeta";
 import type { AppNotification } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export default function NotificationsPage() {
+  const { tr } = useTranslation();
   const navigate = useNavigate();
   const { role, user } = useAuthStore();
   const isAdmin = isSystemAdmin(user?.role || role);
@@ -107,10 +109,10 @@ export default function NotificationsPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">
-              Trung tâm Thông báo
+              {tr("Trung tâm Thông báo", "Notification Center")}
             </h1>
             <p className="text-xs text-muted-foreground">
-              Theo dõi toàn bộ thông báo thời gian thực về cuộc họp, phân tích AI, biên bản và hỗ trợ.
+              {tr("Theo dõi toàn bộ thông báo thời gian thực về cuộc họp, phân tích AI, biên bản và hỗ trợ.", "Track all real-time notifications on meetings, AI analysis, minutes, and support.")}
             </p>
           </div>
         </div>
@@ -124,7 +126,7 @@ export default function NotificationsPage() {
             className="h-9 text-xs gap-1.5 rounded-xl cursor-pointer"
           >
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            <span>Làm mới</span>
+            <span>{tr("Làm mới", "Refresh")}</span>
           </Button>
 
           {unreadCount > 0 && (
@@ -135,7 +137,7 @@ export default function NotificationsPage() {
               className="h-9 px-3.5 text-xs font-semibold gap-1.5 rounded-xl cursor-pointer"
             >
               <CheckCheck className="size-4" />
-              <span>Đánh dấu tất cả đã đọc</span>
+              <span>{tr("Đánh dấu tất cả đã đọc", "Mark all as read")}</span>
             </Button>
           )}
         </div>
@@ -145,7 +147,7 @@ export default function NotificationsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-            <span>Tổng thông báo</span>
+            <span>{tr("Tổng thông báo", "Total Notifications")}</span>
             <Layers className="size-4" />
           </div>
           <div className="text-2xl font-bold text-foreground">{total}</div>
@@ -153,7 +155,7 @@ export default function NotificationsPage() {
 
         <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-xs font-semibold text-amber-600">
-            <span>Chưa đọc</span>
+            <span>{tr("Chưa đọc", "Unread")}</span>
             <MailWarning className="size-4" />
           </div>
           <div className="text-2xl font-bold text-amber-600">{unreadCount}</div>
@@ -161,7 +163,7 @@ export default function NotificationsPage() {
 
         <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-xs font-semibold text-emerald-600">
-            <span>Đã đọc</span>
+            <span>{tr("Đã đọc", "Read")}</span>
             <MailOpen className="size-4" />
           </div>
           <div className="text-2xl font-bold text-emerald-600">{readCount}</div>
@@ -174,9 +176,9 @@ export default function NotificationsPage() {
         <div className="flex items-center gap-1.5">
           {(
             [
-              { key: "all", label: "Tất cả" },
-              { key: "unread", label: `Chưa đọc (${unreadCount})` },
-              { key: "read", label: "Đã đọc" },
+              { key: "all", label: tr("Tất cả", "All") },
+              { key: "unread", label: `${tr("Chưa đọc", "Unread")} (${unreadCount})` },
+              { key: "read", label: tr("Đã đọc", "Read") },
             ] as const
           ).map((t) => (
             <button
@@ -204,10 +206,10 @@ export default function NotificationsPage() {
               onChange={(e) => setTypeFilter(e.target.value)}
               className="h-9 rounded-xl border border-input bg-background px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <option value="">-- Tất cả phân loại (9 loại) --</option>
+              <option value="">{tr("-- Tất cả phân loại (9 loại) --", "-- All categories (9 types) --")}</option>
               {ALL_NOTIFICATION_TYPES.map((item) => (
                 <option key={item.value} value={item.value}>
-                  {item.label}
+                  {tr(item.label, item.labelEn)}
                 </option>
               ))}
             </select>
@@ -218,7 +220,7 @@ export default function NotificationsPage() {
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm tiêu đề, nội dung..."
+              placeholder={tr("Tìm tiêu đề, nội dung...", "Search title, content...")}
               className="pl-8.5 h-9 text-xs rounded-xl bg-background"
             />
           </div>
@@ -230,7 +232,7 @@ export default function NotificationsPage() {
         {loading && filteredList.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card py-14 text-center text-xs text-muted-foreground">
             <RefreshCw className="size-5 animate-spin text-primary mx-auto mb-2" />
-            <span>Đang tải danh sách thông báo...</span>
+            <span>{tr("Đang tải danh sách thông báo...", "Loading notifications...")}</span>
           </div>
         ) : filteredList.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card py-14 px-4 text-center space-y-2">
@@ -238,12 +240,12 @@ export default function NotificationsPage() {
               <BellOff className="size-6" />
             </div>
             <p className="text-sm font-semibold text-foreground">
-              Không có thông báo nào
+              {tr("Không có thông báo nào", "No notifications")}
             </p>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               {searchQuery || typeFilter
-                ? "Không tìm thấy thông báo phù hợp với bộ lọc hiện tại."
-                : "Bạn đã xem hết tất cả các thông báo mới nhất."}
+                ? tr("Không tìm thấy thông báo phù hợp với bộ lọc hiện tại.", "No notifications match your current filters.")
+                : tr("Bạn đã xem hết tất cả các thông báo mới nhất.", "You have caught up on all recent notifications.")}
             </p>
           </div>
         ) : (
@@ -263,9 +265,9 @@ export default function NotificationsPage() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
           <span>
-            Trang <strong className="text-foreground">{page}</strong> /{" "}
-            <strong className="text-foreground">{totalPages}</strong> (Tổng{" "}
-            {total} thông báo)
+            {tr("Trang", "Page")} <strong className="text-foreground">{page}</strong> /{" "}
+            <strong className="text-foreground">{totalPages}</strong> ({tr("Tổng", "Total")}{" "}
+            {total} {tr("thông báo", "notifications")})
           </span>
 
           <div className="flex items-center gap-1.5">
@@ -278,7 +280,7 @@ export default function NotificationsPage() {
               className="h-8 px-2.5 text-xs rounded-xl gap-1"
             >
               <ChevronLeft className="size-3.5" />
-              <span>Trước</span>
+              <span>{tr("Trước", "Prev")}</span>
             </Button>
             <Button
               type="button"
@@ -288,7 +290,7 @@ export default function NotificationsPage() {
               onClick={() => handlePageChange(page + 1)}
               className="h-8 px-2.5 text-xs rounded-xl gap-1"
             >
-              <span>Sau</span>
+              <span>{tr("Sau", "Next")}</span>
               <ChevronRight className="size-3.5" />
             </Button>
           </div>

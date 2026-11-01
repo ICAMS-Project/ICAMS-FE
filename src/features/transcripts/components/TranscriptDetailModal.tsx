@@ -15,6 +15,7 @@ import {
   useTranscriptDetail,
   useUpdateTranscript,
 } from "../hooks/useTranscripts";
+import { useTranslation } from "@/shared/i18n";
 
 interface TranscriptDetailModalProps {
   id: string | number | null;
@@ -22,6 +23,7 @@ interface TranscriptDetailModalProps {
 }
 
 export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProps) {
+  const { tr, isEnglish } = useTranslation();
   const { data: transcript, isLoading, error } = useTranscriptDetail(id || "");
   const updateMutation = useUpdateTranscript();
 
@@ -46,7 +48,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
     if (!transcript) return;
     const trimmed = editText.trim();
     if (!trimmed) {
-      toast.warning("Nội dung lời thoại không được để trống!");
+      toast.warning(tr("Nội dung lời thoại không được để trống!", "Transcript content cannot be empty!"));
       return;
     }
 
@@ -60,10 +62,10 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
         },
       });
       setIsEditing(false);
-      toast.success("Cập nhật nội dung transcript thành công!");
+      toast.success(tr("Cập nhật nội dung transcript thành công!", "Transcript updated successfully!"));
     } catch (err: any) {
       toast.error(
-        err?.response?.data?.message || "Cập nhật transcript thất bại!"
+        err?.response?.data?.message || tr("Cập nhật transcript thất bại!", "Failed to update transcript!")
       );
     }
   };
@@ -72,7 +74,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
     <Dialog open={id !== null} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Chi tiết bản ghi lời thoại</DialogTitle>
+          <DialogTitle>{tr("Chi tiết bản ghi lời thoại", "Transcript Details")}</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
@@ -80,31 +82,31 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
             <LoadingSpinner />
           </div>
         ) : error ? (
-          <ErrorState message="Có lỗi xảy ra khi tải thông tin chi tiết. Vui lòng thử lại sau." />
+          <ErrorState message={tr("Có lỗi xảy ra khi tải thông tin chi tiết. Vui lòng thử lại sau.", "An error occurred while loading details. Please try again later.")} />
         ) : transcript ? (
           <div className="py-2">
             <div className="space-y-6 text-sm animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="grid grid-cols-3 gap-3 bg-muted/20 p-5 rounded-xl border border-border">
-                <div className="font-semibold text-muted-foreground">ID Bản dịch</div>
+                <div className="font-semibold text-muted-foreground">{tr("ID Bản dịch", "Transcript ID")}</div>
                 <div className="col-span-2 text-foreground font-medium">{transcript.id}</div>
 
-                <div className="font-semibold text-muted-foreground">ID Bản ghi gốc</div>
+                <div className="font-semibold text-muted-foreground">{tr("ID Bản ghi gốc", "Original Recording ID")}</div>
                 <div className="col-span-2 text-foreground font-medium">{transcript.audioUploadId}</div>
 
-                <div className="font-semibold text-muted-foreground">ID Đoạn âm thanh</div>
+                <div className="font-semibold text-muted-foreground">{tr("ID Đoạn âm thanh", "Audio Segment ID")}</div>
                 <div className="col-span-2 text-foreground font-medium">{transcript.audioSegmentId}</div>
 
-                <div className="font-semibold text-muted-foreground">Người nói</div>
+                <div className="font-semibold text-muted-foreground">{tr("Người nói", "Speaker")}</div>
                 <div className="col-span-2">
                   <Badge variant={transcript.person ? "default" : "outline"}>
-                    {transcript.person || "Chưa xác định"}
+                    {transcript.person || tr("Chưa xác định", "Unknown")}
                   </Badge>
                 </div>
 
-                <div className="font-semibold text-muted-foreground">Ngày dịch</div>
+                <div className="font-semibold text-muted-foreground">{tr("Ngày dịch", "Transcribed At")}</div>
                 <div className="col-span-2">
                   {transcript.createdAt
-                    ? new Intl.DateTimeFormat("vi-VN", {
+                    ? new Intl.DateTimeFormat(isEnglish ? "en-GB" : "vi-VN", {
                         day: "2-digit",
                         month: "2-digit",
                         year: "numeric",
@@ -118,7 +120,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="font-semibold text-base text-foreground">
-                    Nội dung văn bản (STT)
+                    {tr("Nội dung văn bản (STT)", "Transcript Text (STT)")}
                   </h4>
                   {!isEditing && (
                     <Button
@@ -132,7 +134,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
                       className="h-8 text-xs gap-1.5"
                     >
                       <Pencil className="size-3.5" />
-                      <span>Chỉnh sửa nội dung</span>
+                      <span>{tr("Chỉnh sửa nội dung", "Edit Content")}</span>
                     </Button>
                   )}
                 </div>
@@ -156,7 +158,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
                         className="h-8 text-xs gap-1"
                       >
                         <X className="size-3.5" />
-                        <span>Hủy</span>
+                        <span>{tr("Hủy", "Cancel")}</span>
                       </Button>
                       <Button
                         type="button"
@@ -170,7 +172,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
                         ) : (
                           <Check className="size-3.5" />
                         )}
-                        <span>Lưu thay đổi</span>
+                        <span>{tr("Lưu thay đổi", "Save Changes")}</span>
                       </Button>
                     </div>
                   </div>
@@ -178,7 +180,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
                   <div className="p-4 bg-background rounded-xl border border-border min-h-[100px] leading-relaxed whitespace-pre-wrap">
                     {transcript.transcriptText || (
                       <span className="text-muted-foreground italic">
-                        Không có nội dung.
+                        {tr("Không có nội dung.", "No content.")}
                       </span>
                     )}
                   </div>
@@ -188,7 +190,7 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
           </div>
         ) : (
           <div className="text-center text-muted-foreground py-8">
-            Không tìm thấy thông tin
+            {tr("Không tìm thấy thông tin", "No information found")}
           </div>
         )}
       </DialogContent>

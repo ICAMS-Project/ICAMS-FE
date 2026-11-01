@@ -3,8 +3,10 @@ import { AudioSegmentTable } from "../components/AudioSegmentTable";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { EmptyState } from "@/shared/components/common/EmptyState";
 import { ErrorState } from "@/shared/components/common/ErrorState";
+import { useTranslation } from "@/shared/i18n";
 
 export default function ManageAudioSegmentList() {
+  const { tr } = useTranslation();
   const { data: segments, isLoading, error } = useAudioSegments();
   const deleteMutation = useDeleteAudioSegment();
 
@@ -24,9 +26,9 @@ export default function ManageAudioSegmentList() {
     <div className="mx-auto w-full max-w-7xl px-4 py-8">
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Phân tích bản ghi</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{tr("Phân tích bản ghi", "Audio Segment Analysis")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Quản lý các phân đoạn âm thanh đã được chia nhỏ và nhận diện người nói.
+            {tr("Quản lý các phân đoạn âm thanh đã được chia nhỏ và nhận diện người nói.", "Manage segmented audio clips and speaker identification.")}
           </p>
         </div>
       </div>
@@ -36,12 +38,12 @@ export default function ManageAudioSegmentList() {
           <LoadingSpinner className="py-20" size="lg" />
         ) : error ? (
           <ErrorState 
-            message="Không thể tải danh sách phân đoạn. Vui lòng thử lại sau."
+            message={tr("Không thể tải danh sách phân đoạn. Vui lòng thử lại sau.", "Unable to load audio segments. Please try again later.")}
           />
         ) : !segments || segments.length === 0 ? (
           <EmptyState
-            title="Chưa có phân đoạn nào"
-            description="Hệ thống chưa phân tích được phân đoạn âm thanh nào từ các bản ghi."
+            title={tr("Chưa có phân đoạn nào", "No segments yet")}
+            description={tr("Hệ thống chưa phân tích được phân đoạn âm thanh nào từ các bản ghi.", "No audio segments have been analyzed from recordings yet.")}
           />
         ) : (
           <AudioSegmentTable 

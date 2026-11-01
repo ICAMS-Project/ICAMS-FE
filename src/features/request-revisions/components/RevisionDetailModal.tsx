@@ -10,6 +10,10 @@ import {
   Trash2,
   Edit,
   MailCheck,
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  Zap,
 } from "lucide-react";
 import {
   Dialog,
@@ -24,6 +28,7 @@ import {
   useUpdateRequestRevision,
   useDeleteRequestRevision,
 } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision, RequestRevisionStatus } from "../types";
 
 export interface RevisionDetailModalProps {
@@ -41,7 +46,9 @@ export function RevisionDetailModal({
   onEditClick,
   onApproved,
 }: RevisionDetailModalProps) {
+  const { tr, isEnglish } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const [pendingActionStatus, setPendingActionStatus] = useState<RequestRevisionStatus | null>(null);
 
   const updateMutation = useUpdateRequestRevision();
   const deleteMutation = useDeleteRequestRevision({
@@ -52,6 +59,9 @@ export function RevisionDetailModal({
 
   if (!revision) return null;
 
+  const isCompletedStatus = revision.status === "yes" || revision.status === "completed";
+  const isRejectedStatus = revision.status === "no" || revision.status === "rejected";
+
   const handleCopyId = () => {
     if (revision.id) {
       navigator.clipboard.writeText(revision.id);
@@ -61,6 +71,7 @@ export function RevisionDetailModal({
   };
 
   const handleQuickStatusChange = (newStatus: RequestRevisionStatus) => {
+    setPendingActionStatus(newStatus);
     updateMutation.mutate(
       {
         id: revision.id,
@@ -72,13 +83,16 @@ export function RevisionDetailModal({
             onApproved?.();
           }
         },
+        onSettled: () => {
+          setPendingActionStatus(null);
+        },
       }
     );
   };
 
   const handleDelete = () => {
     if (
-      window.confirm("Bạn có chắc chắn muốn xóa yêu cầu chỉnh sửa biên bản này?")
+      window.confirm(tr("Bạn có chắc chắn muốn xóa yêu cầu chỉnh sửa biên bản này?", "Are you sure you want to delete this revision request?"))
     ) {
       deleteMutation.mutate(revision.id);
     }
@@ -89,31 +103,31 @@ export function RevisionDetailModal({
   const secretary = revision.secretary;
 
   const createdAtStr = revision.createdAt
-    ? new Date(revision.createdAt).toLocaleString("vi-VN")
+    ? new Date(revision.createdAt).toLocaleString(isEnglish ? "en-GB" : "vi-VN")
     : null;
   const updatedAtStr = revision.updatedAt
-    ? new Date(revision.updatedAt).toLocaleString("vi-VN")
+    ? new Date(revision.updatedAt).toLocaleString(isEnglish ? "en-GB" : "vi-VN")
     : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg bg-card border-border shadow-xl">
         <DialogHeader>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-4 pr-8">
             <div className="flex items-center gap-2.5">
               <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center">
                 <FileText className="size-5 text-primary" />
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-foreground">
-                  Chi tiết yêu cầu chỉnh sửa
+                  {tr("Chi tiết yêu cầu chỉnh sửa", "Revision Request Details")}
                 </DialogTitle>
                 <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground font-mono">
                   <span>ID: {revision.id.slice(0, 10)}...</span>
                   <button
                     onClick={handleCopyId}
                     className="hover:text-foreground inline-flex items-center"
-                    title="Sao chép ID"
+                    title={tr("Sao chép ID", "Copy ID")}
                   >
                     {copied ? (
                       <Check className="size-3 text-emerald-500" />
@@ -133,15 +147,15 @@ export function RevisionDetailModal({
           <div className="p-3 rounded-xl bg-muted/40 border border-border/70 space-y-1">
             <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
               <Calendar className="size-3 text-primary" />
-              <span>Biên bản cuộc họp liên kết</span>
+              <span>{tr("Biên bản cuộc họp liên kết", "Linked Meeting")}</span>
             </div>
             <p className="font-semibold text-foreground text-sm">
-              {meeting?.title || `Cuộc họp ID: ${revision.meetingRecordId}`}
+              {meeting?.title || `${tr("Cuộc họp ID:", "Meeting ID:")} ${revision.meetingRecordId}`}
             </p>
             {meeting?.scheduledStart && (
               <p className="text-[11px] text-muted-foreground">
-                Thời gian họp:{" "}
-                {new Date(meeting.scheduledStart).toLocaleString("vi-VN")}
+                {tr("Thời gian họp:", "Meeting time:")}{" "}
+                {new Date(meeting.scheduledStart).toLocaleString(isEnglish ? "en-GB" : "vi-VN")}
               </p>
             )}
           </div>
@@ -151,20 +165,20 @@ export function RevisionDetailModal({
             <div className="p-3 rounded-xl bg-background border border-border space-y-1">
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <User className="size-3 text-blue-500" />
-                <span>Thư ký gửi yêu cầu (Secretary)</span>
+                <span>{tr("Thư ký gửi yêu cầu (Secretary)", "Submitted by (Secretary)")}</span>
               </span>
               <p className="font-semibold text-foreground truncate">
-                {(secretary as any)?.fullName || (secretary as any)?.email || revision.secretaryId}
+                {(secretary as any)?.fullName || (secretary as any)?.email || tr("Thư ký", "Secretary")}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-background border border-border space-y-1">
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <Shield className="size-3 text-amber-500" />
-                <span>Quản lý phê duyệt (Manager)</span>
+                <span>{tr("Quản lý phê duyệt (Manager)", "Reviewed by (Manager)")}</span>
               </span>
               <p className="font-semibold text-foreground truncate">
-                {(manager as any)?.fullName || (manager as any)?.email || revision.managerId}
+                {(manager as any)?.fullName || (manager as any)?.email || tr("Quản lý", "Manager")}
               </p>
             </div>
           </div>
@@ -172,12 +186,12 @@ export function RevisionDetailModal({
           {/* Content Description */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              Chỉ dẫn nội dung cần chỉnh sửa:
+              {tr("Chỉ dẫn nội dung cần chỉnh sửa:", "Revision Instructions:")}
             </span>
             <div className="p-3.5 rounded-xl bg-muted/30 border border-border text-foreground leading-relaxed whitespace-pre-wrap">
               {revision.content || (
                 <span className="italic text-muted-foreground">
-                  (Không có nội dung đính kèm)
+                  {tr("(Không có nội dung đính kèm)", "(No content attached)")}
                 </span>
               )}
             </div>
@@ -189,39 +203,58 @@ export function RevisionDetailModal({
               {createdAtStr && (
                 <span className="flex items-center gap-1">
                   <Clock className="size-3" />
-                  Tạo: {createdAtStr}
+                  {tr("Tạo:", "Created:")} {createdAtStr}
                 </span>
               )}
-              {updatedAtStr && <span>Cập nhật: {updatedAtStr}</span>}
+              {updatedAtStr && <span>{tr("Cập nhật:", "Updated:")} {updatedAtStr}</span>}
             </div>
           )}
 
           {/* Quick Status Workflow Action Buttons */}
-          <div className="p-2.5 rounded-xl bg-muted/40 border border-border/80 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">
-              Đổi nhanh tiến độ:
-            </span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Button
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-primary/5 via-muted/50 to-muted/30 border border-primary/20 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Zap className="size-3.5" />
+              </div>
+              <span className="text-xs font-bold text-foreground">
+                {tr("Đổi nhanh tiến độ:", "Quick status update:")}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
                 type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => handleQuickStatusChange("yes")}
-                disabled={updateMutation.isPending || revision.status === "yes"}
-                className="h-7 text-[10px] px-2.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 border-emerald-500/30 cursor-pointer"
+                onClick={() => !isCompletedStatus && handleQuickStatusChange("yes")}
+                disabled={updateMutation.isPending}
+                className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
+                  isCompletedStatus
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/30 cursor-default"
+                    : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-md hover:shadow-emerald-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
+                }`}
               >
-                Hoàn thành
-              </Button>
-              <Button
+                {updateMutation.isPending && pendingActionStatus === "yes" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="size-3.5" />
+                )}
+                <span>{tr("Hoàn thành", "Complete")}</span>
+              </button>
+              <button
                 type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => handleQuickStatusChange("no")}
-                disabled={updateMutation.isPending || revision.status === "no"}
-                className="h-7 text-[10px] px-2.5 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-500/30 cursor-pointer"
+                onClick={() => !isRejectedStatus && handleQuickStatusChange("no")}
+                disabled={updateMutation.isPending}
+                className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
+                  isRejectedStatus
+                    ? "bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-600/25 ring-2 ring-rose-500/30 cursor-default"
+                    : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-600 hover:text-white hover:border-rose-600 hover:shadow-md hover:shadow-rose-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
+                }`}
               >
-                Từ chối
-              </Button>
+                {updateMutation.isPending && pendingActionStatus === "no" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <XCircle className="size-3.5" />
+                )}
+                <span>{tr("Từ chối", "Reject")}</span>
+              </button>
             </div>
           </div>
 
@@ -229,7 +262,10 @@ export function RevisionDetailModal({
             <div className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs animate-in fade-in">
               <MailCheck className="size-4 shrink-0 text-emerald-600" />
               <span>
-                Biên bản đã được tự động phê duyệt. Tệp PDF đã được tạo và gửi về email, vui lòng kiểm tra hộp thư của bạn!
+                {tr(
+                  "Biên bản đã được tự động phê duyệt. Tệp PDF đã được tạo và gửi về email, vui lòng kiểm tra hộp thư của bạn!",
+                  "Minutes have been automatically approved. The PDF has been generated and sent to your email!"
+                )}
               </span>
             </div>
           )}
@@ -238,14 +274,14 @@ export function RevisionDetailModal({
         <DialogFooter className="flex items-center justify-between gap-2 pt-2 sm:justify-between">
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
-            className="h-8 text-xs text-destructive hover:bg-destructive/10 gap-1.5"
+            className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/80 hover:bg-rose-600 hover:text-white hover:border-rose-600 hover:shadow-md hover:shadow-rose-600/20 active:scale-95 transition-all gap-1.5 cursor-pointer"
           >
             <Trash2 className="size-3.5" />
-            <span>Xóa</span>
+            <span>{tr("Xóa", "Delete")}</span>
           </Button>
 
           <div className="flex items-center gap-2">
@@ -260,7 +296,7 @@ export function RevisionDetailModal({
               className="h-8 text-xs gap-1.5"
             >
               <Edit className="size-3.5" />
-              <span>Sửa</span>
+              <span>{tr("Sửa", "Edit")}</span>
             </Button>
             <Button
               type="button"
@@ -268,7 +304,7 @@ export function RevisionDetailModal({
               onClick={() => onOpenChange(false)}
               className="h-8 text-xs"
             >
-              Đóng
+              {tr("Đóng", "Close")}
             </Button>
           </div>
         </DialogFooter>

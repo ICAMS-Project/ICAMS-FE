@@ -13,6 +13,7 @@ import { Button } from "@/shared/components/ui/button";
 import { transcriptsService } from "@/features/transcripts/services";
 import { meetingMinuteService } from "@/features/meeting-minutes/services";
 import { QUERY_KEYS } from "@/shared/constants";
+import { useTranslation } from "@/shared/i18n";
 
 interface Step2AiAnalysisProps {
   meetingTitle: string;
@@ -35,6 +36,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   isInitialComplete = false,
   autoStart = true,
 }) => {
+  const { tr } = useTranslation();
   const queryClient = useQueryClient();
   const [hasStarted, setHasStarted] = useState(isInitialComplete);
   const [progress, setProgress] = useState(isInitialComplete ? 100 : 0);
@@ -243,27 +245,28 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
 
           <div className="space-y-2">
             <h2 className="text-2xl font-black tracking-tight text-foreground">
-              Phân Tích AI Hoàn Tất 100%!
+              {tr("Phân Tích AI Hoàn Tất 100%!", "AI Analysis 100% Complete!")}
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
-              Đoạn hội thoại của các diễn giả và bản thảo biên bản cuộc họp đã
-              được trích xuất thành công. Bây giờ bạn có thể xem lại, chỉnh sửa
-              hoặc phê duyệt biên bản chính thức.
+              {tr(
+                "Đoạn hội thoại của các diễn giả và bản thảo biên bản cuộc họp đã được trích xuất thành công. Bây giờ bạn có thể xem lại, chỉnh sửa hoặc phê duyệt biên bản chính thức.",
+                "Speaker transcripts and the draft meeting minutes have been successfully extracted. You can now review, edit, or approve the official minutes."
+              )}
             </p>
           </div>
 
           {/* Meeting Metadata Summary Box */}
           <div className="bg-slate-50 dark:bg-muted/30 border border-border/80 rounded-2xl p-4 text-xs space-y-2.5 text-left">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Cuộc họp:</span>
+              <span className="text-muted-foreground">{tr("Cuộc họp:", "Meeting:")}</span>
               <span className="font-bold text-foreground text-right truncate">
-                {meetingTitle || "Cuộc họp"}
+                {meetingTitle || tr("Cuộc họp", "Meeting")}
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Trạng thái:</span>
+              <span className="text-muted-foreground">{tr("Trạng thái:", "Status:")}</span>
               <span className="font-semibold text-blue-600 dark:text-blue-400">
-                Chờ thẩm định & phê duyệt
+                {tr("Chờ thẩm định & phê duyệt", "Pending review & approval")}
               </span>
             </div>
           </div>
@@ -277,7 +280,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               className="w-full sm:w-auto min-w-[200px] h-11 border-border/80 text-foreground hover:bg-muted font-semibold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <RotateCcw className="size-4 text-blue-600 dark:text-blue-400" />
-              <span>Phân Tích Lại Bằng AI</span>
+              <span>{tr("Phân Tích Lại Bằng AI", "Re-analyze with AI")}</span>
             </Button>
 
             <Button
@@ -285,7 +288,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               onClick={onGoToReview}
               className="w-full sm:w-auto min-w-[240px] h-11 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
-              <span>Xem Kết Quả & Thẩm Định Biên Bản</span>
+              <span>{tr("Xem Kết Quả & Thẩm Định Biên Bản", "View Results & Review Minutes")}</span>
               <ArrowRight className="size-4" />
             </Button>
           </div>
@@ -309,10 +312,10 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
         {/* Title & Subtitle */}
         <div className="text-center space-y-1.5">
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-            Hệ Thống AI Đang Phân Tích Cuộc Họp
+            {tr("Hệ Thống AI Đang Phân Tích Cuộc Họp", "AI System Is Analyzing the Meeting")}
           </h2>
           <p className="text-xs text-muted-foreground font-mono">
-            {audioFileName} • Đang xử lý trên cụm máy chủ AI
+            {audioFileName} • {tr("Đang xử lý trên cụm máy chủ AI", "Processing on AI cluster")}
           </p>
         </div>
 
@@ -320,7 +323,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className="text-muted-foreground">
-              {statusMessage || "Tiến trình xử lý"}
+              {statusMessage || tr("Tiến trình xử lý", "Processing progress")}
             </span>
             <span className="text-blue-600 dark:text-blue-400">{progress}%</span>
           </div>
@@ -349,7 +352,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
                   className="h-8 text-xs font-semibold rounded-xl"
                 >
                   <ArrowLeft className="size-3 mr-1" />
-                  Về bước 1
+                  {tr("Về bước 1", "Back to Step 1")}
                 </Button>
               )}
               <Button
@@ -359,7 +362,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
                 onClick={() => runAiAnalysis({ reanalyze: true })}
                 className="h-8 text-xs font-semibold rounded-xl text-destructive hover:bg-destructive/10"
               >
-                Thử lại
+                {tr("Thử lại", "Retry")}
               </Button>
             </div>
           </div>
@@ -387,7 +390,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  1. Đọc DB lấy audio segments và voice profiles
+                  {tr("1. Đọc DB lấy audio segments và voice profiles", "1. Read DB audio segments and voice profiles")}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
                   Fetch DB audio segments & speaker profiles
@@ -403,7 +406,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
                   : "text-blue-600 dark:text-blue-400 animate-pulse"
               }`}
             >
-              {!hasStarted ? "Sẵn sàng" : progress >= 25 ? "Hoàn tất" : "Đang đọc DB..."}
+              {!hasStarted ? tr("Sẵn sàng", "Ready") : progress >= 25 ? tr("Hoàn tất", "Completed") : tr("Đang đọc DB...", "Reading DB...")}
             </span>
           </div>
 
@@ -431,7 +434,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  2. Gửi task lên RabbitMQ Identification
+                  {tr("2. Gửi task lên RabbitMQ Identification", "2. Dispatch task to RabbitMQ Identification")}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
                   Queue task to RabbitMQ broker
@@ -450,12 +453,12 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               }`}
             >
               {!hasStarted
-                ? "Chờ xử lý"
+                ? tr("Chờ xử lý", "Queued")
                 : progress >= 50
-                ? "Hoàn tất"
+                ? tr("Hoàn tất", "Completed")
                 : progress >= 25
-                ? "Đang gửi task..."
-                : "Chờ xử lý"}
+                ? tr("Đang gửi task...", "Dispatching...")
+                : tr("Chờ xử lý", "Queued")}
             </span>
           </div>
 
@@ -483,7 +486,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  3. Đợi & nhận kết quả từ AI (Identification-result)
+                  {tr("3. Đợi & nhận kết quả từ AI (Identification-result)", "3. Await & receive AI results (Identification-result)")}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
                   Biometric speaker diarization & voice matching
@@ -502,12 +505,12 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               }`}
             >
               {!hasStarted
-                ? "Chờ xử lý"
+                ? tr("Chờ xử lý", "Queued")
                 : progress >= 75
-                ? "Hoàn tất"
+                ? tr("Hoàn tất", "Completed")
                 : progress >= 50
-                ? "Đang nhận dạng giọng..."
-                : "Chờ xử lý"}
+                ? tr("Đang nhận dạng giọng...", "Matching voices...")
+                : tr("Chờ xử lý", "Queued")}
             </span>
           </div>
 
@@ -535,7 +538,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  4. Tự động lưu person vào bảng audio_segments & hoàn tất
+                  {tr("4. Tự động lưu person vào bảng audio_segments & hoàn tất", "4. Save speaker identities to audio_segments & complete")}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
                   Save speaker identities & emit complete event
@@ -554,12 +557,12 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               }`}
             >
               {!hasStarted
-                ? "Chờ xử lý"
+                ? tr("Chờ xử lý", "Queued")
                 : progress >= 100
-                ? "Hoàn tất"
+                ? tr("Hoàn tất", "Completed")
                 : progress >= 75
-                ? "Đang lưu kết quả..."
-                : "Chờ xử lý"}
+                ? tr("Đang lưu kết quả...", "Saving results...")
+                : tr("Chờ xử lý", "Queued")}
             </span>
           </div>
         </div>
@@ -575,7 +578,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               className="h-11 px-5 rounded-xl font-semibold text-xs cursor-pointer"
             >
               <ArrowLeft className="size-4 mr-1.5" />
-              Quay lại Bước 1
+              {tr("Quay lại Bước 1", "Back to Step 1")}
             </Button>
           )}
 
@@ -586,7 +589,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all"
             >
               <Sparkles className="size-4" />
-              <span>Bắt đầu phân tích AI</span>
+              <span>{tr("Bắt đầu phân tích AI", "Start AI Analysis")}</span>
               <ArrowRight className="size-4" />
             </Button>
           ) : isAnalyzing && progress < 100 ? (
@@ -596,7 +599,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-blue-600/80 text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 cursor-not-allowed"
             >
               <Loader2 className="size-4 animate-spin" />
-              <span>AI đang phân tích ({progress}%)...</span>
+              <span>{tr("AI đang phân tích", "AI analyzing")} ({progress}%)...</span>
             </Button>
           ) : null}
         </div>

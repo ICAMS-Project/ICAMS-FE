@@ -15,6 +15,7 @@ import { User, Mail, Phone, Shield, Lock, Loader2, UserCheck } from "lucide-reac
 import { updateProfileSchema, type UpdateProfileSchemaType } from "../schema";
 import { useUpdateUser } from "@/features/users/hooks";
 import type { CurrentUser } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 interface EditProfileModalProps {
   open: boolean;
@@ -27,6 +28,7 @@ export function EditProfileModal({
   onOpenChange,
   currentUser,
 }: EditProfileModalProps) {
+  const { tr } = useTranslation();
   const {
     register,
     handleSubmit,
@@ -85,10 +87,10 @@ export function EditProfileModal({
             <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
               <UserCheck className="size-4" />
             </div>
-            Cập nhật thông tin cá nhân
+            {tr("Cập nhật thông tin cá nhân", "Update Personal Information")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Chỉnh sửa thông tin hồ sơ của bạn. Vai trò trong hệ thống được cố định.
+            {tr("Chỉnh sửa thông tin hồ sơ của bạn. Vai trò trong hệ thống được cố định.", "Edit your profile details. System role cannot be changed.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -97,11 +99,11 @@ export function EditProfileModal({
           <div className="space-y-1.5">
             <Label htmlFor="fullName" className="text-xs font-semibold flex items-center gap-1.5">
               <User className="size-3.5 text-muted-foreground" />
-              Họ và tên <span className="text-destructive">*</span>
+              {tr("Họ và tên", "Full Name")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="fullName"
-              placeholder="VD: Nguyen Van A"
+              placeholder={tr("VD: Nguyen Van A", "E.g., John Doe")}
               {...register("fullName")}
               className={errors.fullName ? "border-destructive text-xs h-9" : "text-xs h-9"}
             />
@@ -116,7 +118,7 @@ export function EditProfileModal({
           <div className="space-y-1.5">
             <Label htmlFor="email" className="text-xs font-semibold flex items-center gap-1.5">
               <Mail className="size-3.5 text-muted-foreground" />
-              Email đăng nhập <span className="text-destructive">*</span>
+              {tr("Email đăng nhập", "Login Email")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="email"
@@ -136,12 +138,12 @@ export function EditProfileModal({
           <div className="space-y-1.5">
             <Label htmlFor="phoneNumber" className="text-xs font-semibold flex items-center gap-1.5">
               <Phone className="size-3.5 text-muted-foreground" />
-              Số điện thoại
+              {tr("Số điện thoại", "Phone Number")}
             </Label>
             <Input
               id="phoneNumber"
               type="tel"
-              placeholder="VD: 0987654321"
+              placeholder={tr("VD: 0987654321", "E.g., 0987654321")}
               {...register("phoneNumber")}
               className={errors.phoneNumber ? "border-destructive text-xs h-9 font-mono" : "text-xs h-9 font-mono"}
             />
@@ -157,11 +159,11 @@ export function EditProfileModal({
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                 <Shield className="size-3.5 text-primary" />
-                Vai trò trong hệ thống
+                {tr("Vai trò trong hệ thống", "System Role")}
               </span>
               <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400 border border-amber-500/20">
                 <Lock className="size-3" />
-                Không thể sửa
+                {tr("Không thể sửa", "Read-only")}
               </span>
             </div>
             <div className="pt-1 flex items-center justify-between">
@@ -169,7 +171,7 @@ export function EditProfileModal({
                 {roleName}
               </span>
               <span className="text-[11px] text-muted-foreground italic">
-                Cấp bởi Quản trị viên
+                {tr("Cấp bởi Quản trị viên", "Granted by Administrator")}
               </span>
             </div>
           </div>
@@ -183,7 +185,7 @@ export function EditProfileModal({
               onClick={() => onOpenChange(false)}
               disabled={updateMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -194,10 +196,10 @@ export function EditProfileModal({
               {updateMutation.isPending ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
-                  Đang lưu...
+                  {tr("Đang lưu...", "Saving...")}
                 </>
               ) : (
-                "Lưu thay đổi"
+                tr("Lưu thay đổi", "Save Changes")
               )}
             </Button>
           </div>

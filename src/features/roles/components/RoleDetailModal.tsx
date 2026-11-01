@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { isSystemAdmin } from "@/shared/utils/role";
 import type { RoleDetailModalProps } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export function RoleDetailModal({
   role,
@@ -30,6 +31,7 @@ export function RoleDetailModal({
   onToggleStatus,
   onAssign,
 }: RoleDetailModalProps) {
+  const { tr, isEnglish } = useTranslation();
   const [copied, setCopied] = useState(false);
 
   if (!role) return null;
@@ -40,7 +42,7 @@ export function RoleDetailModal({
   const handleCopyId = () => {
     navigator.clipboard.writeText(role.id);
     setCopied(true);
-    toast.success("Đã sao chép mã định danh vai trò vào bộ nhớ tạm");
+    toast.success(tr("Đã sao chép mã định danh vai trò vào bộ nhớ tạm", "Role ID copied to clipboard"));
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -57,7 +59,7 @@ export function RoleDetailModal({
                 {role.name}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                Chi tiết cấu hình và trạng thái của vai trò trong hệ thống
+                {tr("Chi tiết cấu hình và trạng thái của vai trò trong hệ thống", "Configuration details and status of the role in the system")}
               </DialogDescription>
             </div>
           </div>
@@ -70,7 +72,7 @@ export function RoleDetailModal({
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
-                  Tên vai trò
+                  {tr("Tên vai trò", "Role Name")}
                 </span>
                 <p className="text-sm font-bold text-foreground capitalize">
                   {role.name}
@@ -78,7 +80,7 @@ export function RoleDetailModal({
               </div>
               <div className="flex flex-col items-end gap-1">
                 <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
-                  Trạng thái
+                  {tr("Trạng thái", "Status")}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
@@ -92,7 +94,7 @@ export function RoleDetailModal({
                       isActive ? "bg-emerald-500 animate-pulse" : "bg-destructive"
                     }`}
                   />
-                  {isActive ? "Đang hoạt động" : "Đã vô hiệu hóa"}
+                  {isActive ? tr("Đang hoạt động", "Active") : tr("Đã vô hiệu hóa", "Disabled")}
                 </span>
               </div>
             </div>
@@ -100,7 +102,7 @@ export function RoleDetailModal({
             {/* Role ID with copy button */}
             <div className="pt-2 border-t border-border">
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
-                Mã định danh (Role ID)
+                {tr("Mã định danh (Role ID)", "Role ID")}
               </span>
               <div className="mt-1 flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2 border border-border">
                 <span className="text-xs font-mono text-foreground select-all break-all">
@@ -111,7 +113,7 @@ export function RoleDetailModal({
                   size="sm"
                   onClick={handleCopyId}
                   className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground shrink-0 ml-2"
-                  title="Sao chép ID"
+                  title={tr("Sao chép ID", "Copy ID")}
                 >
                   {copied ? (
                     <Check className="size-3.5 text-emerald-500" />
@@ -126,10 +128,10 @@ export function RoleDetailModal({
             <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
               <span className="text-muted-foreground flex items-center gap-1.5">
                 <KeyRound className="size-3.5 text-primary" />
-                Phân loại vai trò:
+                {tr("Phân loại vai trò:", "Role Category:")}
               </span>
               <span className="font-semibold text-foreground">
-                {isSystemAdminRole ? "Quản trị hệ thống (System Admin)" : "Vai trò người dùng / Nghiệp vụ"}
+                {isSystemAdminRole ? tr("Quản trị hệ thống (System Admin)", "System Administrator") : tr("Vai trò người dùng / Nghiệp vụ", "User / Business Role")}
               </span>
             </div>
 
@@ -137,11 +139,11 @@ export function RoleDetailModal({
               <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Calendar className="size-3.5" />
-                  Cập nhật lần cuối:
+                  {tr("Cập nhật lần cuối:", "Last updated:")}
                 </span>
                 <span className="font-mono text-muted-foreground">
                   {role.updatedAt
-                    ? new Date(role.updatedAt).toLocaleDateString("vi-VN")
+                    ? new Date(role.updatedAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")
                     : "-"}
                 </span>
               </div>
@@ -162,7 +164,7 @@ export function RoleDetailModal({
                   className="text-xs gap-1.5"
                 >
                   <Edit2 className="size-3.5" />
-                  Chỉnh sửa
+                  {tr("Chỉnh sửa", "Edit")}
                 </Button>
               )}
               {onAssign && (
@@ -176,7 +178,7 @@ export function RoleDetailModal({
                   className="text-xs gap-1.5 text-primary hover:text-primary hover:bg-primary/10"
                 >
                   <UserCheck className="size-3.5" />
-                  Gán người dùng
+                  {tr("Gán người dùng", "Assign User")}
                 </Button>
               )}
               {onToggleStatus && (
@@ -196,12 +198,12 @@ export function RoleDetailModal({
                   {isActive ? (
                     <>
                       <Lock className="size-3.5" />
-                      Vô hiệu hóa
+                      {tr("Vô hiệu hóa", "Disable")}
                     </>
                   ) : (
                     <>
                       <Unlock className="size-3.5" />
-                      Kích hoạt
+                      {tr("Kích hoạt", "Activate")}
                     </>
                   )}
                 </Button>
@@ -214,7 +216,7 @@ export function RoleDetailModal({
               onClick={() => onOpenChange(false)}
               className="text-xs px-4"
             >
-              Đóng
+              {tr("Đóng", "Close")}
             </Button>
           </div>
         </div>

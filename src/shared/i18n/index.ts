@@ -87,8 +87,13 @@ export function useTranslation() {
     return translation;
   };
 
+  const tr = (viText: string, enText: string): string => {
+    return language === "en" ? enText : viText;
+  };
+
   return {
     t,
+    tr,
     language,
     isVietnamese: language === "vi",
     isEnglish: language === "en",

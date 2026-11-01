@@ -13,10 +13,10 @@ import { RevisionStatusBadge } from "./RevisionStatusBadge";
 import { RevisionDetailModal } from "./RevisionDetailModal";
 import { EditRevisionModal } from "./EditRevisionModal";
 import {
-  useUpdateRequestRevision,
   useDeleteRequestRevision,
 } from "../hooks";
-import type { RequestRevision, RequestRevisionStatus } from "../types";
+import type { RequestRevision } from "../types";
+import { useTranslation } from "@/shared/i18n";
 import { cn } from "@/lib/utils";
 
 export interface RevisionListTableProps {
@@ -27,13 +27,6 @@ export interface RevisionListTableProps {
   onCreateClick?: () => void;
 }
 
-const statusTabs = [
-  { key: undefined, label: "Tất cả" },
-  { key: "pending", label: "Chờ xử lý" },
-  { key: "yes", label: "Hoàn thành" },
-  { key: "no", label: "Từ chối" },
-];
-
 export function RevisionListTable({
   revisions,
   isLoading,
@@ -41,13 +34,19 @@ export function RevisionListTable({
   onStatusFilterChange,
   onCreateClick,
 }: RevisionListTableProps) {
+  const { tr, isEnglish } = useTranslation();
+  const statusTabs = [
+    { key: undefined, label: tr("Tất cả", "All") },
+    { key: "pending", label: tr("Chờ xử lý", "Pending") },
+    { key: "yes", label: tr("Hoàn thành", "Completed") },
+    { key: "no", label: tr("Từ chối", "Rejected") },
+  ];
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRevision, setSelectedRevision] =
     useState<RequestRevision | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
 
-  const updateMutation = useUpdateRequestRevision();
   const deleteMutation = useDeleteRequestRevision();
 
   const filteredRevisions = useMemo(() => {
@@ -71,7 +70,7 @@ export function RevisionListTable({
 
   const handleDelete = (rev: RequestRevision) => {
     if (
-      window.confirm("Bạn có chắc chắn muốn xóa yêu cầu chỉnh sửa này không?")
+      window.confirm(tr("Bạn có chắc chắn muốn xóa yêu cầu chỉnh sửa này không?", "Are you sure you want to delete this revision request?"))
     ) {
       deleteMutation.mutate(rev.id);
     }
@@ -107,7 +106,7 @@ export function RevisionListTable({
           <div className="relative flex-1 sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
             <Input
-              placeholder="Tìm theo nội dung, cuộc họp..."
+              placeholder={tr("Tìm theo nội dung, cuộc họp...", "Search by content, meeting...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-8.5 h-8.5 text-xs bg-background rounded-xl"
@@ -122,7 +121,7 @@ export function RevisionListTable({
               className="h-8.5 px-3 text-xs gap-1.5 font-semibold rounded-xl shrink-0"
             >
               <Plus className="size-3.5" />
-              <span>Tạo yêu cầu</span>
+              <span>{tr("Tạo yêu cầu", "Create Request")}</span>
             </Button>
           )}
         </div>
@@ -134,12 +133,12 @@ export function RevisionListTable({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/30 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                <th className="py-3 px-4">Cuộc họp</th>
-                <th className="py-3 px-4">Nội dung yêu cầu</th>
-                <th className="py-3 px-4">Thư ký gửi / Quản lý duyệt</th>
-                <th className="py-3 px-4">Trạng thái</th>
-                <th className="py-3 px-4">Ngày tạo</th>
-                <th className="py-3 px-4 text-right">Thao tác</th>
+                <th className="py-3 px-4">{tr("Cuộc họp", "Meeting")}</th>
+                <th className="py-3 px-4">{tr("Nội dung yêu cầu", "Request Content")}</th>
+                <th className="py-3 px-4">{tr("Thư ký gửi / Quản lý duyệt", "Secretary / Manager")}</th>
+                <th className="py-3 px-4">{tr("Trạng thái", "Status")}</th>
+                <th className="py-3 px-4">{tr("Ngày tạo", "Created Date")}</th>
+                <th className="py-3 px-4 text-right">{tr("Thao tác", "Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -148,7 +147,7 @@ export function RevisionListTable({
                   <td colSpan={6} className="py-12 text-center text-muted-foreground">
                     <div className="flex items-center justify-center gap-2">
                       <RefreshCw className="size-4 animate-spin text-primary" />
-                      <span>Đang tải danh sách yêu cầu chỉnh sửa...</span>
+                      <span>{tr("Đang tải danh sách yêu cầu chỉnh sửa...", "Loading revision requests...")}</span>
                     </div>
                   </td>
                 </tr>
@@ -160,12 +159,12 @@ export function RevisionListTable({
                         <FileEdit className="size-5" />
                       </div>
                       <p className="font-semibold text-foreground text-sm">
-                        Không có yêu cầu chỉnh sửa nào
+                        {tr("Không có yêu cầu chỉnh sửa nào", "No revision requests")}
                       </p>
                       <p className="text-[11px]">
                         {searchQuery
-                          ? "Không tìm thấy kết quả phù hợp với từ khóa tìm kiếm."
-                          : "Hiện tại chưa có yêu cầu sửa đổi biên bản nào trong hệ thống."}
+                          ? tr("Không tìm thấy kết quả phù hợp với từ khóa tìm kiếm.", "No matching results found for your search.")
+                          : tr("Hiện tại chưa có yêu cầu sửa đổi biên bản nào trong hệ thống.", "There are currently no minutes revision requests in the system.")}
                       </p>
                     </div>
                   </td>
@@ -174,17 +173,17 @@ export function RevisionListTable({
                 filteredRevisions.map((rev) => {
                   const meetingTitle =
                     (rev.meetingRecord as any)?.title ||
-                    `Cuộc họp ID: ${rev.meetingRecordId.slice(0, 8)}...`;
+                    `${tr("Cuộc họp ID:", "Meeting ID:")} ${rev.meetingRecordId.slice(0, 8)}...`;
                   const managerName =
                     (rev.manager as any)?.fullName ||
                     (rev.manager as any)?.email ||
-                    rev.managerId.slice(0, 8);
+                    tr("Quản lý", "Manager");
                   const secretaryName =
                     (rev.secretary as any)?.fullName ||
                     (rev.secretary as any)?.email ||
-                    rev.secretaryId.slice(0, 8);
+                    tr("Thư ký", "Secretary");
                   const dateStr = rev.createdAt
-                    ? new Date(rev.createdAt).toLocaleDateString("vi-VN")
+                    ? new Date(rev.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")
                     : "-";
 
                   return (
@@ -207,7 +206,7 @@ export function RevisionListTable({
                         <p className="text-foreground leading-relaxed line-clamp-2">
                           {rev.content || (
                             <span className="italic text-muted-foreground">
-                              (Không có nội dung đính kèm)
+                              {tr("(Không có nội dung đính kèm)", "(No content attached)")}
                             </span>
                           )}
                         </p>
@@ -216,36 +215,18 @@ export function RevisionListTable({
                       {/* Secretary and Manager */}
                       <td className="py-3 px-4 align-top text-[11px] space-y-1">
                         <div>
-                          <span className="text-muted-foreground">Thư ký gửi: </span>
+                          <span className="text-muted-foreground">{tr("Thư ký gửi:", "Secretary:")} </span>
                           <strong className="text-foreground">{secretaryName}</strong>
                         </div>
                         <div>
-                          <span className="text-muted-foreground">Quản lý duyệt: </span>
+                          <span className="text-muted-foreground">{tr("Quản lý duyệt:", "Manager:")} </span>
                           <strong className="text-foreground">{managerName}</strong>
                         </div>
                       </td>
 
                       {/* Status */}
-                      <td className="py-3 px-4 align-top space-y-1.5">
+                      <td className="py-3 px-4 align-top">
                         <RevisionStatusBadge status={rev.status} />
-                        <select
-                          value={rev.status}
-                          onChange={(e) =>
-                            updateMutation.mutate({
-                              id: rev.id,
-                              data: {
-                                status: e.target.value as RequestRevisionStatus,
-                                meetingRecordId: rev.meetingRecordId,
-                              },
-                            })
-                          }
-                          disabled={updateMutation.isPending}
-                          className="h-6.5 rounded-lg border border-input bg-background px-2 text-[10px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring block"
-                        >
-                          <option value="pending">Chờ xử lý</option>
-                          <option value="yes">Hoàn thành</option>
-                          <option value="no">Từ chối</option>
-                        </select>
                       </td>
 
                       {/* Date */}
@@ -264,7 +245,7 @@ export function RevisionListTable({
                               setIsDetailOpen(true);
                             }}
                             className="size-7 text-muted-foreground hover:text-foreground"
-                            title="Xem chi tiết"
+                            title={tr("Xem chi tiết", "View details")}
                           >
                             <Eye className="size-3.5" />
                           </Button>
@@ -276,7 +257,7 @@ export function RevisionListTable({
                               setIsEditOpen(true);
                             }}
                             className="size-7 text-muted-foreground hover:text-foreground"
-                            title="Chỉnh sửa nội dung"
+                            title={tr("Chỉnh sửa nội dung", "Edit content")}
                           >
                             <FileEdit className="size-3.5" />
                           </Button>
@@ -286,7 +267,7 @@ export function RevisionListTable({
                             onClick={() => handleDelete(rev)}
                             disabled={deleteMutation.isPending}
                             className="size-7 text-destructive hover:bg-destructive/10"
-                            title="Xóa yêu cầu"
+                            title={tr("Xóa yêu cầu", "Delete request")}
                           >
                             <Trash2 className="size-3.5" />
                           </Button>

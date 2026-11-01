@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { isSystemAdmin } from "@/shared/utils/role";
 import type { ToggleRoleStatusModalProps } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export function ToggleRoleStatusModal({
   role,
@@ -19,6 +20,7 @@ export function ToggleRoleStatusModal({
   onConfirm,
   isPending,
 }: ToggleRoleStatusModalProps) {
+  const { tr } = useTranslation();
   if (!role) return null;
 
   const isActive = role.isActive === "active";
@@ -46,29 +48,35 @@ export function ToggleRoleStatusModal({
 
         <DialogHeader>
           <DialogTitle className="text-lg font-bold tracking-tight text-center">
-            {isActive ? "Vô hiệu hóa vai trò" : "Kích hoạt lại vai trò"}
+            {isActive ? tr("Vô hiệu hóa vai trò", "Disable Role") : tr("Kích hoạt lại vai trò", "Reactivate Role")}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-muted-foreground text-center space-y-2">
             <span>
               {isActive ? (
                 <>
-                  Bạn có chắc chắn muốn vô hiệu hóa vai trò{" "}
+                  {tr("Bạn có chắc chắn muốn vô hiệu hóa vai trò", "Are you sure you want to disable role")}{" "}
                   <strong className="text-foreground uppercase tracking-wide">
                     {role.name}
                   </strong>
                   ?
                   <br />
-                  Các người dùng đang gán vai trò này có thể bị hạn chế quyền truy cập vào các tính năng tương ứng.
+                  {tr(
+                    "Các người dùng đang gán vai trò này có thể bị hạn chế quyền truy cập vào các tính năng tương ứng.",
+                    "Users assigned to this role may have restricted access to related features."
+                  )}
                 </>
               ) : (
                 <>
-                  Bạn có chắc chắn muốn kích hoạt lại vai trò{" "}
+                  {tr("Bạn có chắc chắn muốn kích hoạt lại vai trò", "Are you sure you want to reactivate role")}{" "}
                   <strong className="text-foreground uppercase tracking-wide">
                     {role.name}
                   </strong>
                   ?
                   <br />
-                  Vai trò này sẽ có hiệu lực hoạt động trở lại bình thường trong toàn bộ hệ thống.
+                  {tr(
+                    "Vai trò này sẽ có hiệu lực hoạt động trở lại bình thường trong toàn bộ hệ thống.",
+                    "This role will become active again across the entire system."
+                  )}
                 </>
               )}
             </span>
@@ -79,7 +87,11 @@ export function ToggleRoleStatusModal({
           <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-left flex items-start gap-2.5">
             <AlertTriangle className="size-4 text-destructive shrink-0 mt-0.5" />
             <p className="text-[11px] text-destructive leading-relaxed">
-              <strong>Cảnh báo quan trọng:</strong> Đây là vai trò Quản trị viên cấp cao nhất (System Admin). Vô hiệu hóa vai trò này có thể làm ảnh hưởng đến quyền quản trị hệ thống!
+              <strong>{tr("Cảnh báo quan trọng:", "Important Warning:")}</strong>{" "}
+              {tr(
+                "Đây là vai trò Quản trị viên cấp cao nhất (System Admin). Vô hiệu hóa vai trò này có thể làm ảnh hưởng đến quyền quản trị hệ thống!",
+                "This is the highest System Administrator role. Disabling this role may affect system administration access!"
+              )}
             </p>
           </div>
         )}
@@ -93,7 +105,7 @@ export function ToggleRoleStatusModal({
             onClick={() => onOpenChange(false)}
             disabled={isPending}
           >
-            Hủy
+            {tr("Hủy", "Cancel")}
           </Button>
           <Button
             type="button"
@@ -106,12 +118,12 @@ export function ToggleRoleStatusModal({
             {isPending ? (
               <>
                 <Loader2 className="mr-2 size-3.5 animate-spin" />
-                Đang xử lý...
+                {tr("Đang xử lý...", "Processing...")}
               </>
             ) : isActive ? (
-              "Xác nhận vô hiệu hóa"
+              tr("Xác nhận vô hiệu hóa", "Confirm Disable")
             ) : (
-              "Xác nhận kích hoạt"
+              tr("Xác nhận kích hoạt", "Confirm Activate")
             )}
           </Button>
         </DialogFooter>

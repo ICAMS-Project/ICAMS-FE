@@ -8,6 +8,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useDeleteMeetingRecord } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 import type { MeetingRecord } from "../types";
 
 interface DeleteMeetingRecordModalProps {
@@ -21,6 +22,7 @@ export function DeleteMeetingRecordModal({
   open,
   onOpenChange,
 }: DeleteMeetingRecordModalProps) {
+  const { tr } = useTranslation();
   const deleteMutation = useDeleteMeetingRecord({
     onSuccess: () => {
       onOpenChange(false);
@@ -43,24 +45,24 @@ export function DeleteMeetingRecordModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
               <AlertTriangle className="size-4" />
             </div>
-            {isCurrentlyActive ? "Tạm ngưng Cuộc họp" : "Khôi phục Cuộc họp"}
+            {isCurrentlyActive ? tr("Tạm ngưng Cuộc họp", "Suspend Meeting") : tr("Khôi phục Cuộc họp", "Restore Meeting")}
           </DialogTitle>
           <DialogDescription className="text-xs">
             {isCurrentlyActive ? (
               <>
-                Bạn có chắc chắn muốn chuyển trạng thái cuộc họp{" "}
+                {tr("Bạn có chắc chắn muốn chuyển trạng thái cuộc họp", "Are you sure you want to change the status of meeting")}{" "}
                 <span className="font-semibold text-foreground">
                   "{meeting.title}"
                 </span>{" "}
-                sang <span className="text-amber-600 font-semibold">Tạm ngưng (inactive)</span>?
+                {tr("sang", "to")} <span className="text-amber-600 font-semibold">{tr("Tạm ngưng (inactive)", "Suspended (inactive)")}</span>?
               </>
             ) : (
               <>
-                Kích hoạt lại cuộc họp{" "}
+                {tr("Kích hoạt lại cuộc họp", "Reactivate meeting")}{" "}
                 <span className="font-semibold text-foreground">
                   "{meeting.title}"
                 </span>{" "}
-                sang trạng thái <span className="text-emerald-600 font-semibold">Hoạt động (active)</span>?
+                {tr("sang trạng thái", "to status")} <span className="text-emerald-600 font-semibold">{tr("Hoạt động (active)", "Active")}</span>?
               </>
             )}
           </DialogDescription>
@@ -75,7 +77,7 @@ export function DeleteMeetingRecordModal({
             onClick={() => onOpenChange(false)}
             className="h-9 text-xs rounded-xl"
           >
-            Hủy bỏ
+            {tr("Hủy bỏ", "Cancel")}
           </Button>
           <Button
             type="button"
@@ -88,7 +90,7 @@ export function DeleteMeetingRecordModal({
             {deleteMutation.isPending && (
               <Loader2 className="mr-1.5 size-3.5 animate-spin" />
             )}
-            {isCurrentlyActive ? "Xác nhận tạm ngưng" : "Kích hoạt lại"}
+            {isCurrentlyActive ? tr("Xác nhận tạm ngưng", "Confirm Suspend") : tr("Kích hoạt lại", "Reactivate")}
           </Button>
         </div>
       </DialogContent>

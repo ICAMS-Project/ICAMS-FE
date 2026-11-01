@@ -38,6 +38,7 @@ import {
   Search,
   CheckCircle2,
 } from "lucide-react";
+import { useTranslation } from "@/shared/i18n";
 
 interface CreateTicketModalProps {
   open: boolean;
@@ -50,6 +51,7 @@ export function CreateTicketModal({
   onOpenChange,
   onSuccess,
 }: CreateTicketModalProps) {
+  const { tr } = useTranslation();
   const currentUser = useAuthStore((state) => state.user);
   const currentUserId =
     currentUser?.id || useAuthStore((state) => state.userId) || "";
@@ -138,14 +140,14 @@ export function CreateTicketModal({
           fullUser?.fullName ||
           wu.user?.email ||
           fullUser?.email ||
-          "Thành viên";
+          tr("Thành viên", "Member");
         const email = wu.user?.email || fullUser?.email || "";
         const roleLabel =
           wu.workspaceRole === "Mana" ||
           wu.workspaceRole === "admin" ||
           wu.workspaceRole === "owner"
-            ? "Quản lí (Manager)"
-            : "Thành viên (Member)";
+            ? tr("Quản lí (Manager)", "Manager")
+            : tr("Thành viên (Member)", "Member");
         return {
           userId: wu.userId,
           fullName,
@@ -154,7 +156,7 @@ export function CreateTicketModal({
           roleLabel,
         };
       });
-  }, [activeWorkspace, allUsers, currentUserId]);
+  }, [activeWorkspace, allUsers, currentUserId, tr]);
 
   const filteredWorkspaceMembers = useMemo(() => {
     if (!memberSearch.trim()) return workspaceMembers;
@@ -196,12 +198,12 @@ export function CreateTicketModal({
 
     if (recipientMode === "workspace") {
       if (!selectedWorkspaceId) {
-        setRecipientError("Vui lòng chọn Không gian làm việc (Workspace)");
+        setRecipientError(tr("Vui lòng chọn Không gian làm việc (Workspace)", "Please select a Workspace"));
         return;
       }
       if (!selectedMemberId) {
         setRecipientError(
-          "Vui lòng chọn một thành viên trong cùng Workspace để nhắn tin"
+          tr("Vui lòng chọn một thành viên trong cùng Workspace để nhắn tin", "Please select a workspace member to message")
         );
         return;
       }
@@ -289,10 +291,13 @@ export function CreateTicketModal({
             </div>
             <div>
               <DialogTitle className="text-lg">
-                Tạo phòng hỗ trợ & nhắn tin mới
+                {tr("Tạo phòng hỗ trợ & nhắn tin mới", "Create New Support & Chat Room")}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Gửi yêu cầu hỗ trợ kỹ thuật tới System Admin khi gặp sự cố hoặc nhắn tin trực tiếp cho thành viên cùng Workspace.
+                {tr(
+                  "Gửi yêu cầu hỗ trợ kỹ thuật tới System Admin khi gặp sự cố hoặc nhắn tin trực tiếp cho thành viên cùng Workspace.",
+                  "Send a technical support request to System Admin or message a member in your Workspace directly."
+                )}
               </DialogDescription>
             </div>
           </div>
@@ -302,7 +307,7 @@ export function CreateTicketModal({
           {/* 1. Chọn đối tượng nhận tin nhắn */}
           <div className="space-y-2">
             <Label className="text-xs font-semibold">
-              Gửi tin nhắn tới <span className="text-destructive">*</span>
+              {tr("Gửi tin nhắn tới", "Send message to")} <span className="text-destructive">*</span>
             </Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -334,10 +339,10 @@ export function CreateTicketModal({
                         : "text-foreground"
                     }`}
                   >
-                    System Admin (Hỗ trợ sự cố)
+                    {tr("System Admin (Hỗ trợ sự cố)", "System Admin (Incident Support)")}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                    Báo lỗi kỹ thuật, sự cố hệ thống tới Quản trị viên
+                    {tr("Báo lỗi kỹ thuật, sự cố hệ thống tới Quản trị viên", "Report technical issues or system incidents to Administrator")}
                   </p>
                 </div>
               </button>
@@ -371,10 +376,10 @@ export function CreateTicketModal({
                         : "text-foreground"
                     }`}
                   >
-                    Thành viên cùng Workspace
+                    {tr("Thành viên cùng Workspace", "Workspace Member")}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                    Nhắn tin trao đổi với người trong cùng Không gian làm việc
+                    {tr("Nhắn tin trao đổi với người trong cùng Không gian làm việc", "Chat with members in the same Workspace")}
                   </p>
                 </div>
               </button>
@@ -386,7 +391,7 @@ export function CreateTicketModal({
             <div className="space-y-1.5 rounded-xl border border-border/80 bg-muted/20 p-3">
               <Label htmlFor="systemAdminSelect" className="text-xs font-semibold flex items-center gap-1.5">
                 <ShieldCheck className="size-3.5 text-primary" />
-                Chọn Quản trị viên hệ thống (System Admin)
+                {tr("Chọn Quản trị viên hệ thống (System Admin)", "Select System Administrator")}
               </Label>
               <select
                 id="systemAdminSelect"
@@ -396,7 +401,7 @@ export function CreateTicketModal({
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 text-xs font-medium shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
               >
                 <option value="">
-                  -- Tất cả System Admin (Tự động tiếp nhận hỗ trợ) --
+                  {tr("-- Tất cả System Admin (Tự động tiếp nhận hỗ trợ) --", "-- All System Admins (Auto-assign support) --")}
                 </option>
                 {systemAdmins.map((admin) => (
                   <option key={admin.id} value={admin.id}>
@@ -405,7 +410,7 @@ export function CreateTicketModal({
                 ))}
               </select>
               <p className="text-[11px] text-muted-foreground">
-                Yêu cầu hỗ trợ sẽ được gửi trực tiếp tới kênh trực tuyến của Quản trị viên hệ thống.
+                {tr("Yêu cầu hỗ trợ sẽ được gửi trực tiếp tới kênh trực tuyến của Quản trị viên hệ thống.", "Support requests will be routed directly to the System Administrator's online channel.")}
               </p>
             </div>
           ) : (
@@ -414,15 +419,15 @@ export function CreateTicketModal({
               <div className="space-y-1.5">
                 <Label htmlFor="workspaceSelect" className="text-xs font-semibold flex items-center gap-1.5">
                   <FolderOpen className="size-3.5 text-primary" />
-                  Không gian làm việc (Workspace) <span className="text-destructive">*</span>
+                  {tr("Không gian làm việc (Workspace)", "Workspace")} <span className="text-destructive">*</span>
                 </Label>
                 {isLoadingWs ? (
                   <div className="text-xs text-muted-foreground py-1.5">
-                    Đang tải danh sách Workspace...
+                    {tr("Đang tải danh sách Workspace...", "Loading Workspaces...")}
                   </div>
                 ) : workspaces.length === 0 ? (
                   <div className="text-xs text-amber-600 dark:text-amber-400 py-1">
-                    Bạn hiện chưa tham gia Workspace nào.
+                    {tr("Bạn hiện chưa tham gia Workspace nào.", "You have not joined any Workspace yet.")}
                   </div>
                 ) : (
                   <select
@@ -438,7 +443,7 @@ export function CreateTicketModal({
                   >
                     {workspaces.map((ws) => (
                       <option key={ws.id} value={ws.id}>
-                        {ws.name} ({ws.workspaceUsers?.length || 0} thành viên)
+                        {ws.name} ({ws.workspaceUsers?.length || 0} {tr("thành viên", "members")})
                       </option>
                     ))}
                   </select>
@@ -449,10 +454,10 @@ export function CreateTicketModal({
               <div className="space-y-2">
                 <Label className="text-xs font-semibold flex items-center justify-between">
                   <span>
-                    Chọn thành viên nhận tin nhắn <span className="text-destructive">*</span>
+                    {tr("Chọn thành viên nhận tin nhắn", "Select recipient member")} <span className="text-destructive">*</span>
                   </span>
                   <span className="text-[11px] font-normal text-muted-foreground">
-                    {workspaceMembers.length} thành viên khả dụng
+                    {workspaceMembers.length} {tr("thành viên khả dụng", "available members")}
                   </span>
                 </Label>
 
@@ -460,7 +465,7 @@ export function CreateTicketModal({
                   <div className="relative">
                     <Search className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
                     <Input
-                      placeholder="Tìm thành viên theo tên hoặc email..."
+                      placeholder={tr("Tìm thành viên theo tên hoặc email...", "Search member by name or email...")}
                       value={memberSearch}
                       onChange={(e) => setMemberSearch(e.target.value)}
                       className="h-8 pl-8 text-xs bg-background"
@@ -472,8 +477,8 @@ export function CreateTicketModal({
                   {filteredWorkspaceMembers.length === 0 ? (
                     <div className="p-4 text-center text-xs text-muted-foreground">
                       {workspaceMembers.length === 0
-                        ? "Chưa có thành viên nào khác trong Workspace này."
-                        : "Không tìm thấy thành viên phù hợp."}
+                        ? tr("Chưa có thành viên nào khác trong Workspace này.", "No other members in this Workspace.")
+                        : tr("Không tìm thấy thành viên phù hợp.", "No matching members found.")}
                     </div>
                   ) : (
                     filteredWorkspaceMembers.map((member) => {
@@ -549,16 +554,16 @@ export function CreateTicketModal({
           <div className="space-y-1.5">
             <Label htmlFor="title" className="text-xs font-semibold">
               {recipientMode === "system_admin"
-                ? "Tiêu đề sự cố / vấn đề cần hỗ trợ"
-                : "Chủ đề trao đổi"}{" "}
+                ? tr("Tiêu đề sự cố / vấn đề cần hỗ trợ", "Incident / Support Issue Title")
+                : tr("Chủ đề trao đổi", "Conversation Topic")}{" "}
               <span className="text-destructive">*</span>
             </Label>
             <Input
               id="title"
               placeholder={
                 recipientMode === "system_admin"
-                  ? "Ví dụ: Lỗi không tải được tài liệu biên bản họp"
-                  : "Ví dụ: Trao đổi về nội dung biên bản cuộc họp tuần này"
+                  ? tr("Ví dụ: Lỗi không tải được tài liệu biên bản họp", "E.g., Unable to download meeting minutes document")
+                  : tr("Ví dụ: Trao đổi về nội dung biên bản cuộc họp tuần này", "E.g., Discussing this week's meeting minutes")
               }
               {...register("title")}
               className="text-sm"
@@ -572,15 +577,15 @@ export function CreateTicketModal({
           {/* 4. Nội dung ban đầu */}
           <div className="space-y-1.5">
             <Label htmlFor="initialMessage" className="text-xs font-semibold">
-              Nội dung tin nhắn <span className="text-destructive">*</span>
+              {tr("Nội dung tin nhắn", "Message Content")} <span className="text-destructive">*</span>
             </Label>
             <textarea
               id="initialMessage"
               rows={3}
               placeholder={
                 recipientMode === "system_admin"
-                  ? "Mô tả cụ thể lỗi gặp phải hoặc yêu cầu hỗ trợ..."
-                  : "Nhập nội dung tin nhắn gửi tới thành viên trong Workspace..."
+                  ? tr("Mô tả cụ thể lỗi gặp phải hoặc yêu cầu hỗ trợ...", "Describe the issue encountered or support request in detail...")
+                  : tr("Nhập nội dung tin nhắn gửi tới thành viên trong Workspace...", "Type a message to the Workspace member...")
               }
               {...register("initialMessage")}
               disabled={createMutation.isPending}
@@ -600,7 +605,7 @@ export function CreateTicketModal({
               onClick={() => handleClose(false)}
               disabled={createMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -609,10 +614,10 @@ export function CreateTicketModal({
             >
               <Send className="size-4" />
               {createMutation.isPending
-                ? "Đang gửi..."
+                ? tr("Đang gửi...", "Sending...")
                 : recipientMode === "system_admin"
-                ? "Gửi yêu cầu hỗ trợ"
-                : "Bắt đầu nhắn tin"}
+                ? tr("Gửi yêu cầu hỗ trợ", "Submit Support Request")
+                : tr("Bắt đầu nhắn tin", "Start Chat")}
             </Button>
           </DialogFooter>
         </form>

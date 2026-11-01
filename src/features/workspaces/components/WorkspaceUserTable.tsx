@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { ShieldCheck, UserCheck, Clock, UserMinus } from "lucide-react";
 import { RemoveUserWorkspaceModal } from "./RemoveUserWorkspaceModal";
+import { useTranslation } from "@/shared/i18n";
 
 interface WorkspaceUserTableProps {
   workspaceUsers?: WorkspaceUser[];
@@ -14,6 +15,7 @@ export function WorkspaceUserTable({
   workspaceUsers = [],
   workspaceId,
 }: WorkspaceUserTableProps) {
+  const { tr, isEnglish } = useTranslation();
   const [selectedUserForRemove, setSelectedUserForRemove] = useState<{
     userId: string;
     displayName: string;
@@ -23,9 +25,14 @@ export function WorkspaceUserTable({
     return (
       <div className="flex flex-col items-center justify-center p-8 text-center text-muted-foreground border border-dashed border-border rounded-2xl bg-muted/10">
         <UserCheck className="size-8 text-muted-foreground/60 mb-2" />
-        <p className="text-xs font-semibold">Chưa có người dùng nào trong Không gian này</p>
+        <p className="text-xs font-semibold">
+          {tr("Chưa có người dùng nào trong Không gian này", "No users in this Workspace yet")}
+        </p>
         <p className="text-[11px] text-muted-foreground mt-0.5">
-          Nhấn "Gán người dùng" ở góc trên để thêm thành viên mới.
+          {tr(
+            'Nhấn "Thêm người dùng" ở góc trên để thêm thành viên mới.',
+            'Click "Add user" at the top right to add a new member.'
+          )}
         </p>
       </div>
     );
@@ -36,18 +43,18 @@ export function WorkspaceUserTable({
       <table className="w-full text-left border-collapse text-xs">
         <thead>
           <tr className="border-b border-border/70 bg-muted/30 text-muted-foreground font-semibold">
-            <th className="p-3.5">Người dùng</th>
-            <th className="p-3.5">Số điện thoại</th>
-            <th className="p-3.5">Vai trò Workspace</th>
-            <th className="p-3.5">Quyền hệ thống</th>
-            <th className="p-3.5">Ngày tham gia</th>
-            {workspaceId && <th className="p-3.5 text-right">Thao tác</th>}
+            <th className="p-3.5">{tr("Người dùng", "User")}</th>
+            <th className="p-3.5">{tr("Số điện thoại", "Phone Number")}</th>
+            <th className="p-3.5">{tr("Vai trò Workspace", "Workspace Role")}</th>
+            <th className="p-3.5">{tr("Quyền hệ thống", "System Role")}</th>
+            <th className="p-3.5">{tr("Ngày tham gia", "Joined Date")}</th>
+            {workspaceId && <th className="p-3.5 text-right">{tr("Thao tác", "Actions")}</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-border/60">
           {workspaceUsers.map((item) => {
             const user = item.user;
-            const displayName = user?.fullName || user?.email || item.userId;
+            const displayName = user?.fullName || user?.email || tr("Thành viên", "Member");
             const initial = displayName.charAt(0).toUpperCase();
             const sysRole =
               typeof user?.role === "object" ? user.role.name : (user?.role || "user");
@@ -63,14 +70,16 @@ export function WorkspaceUserTable({
                     </Avatar>
                     <div>
                       <p className="font-bold text-foreground">{displayName}</p>
-                      <p className="text-[11px] text-muted-foreground font-mono">
-                        {user?.email || item.userId}
-                      </p>
+                      {user?.email && (
+                        <p className="text-[11px] text-muted-foreground font-mono">
+                          {user.email}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </td>
                 <td className="p-3.5 text-muted-foreground font-mono">
-                  {user?.phoneNumber || "Chưa cập nhật"}
+                  {user?.phoneNumber || tr("Chưa cập nhật", "Not updated")}
                 </td>
                 <td className="p-3.5">
                   <span
@@ -83,9 +92,9 @@ export function WorkspaceUserTable({
                     }`}
                   >
                     {item.workspaceRole === "Mana" || item.workspaceRole === "admin"
-                      ? "Quản lí (Manager)"
+                      ? tr("Quản lí (Manager)", "Manager")
                       : item.workspaceRole === "member"
-                      ? "Thành viên (Member)"
+                      ? tr("Thành viên (Member)", "Member")
                       : item.workspaceRole}
                   </span>
                 </td>
@@ -106,11 +115,14 @@ export function WorkspaceUserTable({
                 <td className="p-3.5 text-muted-foreground text-[11px]">
                   <span className="flex items-center gap-1">
                     <Clock className="size-3 text-muted-foreground/70" />
-                    {new Date(item.joinedAt).toLocaleDateString("vi-VN", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                    })}
+                    {new Date(item.joinedAt).toLocaleDateString(
+                      isEnglish ? "en-GB" : "vi-VN",
+                      {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                      }
+                    )}
                   </span>
                 </td>
                 {workspaceId && (
@@ -118,7 +130,7 @@ export function WorkspaceUserTable({
                     <Button
                       variant="ghost"
                       size="icon"
-                      title="Xóa người dùng khỏi Workspace"
+                      title={tr("Xóa người dùng khỏi Workspace", "Remove user from Workspace")}
                       onClick={() =>
                         setSelectedUserForRemove({
                           userId: item.userId,

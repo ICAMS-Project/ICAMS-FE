@@ -6,6 +6,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/shared/i18n";
 import type { RequestRevisionStatus } from "../types";
 
 interface RevisionStatusBadgeProps {
@@ -16,46 +17,53 @@ interface RevisionStatusBadgeProps {
 
 const statusConfig: Record<
   string,
-  { label: string; className: string; icon: typeof Clock }
+  { labelVi: string; labelEn: string; className: string; icon: typeof Clock }
 > = {
   pending: {
-    label: "Chờ xử lý",
+    labelVi: "Chờ xử lý",
+    labelEn: "Pending",
     className:
       "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
     icon: Clock,
   },
   in_progress: {
-    label: "Đang xử lý",
+    labelVi: "Đang xử lý",
+    labelEn: "In Progress",
     className:
       "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
     icon: RefreshCw,
   },
   approved: {
-    label: "Đã duyệt",
+    labelVi: "Đã duyệt",
+    labelEn: "Approved",
     className:
       "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
     icon: CheckCircle2,
   },
   completed: {
-    label: "Đã hoàn thành",
+    labelVi: "Đã hoàn thành",
+    labelEn: "Completed",
     className:
       "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20",
     icon: CheckCheck,
   },
   yes: {
-    label: "Hoàn thành",
+    labelVi: "Hoàn thành",
+    labelEn: "Completed",
     className:
       "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
     icon: CheckCircle2,
   },
   rejected: {
-    label: "Từ chối",
+    labelVi: "Từ chối",
+    labelEn: "Rejected",
     className:
       "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
     icon: XCircle,
   },
   no: {
-    label: "Từ chối",
+    labelVi: "Từ chối",
+    labelEn: "Rejected",
     className:
       "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
     icon: XCircle,
@@ -67,20 +75,18 @@ export function RevisionStatusBadge({
   className,
   showIcon = true,
 }: RevisionStatusBadgeProps) {
+  const { tr } = useTranslation();
   const normStatus = (status || "pending").toLowerCase();
-  const config = statusConfig[normStatus] || {
-    label: status,
-    className: "bg-muted text-muted-foreground border-border",
-    icon: Clock,
-  };
-
-  const Icon = config.icon;
+  const config = statusConfig[normStatus];
+  const label = config ? tr(config.labelVi, config.labelEn) : status;
+  const badgeClass = config?.className || "bg-muted text-muted-foreground border-border";
+  const Icon = config?.icon || Clock;
 
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shadow-2xs whitespace-nowrap",
-        config.className,
+        badgeClass,
         className
       )}
     >
@@ -92,7 +98,7 @@ export function RevisionStatusBadge({
           )}
         />
       )}
-      <span>{config.label}</span>
+      <span>{label}</span>
     </span>
   );
 }

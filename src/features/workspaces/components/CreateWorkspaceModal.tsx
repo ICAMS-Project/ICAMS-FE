@@ -11,6 +11,7 @@ import { Button } from "@/shared/components/ui/button";
 import { FolderPlus, Loader2 } from "lucide-react";
 import { createWorkspaceSchema, type WorkspaceFormData } from "../schema";
 import { useCreateWorkspace } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 
 interface CreateWorkspaceModalProps {
   open: boolean;
@@ -21,6 +22,7 @@ export function CreateWorkspaceModal({
   open,
   onOpenChange,
 }: CreateWorkspaceModalProps) {
+  const { tr } = useTranslation();
   const {
     register,
     handleSubmit,
@@ -54,10 +56,13 @@ export function CreateWorkspaceModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <FolderPlus className="size-4" />
             </div>
-            Tạo Không gian làm việc mới
+            {tr("Tạo Không gian làm việc mới", "Create New Workspace")}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Tạo không gian làm việc (Workspace) để quản lý thành viên và các phiên họp.
+            {tr(
+              "Tạo không gian làm việc (Workspace) để quản lý thành viên và các phiên họp.",
+              "Create a workspace to manage members and meeting sessions."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -65,11 +70,14 @@ export function CreateWorkspaceModal({
           {/* Tên Workspace */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Tên Workspace <span className="text-destructive">*</span>
+              {tr("Tên Workspace", "Workspace Name")} <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
-              placeholder="VD: Dự án AI Voice, Ban Giám đốc..."
+              placeholder={tr(
+                "VD: Dự án AI Voice, Ban Giám đốc...",
+                "E.g. AI Voice Project, Board of Directors..."
+              )}
               {...register("name")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
             />
@@ -83,11 +91,14 @@ export function CreateWorkspaceModal({
           {/* Mô tả */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Mô tả ngắn
+              {tr("Mô tả ngắn", "Short Description")}
             </label>
             <textarea
               rows={3}
-              placeholder="Ghi chú mục đích hoặc nội dung của Workspace..."
+              placeholder={tr(
+                "Ghi chú mục đích hoặc nội dung của Workspace...",
+                "Notes on the purpose or content of the Workspace..."
+              )}
               {...register("description")}
               className="w-full rounded-xl border border-input bg-muted/40 p-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background resize-none"
             />
@@ -101,14 +112,14 @@ export function CreateWorkspaceModal({
           {/* Trạng thái */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Trạng thái ban đầu
+              {tr("Trạng thái ban đầu", "Initial Status")}
             </label>
             <select
               {...register("isActive")}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
             >
-              <option value="active">Hoạt động (Active)</option>
-              <option value="inactive">Tạm ngưng (Inactive)</option>
+              <option value="active">{tr("Hoạt động (Active)", "Active")}</option>
+              <option value="inactive">{tr("Tạm ngưng (Inactive)", "Paused (Inactive)")}</option>
             </select>
           </div>
 
@@ -120,7 +131,7 @@ export function CreateWorkspaceModal({
               onClick={() => onOpenChange(false)}
               disabled={createMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -131,10 +142,10 @@ export function CreateWorkspaceModal({
               {createMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  Đang tạo...
+                  {tr("Đang tạo...", "Creating...")}
                 </>
               ) : (
-                "Tạo Workspace"
+                tr("Tạo Workspace", "Create Workspace")
               )}
             </Button>
           </div>

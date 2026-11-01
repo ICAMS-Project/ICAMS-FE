@@ -3,6 +3,7 @@ import { Eye, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmationModal } from "@/shared/components/common/ConfirmationModal";
 import type { Transcript } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 interface TranscriptTableProps {
   transcripts: Transcript[];
@@ -17,6 +18,7 @@ export function TranscriptTable({
   isDeleting,
   onRowClick,
 }: TranscriptTableProps) {
+  const { tr, isEnglish } = useTranslation();
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
 
   const handleConfirmDelete = () => {
@@ -33,11 +35,11 @@ export function TranscriptTable({
           <thead className="bg-muted/50 text-xs uppercase text-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">ID</th>
-              <th className="px-4 py-3 font-medium">ID Bản ghi gốc</th>
-              <th className="px-4 py-3 font-medium">Người nói</th>
-              <th className="px-4 py-3 font-medium">Nội dung</th>
-              <th className="px-4 py-3 font-medium">Ngày tạo</th>
-              <th className="px-4 py-3 text-right font-medium">Thao tác</th>
+              <th className="px-4 py-3 font-medium">{tr("ID Bản ghi gốc", "Original Recording ID")}</th>
+              <th className="px-4 py-3 font-medium">{tr("Người nói", "Speaker")}</th>
+              <th className="px-4 py-3 font-medium">{tr("Nội dung", "Content")}</th>
+              <th className="px-4 py-3 font-medium">{tr("Ngày tạo", "Created Date")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("Thao tác", "Actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -51,12 +53,12 @@ export function TranscriptTable({
                 <td className="px-4 py-3">{transcript.audioUploadId}</td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                    {transcript.person || "Không rõ"}
+                    {transcript.person || tr("Không rõ", "Unknown")}
                   </span>
                 </td>
                 <td className="px-4 py-3 max-w-xs truncate">{transcript.transcriptText}</td>
                 <td className="px-4 py-3">
-                  {new Intl.DateTimeFormat('vi-VN', {
+                  {new Intl.DateTimeFormat(isEnglish ? 'en-GB' : 'vi-VN', {
                     day: '2-digit', month: '2-digit', year: 'numeric'
                   }).format(new Date(transcript.createdAt))}
                 </td>
@@ -88,8 +90,8 @@ export function TranscriptTable({
 
       <ConfirmationModal
         isOpen={deleteId !== null}
-        title="Xóa Transcript"
-        description="Bạn có chắc chắn muốn xóa bản ghi lời thoại này? Hành động này không thể hoàn tác."
+        title={tr("Xóa Transcript", "Delete Transcript")}
+        description={tr("Bạn có chắc chắn muốn xóa bản ghi lời thoại này? Hành động này không thể hoàn tác.", "Are you sure you want to delete this transcript? This action cannot be undone.")}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteId(null)}
         isPending={isDeleting}

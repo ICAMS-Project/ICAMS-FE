@@ -8,6 +8,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { UserMinus, Loader2 } from "lucide-react";
 import { useRemoveUserFromWorkspace } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 
 interface RemoveUserWorkspaceModalProps {
   workspaceId: string;
@@ -26,6 +27,7 @@ export function RemoveUserWorkspaceModal({
   open,
   onOpenChange,
 }: RemoveUserWorkspaceModalProps) {
+  const { tr } = useTranslation();
   const removeMutation = useRemoveUserFromWorkspace({
     onSuccess: () => {
       onOpenChange(false);
@@ -49,15 +51,18 @@ export function RemoveUserWorkspaceModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-destructive/10 text-destructive border border-destructive/20">
               <UserMinus className="size-4" />
             </div>
-            Xóa người dùng khỏi Workspace
+            {tr("Xóa người dùng khỏi Workspace", "Remove User from Workspace")}
           </DialogTitle>
           <DialogDescription className="text-xs pt-1">
-            Bạn có chắc chắn muốn xóa thành viên{" "}
+            {tr("Bạn có chắc chắn muốn xóa thành viên", "Are you sure you want to remove member")}{" "}
             <span className="font-semibold text-foreground">
               "{user.displayName}"
             </span>
-            {user.email ? ` (${user.email})` : ""} khỏi không gian làm việc này không?
-            Người dùng sẽ mất quyền truy cập vào các phiên họp và tài liệu thuộc Workspace.
+            {user.email ? ` (${user.email})` : ""}{" "}
+            {tr(
+              "khỏi không gian làm việc này không? Người dùng sẽ mất quyền truy cập vào các phiên họp và tài liệu thuộc Workspace.",
+              "from this workspace? The user will lose access to meetings and documents in this Workspace."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -69,7 +74,7 @@ export function RemoveUserWorkspaceModal({
             onClick={() => onOpenChange(false)}
             disabled={removeMutation.isPending}
           >
-            Hủy
+            {tr("Hủy", "Cancel")}
           </Button>
           <Button
             type="button"
@@ -81,10 +86,10 @@ export function RemoveUserWorkspaceModal({
             {removeMutation.isPending ? (
               <>
                 <Loader2 className="mr-2 size-3.5 animate-spin" />
-                Đang xóa...
+                {tr("Đang xóa...", "Removing...")}
               </>
             ) : (
-              "Xác nhận xóa"
+              tr("Xác nhận xóa", "Confirm Remove")
             )}
           </Button>
         </div>

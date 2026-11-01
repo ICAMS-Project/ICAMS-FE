@@ -28,6 +28,7 @@ import { isSystemAdmin } from "@/shared/utils/role";
 import type { TicketRoom, TicketRoomStatus } from "../types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useTranslation } from "@/shared/i18n";
 
 interface TicketChatWindowProps {
   room: TicketRoom;
@@ -38,6 +39,7 @@ export function TicketChatWindow({
   room,
   onRefreshRoom,
 }: TicketChatWindowProps) {
+  const { tr, isEnglish } = useTranslation();
   const { user, role } = useAuthStore();
   const currentUserId = user?.id || useAuthStore((state) => state.userId);
   const isAdmin = isSystemAdmin(user?.role || role);
@@ -50,7 +52,7 @@ export function TicketChatWindow({
 
   const targetRoom = (room as any)?.ticketRoom || (room as any)?.room || room;
   const roomId = targetRoom?.id || (targetRoom as any)?._id || "";
-  const roomTitle = targetRoom?.title || "Phòng hỗ trợ";
+  const roomTitle = targetRoom?.title || tr("Phòng hỗ trợ", "Support Room");
   const roomStatus = (targetRoom?.status || "open") as TicketRoomStatus;
   const roomCreatedAt = targetRoom?.createdAt;
   const recipientMeta = getTicketRecipientMeta(targetRoom);
@@ -111,7 +113,7 @@ export function TicketChatWindow({
     if (!roomId) return;
     navigator.clipboard.writeText(String(roomId));
     setCopiedId(true);
-    toast.success("Đã sao chép ID ticket vào clipboard");
+    toast.success(tr("Đã sao chép ID ticket vào clipboard", "Ticket ID copied to clipboard"));
     setTimeout(() => setCopiedId(false), 2000);
   };
 
@@ -127,7 +129,7 @@ export function TicketChatWindow({
 
   const formattedDate =
     roomCreatedAt && !isNaN(new Date(roomCreatedAt).getTime())
-      ? new Date(roomCreatedAt).toLocaleString("vi-VN")
+      ? new Date(roomCreatedAt).toLocaleString(isEnglish ? "en-GB" : "vi-VN")
       : "";
 
   return (
@@ -151,7 +153,7 @@ export function TicketChatWindow({
                     type="button"
                     onClick={handleCopyId}
                     className="hover:text-foreground inline-flex items-center"
-                    title="Sao chép toàn bộ ID"
+                    title={tr("Sao chép toàn bộ ID", "Copy full ID")}
                   >
                     {copiedId ? (
                       <Check className="size-3 text-emerald-500" />
@@ -173,7 +175,7 @@ export function TicketChatWindow({
                 <span className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
                   <Users className="size-3" />
                   <span>
-                    {recipientMeta.recipientName || "Thành viên"}
+                    {recipientMeta.recipientName || tr("Thành viên", "Member")}
                     {recipientMeta.workspaceName
                       ? ` (${recipientMeta.workspaceName})`
                       : ""}
@@ -185,7 +187,7 @@ export function TicketChatWindow({
                   <span>
                     {(targetRoom?.assignedAdmin as any)?.fullName ||
                       recipientMeta?.recipientName ||
-                      "System Admin (Hỗ trợ sự cố)"}
+                      tr("System Admin (Hỗ trợ sự cố)", "System Admin (Incident Support)")}
                   </span>
                 </span>
               )}
@@ -206,12 +208,12 @@ export function TicketChatWindow({
               <UserCheck className="size-3.5 text-primary" />
               <span>
                 {recipientMeta?.recipientMode === "workspace"
-                  ? `Người nhận: ${recipientMeta.recipientName || "Thành viên"}`
+                  ? `${tr("Người nhận", "Recipient")}: ${recipientMeta.recipientName || tr("Thành viên", "Member")}`
                   : targetRoom?.assignedAdmin
-                  ? `Phụ trách: ${(targetRoom.assignedAdmin as any).fullName || "Admin"}`
+                  ? `${tr("Phụ trách", "Assignee")}: ${(targetRoom.assignedAdmin as any).fullName || "Admin"}`
                   : isAdmin
-                  ? "Phân công xử lý"
-                  : "Đổi người nhận"}
+                  ? tr("Phân công xử lý", "Assign Handler")
+                  : tr("Đổi người nhận", "Change Recipient")}
               </span>
             </Button>
           )}
@@ -226,10 +228,10 @@ export function TicketChatWindow({
               disabled={updateStatusMutation.isPending}
               className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <option value="open">Mở mới</option>
-              <option value="in_progress">Đang xử lý</option>
-              <option value="resolved">Đã giải quyết</option>
-              <option value="closed">Đã đóng</option>
+              <option value="open">{tr("Mở mới", "Open")}</option>
+              <option value="in_progress">{tr("Đang xử lý", "In Progress")}</option>
+              <option value="resolved">{tr("Đã giải quyết", "Resolved")}</option>
+              <option value="closed">{tr("Đã đóng", "Closed")}</option>
             </select>
           ) : (
             // Customer: chỉ có quyền đóng ticket khi chưa đóng
@@ -242,7 +244,7 @@ export function TicketChatWindow({
                 className="h-8 text-xs gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10"
               >
                 <Lock className="size-3.5" />
-                Đóng ticket
+                {tr("Đóng ticket", "Close Ticket")}
               </Button>
             )
           )}
@@ -254,7 +256,7 @@ export function TicketChatWindow({
         <div className="px-6 py-2.5 bg-muted/40 border-b border-border/80 flex items-start justify-between gap-4 text-xs">
           <div className="space-y-0.5">
             <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
-              Yêu cầu ban đầu của khách hàng:
+              {tr("Yêu cầu ban đầu của khách hàng:", "Initial customer request:")}
             </span>
             <p className="text-foreground italic">{targetRoom.initialMessage}</p>
           </div>
@@ -282,7 +284,7 @@ export function TicketChatWindow({
               className="h-7 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
             >
               <ChevronUp className="size-3" />
-              {isLoadingMore ? "Đang tải thêm..." : "Tải thêm tin nhắn cũ"}
+              {isLoadingMore ? tr("Đang tải thêm...", "Loading more...") : tr("Tải thêm tin nhắn cũ", "Load older messages")}
             </Button>
           </div>
         )}
@@ -290,7 +292,7 @@ export function TicketChatWindow({
         {isLoadingHistory ? (
           <div className="flex flex-col items-center justify-center h-full text-xs text-muted-foreground space-y-2">
             <div className="size-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-            <p>Đang tải lịch sử hội thoại...</p>
+            <p>{tr("Đang tải lịch sử hội thoại...", "Loading conversation history...")}</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center text-xs text-muted-foreground space-y-2">
@@ -298,10 +300,10 @@ export function TicketChatWindow({
               <Clock className="size-5" />
             </div>
             <p className="font-semibold text-foreground text-sm">
-              Chưa có tin nhắn trong phòng này
+              {tr("Chưa có tin nhắn trong phòng này", "No messages in this room yet")}
             </p>
             <p className="max-w-xs text-[11px]">
-              Gửi tin nhắn bên dưới để bắt đầu trao đổi với bộ phận hỗ trợ kỹ thuật.
+              {tr("Gửi tin nhắn bên dưới để bắt đầu trao đổi với bộ phận hỗ trợ kỹ thuật.", "Send a message below to start chatting with technical support.")}
             </p>
           </div>
         ) : (
@@ -319,12 +321,12 @@ export function TicketChatWindow({
                 senderEmail.toLowerCase() === user?.email?.toLowerCase());
 
             const senderName =
-              senderObj?.fullName || senderObj?.email || (isMe ? "Bạn" : "Hỗ trợ viên");
+              senderObj?.fullName || senderObj?.email || (isMe ? tr("Bạn", "You") : tr("Hỗ trợ viên", "Support Agent"));
             const senderRole = senderObj?.role?.name || senderObj?.role;
             const isMsgAdmin = isSystemAdmin(senderRole);
 
             const timeStr = msg.createdAt
-              ? new Date(msg.createdAt).toLocaleTimeString("vi-VN", {
+              ? new Date(msg.createdAt).toLocaleTimeString(isEnglish ? "en-GB" : "vi-VN", {
                   hour: "2-digit",
                   minute: "2-digit",
                 })
@@ -409,7 +411,7 @@ export function TicketChatWindow({
                             rel="noopener noreferrer"
                             className="underline font-bold text-[10px] ml-auto"
                           >
-                            Tải về
+                            {tr("Tải về", "Download")}
                           </a>
                         )}
                       </div>
@@ -422,12 +424,12 @@ export function TicketChatWindow({
                       {msg.isRead ? (
                         <>
                           <CheckCircle2 className="size-2.5 text-emerald-500" />
-                          <span className="text-emerald-600 font-medium">Đã xem</span>
+                          <span className="text-emerald-600 font-medium">{tr("Đã xem", "Seen")}</span>
                         </>
                       ) : (
                         <>
                           <Check className="size-2.5 text-muted-foreground" />
-                          <span>Đã gửi</span>
+                          <span>{tr("Đã gửi", "Sent")}</span>
                         </>
                       )}
                     </div>
@@ -446,7 +448,7 @@ export function TicketChatWindow({
               <span className="size-1.5 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]"></span>
               <span className="size-1.5 rounded-full bg-primary animate-bounce"></span>
             </div>
-            <span>{activeTypingNames.join(", ")} đang soạn tin...</span>
+            <span>{activeTypingNames.join(", ")} {tr("đang soạn tin...", "is typing...")}</span>
           </div>
         )}
 
@@ -459,7 +461,7 @@ export function TicketChatWindow({
           <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <Lock className="size-4 text-muted-foreground" />
-              <span>Phòng hỗ trợ này đã được đóng lại.</span>
+              <span>{tr("Phòng hỗ trợ này đã được đóng lại.", "This support room has been closed.")}</span>
             </div>
             {isAdmin && (
               <Button
@@ -470,7 +472,7 @@ export function TicketChatWindow({
                 className="h-7 text-xs gap-1.5"
               >
                 <RotateCcw className="size-3" />
-                Mở lại ticket
+                {tr("Mở lại ticket", "Reopen Ticket")}
               </Button>
             )}
           </div>
@@ -481,7 +483,7 @@ export function TicketChatWindow({
               <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50 border border-border text-xs">
                 <Paperclip className="size-3.5 text-primary shrink-0" />
                 <Input
-                  placeholder="Nhập Storage Object UUID đính kèm..."
+                  placeholder={tr("Nhập Storage Object UUID đính kèm...", "Enter attached Storage Object UUID...")}
                   value={attachStorageId}
                   onChange={(e) => setAttachStorageId(e.target.value)}
                   className="h-7 text-xs font-mono bg-background"
@@ -506,7 +508,7 @@ export function TicketChatWindow({
                 size="icon"
                 onClick={() => setShowAttachInput((prev) => !prev)}
                 className="size-9 shrink-0 rounded-xl"
-                title="Đính kèm file (Storage Object ID)"
+                title={tr("Đính kèm file (Storage Object ID)", "Attach file (Storage Object ID)")}
               >
                 <Paperclip className="size-4 text-muted-foreground" />
               </Button>
@@ -520,7 +522,7 @@ export function TicketChatWindow({
                     handleTypingInput();
                   }}
                   onKeyDown={handleKeyDown}
-                  placeholder="Nhập tin nhắn... (Nhấn Enter để gửi, Shift+Enter để xuống dòng)"
+                  placeholder={tr("Nhập tin nhắn... (Nhấn Enter để gửi, Shift+Enter để xuống dòng)", "Type a message... (Press Enter to send, Shift+Enter for new line)")}
                   className="w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 />
               </div>
@@ -532,7 +534,7 @@ export function TicketChatWindow({
                 className="h-9 px-4 gap-1.5 text-xs font-semibold shrink-0 rounded-xl"
               >
                 <Send className="size-3.5" />
-                Gửi
+                {tr("Gửi", "Send")}
               </Button>
             </div>
           </div>

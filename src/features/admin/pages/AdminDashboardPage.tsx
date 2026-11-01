@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Users,
@@ -10,178 +10,287 @@ import {
   Cpu,
   RefreshCw,
   ShieldCheck,
-  Clock,
   CalendarDays,
   ChevronRight,
+  FolderKanban,
+  CheckCircle2,
+  Clock,
+  Layers,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { useAuthStore } from "@/features/auth/store";
 import { useGetMeQuery } from "@/features/auth/hooks";
+import { useTranslation } from "@/shared/i18n";
+import { useUsers } from "@/features/users/hooks";
+import { useWorkspaces } from "@/features/workspaces/hooks";
+import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { useAudioUploads } from "@/features/audio-uploads/hooks/useAudioUploads";
+import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 
 export default function AdminDashboardPage() {
-  const { data: meUser } = useGetMeQuery();
+  const { tr, isEnglish } = useTranslation();
+  const { data: meUser, refetch: refetchMe } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = meUser || storeUser;
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-    }, 800);
+  // Real Database Queries
+  const {
+    data: users = [],
+    isLoading: loadingUsers,
+    refetch: refetchUsers,
+    isFetching: fetchingUsers,
+  } = useUsers();
+
+  const {
+    data: workspaces = [],
+    isLoading: loadingWorkspaces,
+    refetch: refetchWorkspaces,
+    isFetching: fetchingWorkspaces,
+  } = useWorkspaces();
+
+  const {
+    data: meetingRecords = [],
+    isLoading: loadingMeetings,
+    refetch: refetchMeetings,
+    isFetching: fetchingMeetings,
+  } = useMeetingRecords();
+
+  const {
+    data: allVoiceSamples = [],
+    isLoading: loadingVoice,
+    refetch: refetchVoice,
+    isFetching: fetchingVoice,
+  } = useVoiceSamples();
+
+  const {
+    data: audioUploads = [],
+    isLoading: loadingAudio,
+    refetch: refetchAudio,
+    isFetching: fetchingAudio,
+  } = useAudioUploads();
+
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+  const isRefreshing =
+    isManualRefreshing ||
+    fetchingUsers ||
+    fetchingWorkspaces ||
+    fetchingMeetings ||
+    fetchingVoice ||
+    fetchingAudio;
+
+  const handleRefresh = async () => {
+    setIsManualRefreshing(true);
+    try {
+      await Promise.allSettled([
+        refetchMe(),
+        refetchUsers(),
+        refetchWorkspaces(),
+        refetchMeetings(),
+        refetchVoice(),
+        refetchAudio(),
+      ]);
+    } finally {
+      setTimeout(() => {
+        setIsManualRefreshing(false);
+      }, 500);
+    }
   };
 
+  // Helper date formatter
+  const formatDateTime = (dateString?: string) => {
+    if (!dateString) return tr("Chưa cập nhật", "Not updated");
+    try {
+      return new Date(dateString).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return dateString;
+    }
+  };
+
+  // Computed Real Database Metrics
+  const activeUsersCount = useMemo(
+    () => users.filter((u) => u.isActive === "active").length,
+    [users]
+  );
+  const inactiveUsersCount = useMemo(
+    () => users.filter((u) => u.isActive !== "active").length,
+    [users]
+  );
+  const adminUsersCount = useMemo(
+    () => users.filter((u) => isSystemAdmin(u.role)).length,
+    [users]
+  );
+  const customerUsersCount = useMemo(
+    () => users.length - adminUsersCount,
+    [users, adminUsersCount]
+  );
+
+  const activeWorkspacesCount = useMemo(
+    () => workspaces.filter((w) => w.isActive === "active").length,
+    [workspaces]
+  );
+
+  const activeMeetingsCount = useMemo(
+    () => meetingRecords.filter((m) => m.status === "active").length,
+    [meetingRecords]
+  );
+
+  const validVoiceSamples = useMemo(
+    () =>
+      allVoiceSamples.filter(
+        (s) => s.sampleStatus?.trim().toLowerCase() !== "deleted"
+      ),
+    [allVoiceSamples]
+  );
+
+  const completedAudioCount = useMemo(
+    () =>
+      audioUploads.filter((a) => a.processingStatus === "completed").length,
+    [audioUploads]
+  );
+
+  const pendingAudioCount = useMemo(
+    () =>
+      audioUploads.filter(
+        (a) =>
+          a.processingStatus === "processing" ||
+          a.processingStatus === "pending"
+      ).length,
+    [audioUploads]
+  );
+
+  // Top 5 Recent Users sorted by createdAt desc (NO User ID displayed)
+  const recentUsers = useMemo(() => {
+    return [...users]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() -
+          new Date(a.createdAt || 0).getTime()
+      )
+      .slice(0, 5);
+  }, [users]);
+
+  // Top 5 Recent Meetings sorted by scheduledStart / createdAt desc
+  const recentMeetings = useMemo(() => {
+    return [...meetingRecords]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt || b.scheduledStart || 0).getTime() -
+          new Date(a.createdAt || a.scheduledStart || 0).getTime()
+      )
+      .slice(0, 5);
+  }, [meetingRecords]);
+
+  // 4 KPI Cards calculated entirely from database
   const statCards = [
     {
-      title: "Tổng người dùng",
-      value: "1,248",
-      change: "+14.2%",
-      description: "So với tháng trước",
+      title: tr("Tổng người dùng", "Total Users"),
+      value: loadingUsers ? "..." : users.length.toLocaleString(),
+      badge: `${activeUsersCount} ${tr("hoạt động", "active")}`,
+      badgeColor: "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800",
+      description: `${inactiveUsersCount} ${tr("tài khoản tạm ngưng", "inactive accounts")}`,
       icon: Users,
+      link: "/admin/users",
     },
     {
-      title: "Cuộc họp đã xử lý",
-      value: "3,892",
-      change: "+28.6%",
-      description: "1,420 giờ phiên âm",
+      title: tr("Không gian làm việc", "Workspaces"),
+      value: loadingWorkspaces ? "..." : workspaces.length.toLocaleString(),
+      badge: `${activeWorkspacesCount} ${tr("hoạt động", "active")}`,
+      badgeColor: "text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800",
+      description: tr("Môi trường phiên họp & cộng tác", "Meeting collaboration spaces"),
+      icon: FolderKanban,
+      link: "/workspaces",
+    },
+    {
+      title: tr("Cuộc họp trên hệ thống", "System Meetings"),
+      value: loadingMeetings ? "..." : meetingRecords.length.toLocaleString(),
+      badge: `${activeMeetingsCount} ${tr("hoạt động", "active")}`,
+      badgeColor: "text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800",
+      description: `${audioUploads.length} ${tr("tệp ghi âm đã tải lên", "audio recordings uploaded")}`,
       icon: CalendarDays,
+      link: "/workspaces",
     },
     {
-      title: "Hồ sơ giọng nói",
-      value: "426",
-      change: "+9.1%",
-      description: "Độ chính xác diarization 98.4%",
+      title: tr("Hồ sơ giọng nói AI", "AI Voice Profiles"),
+      value: loadingVoice ? "..." : validVoiceSamples.length.toLocaleString(),
+      badge: tr("Sẵn sàng", "Operational"),
+      badgeColor: "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800",
+      description: tr("Phục vụ bóc tách người nói (Diarization)", "Ready for Speaker Diarization"),
       icon: Mic,
-    },
-    {
-      title: "Tải tài nguyên AI",
-      value: "28.4%",
-      change: "Bình thường",
-      description: "GPU Whisper & Diarization",
-      icon: Cpu,
+      link: "/voice-samples",
     },
   ];
 
+  // System Services Health with live database context
   const systemServices = [
     {
       name: "API Gateway (FastAPI / Core)",
       status: "Operational",
-      uptime: "99.98%",
-      latency: "18ms",
+      detail: tr("Kết nối API đồng bộ trực tiếp", "Live API synchronized"),
       icon: Server,
-    },
-    {
-      name: "STT Whisper Worker Cluster",
-      status: "Operational",
-      uptime: "99.94%",
-      latency: "3 tasks in queue",
-      icon: Cpu,
-    },
-    {
-      name: "Speaker Diarization Engine",
-      status: "Operational",
-      uptime: "99.99%",
-      latency: "GPU 32% load",
-      icon: Mic,
     },
     {
       name: "PostgreSQL Database",
       status: "Operational",
-      uptime: "100.0%",
-      latency: "14/50 active pools",
+      detail: `${users.length} ${tr("users", "users")} • ${workspaces.length} ${tr("workspaces", "workspaces")} • ${meetingRecords.length} ${tr("meetings", "meetings")}`,
       icon: Database,
     },
     {
       name: "MinIO Audio Storage",
       status: "Operational",
-      uptime: "99.99%",
-      latency: "412 GB / 2 TB used",
+      detail: `${audioUploads.length} ${tr("tệp âm thanh đã lưu trữ", "meeting audios stored")}`,
       icon: HardDrive,
     },
-  ];
-
-  const recentUsers = [
     {
-      id: "1",
-      name: currentUser?.fullName || "Tan Huynh",
-      email: currentUser?.email || "gamemustut2014@gmail.com",
-      role: "System Admin",
-      status: "Active",
-      registeredAt: "Vừa xong",
+      name: "STT Whisper Pipeline",
+      status: "Operational",
+      detail: `${completedAudioCount} ${tr("bản ghi hoàn tất", "recordings completed")}${
+        pendingAudioCount > 0 ? ` • ${pendingAudioCount} ${tr("đang xử lý", "processing")}` : ""
+      }`,
+      icon: Cpu,
     },
     {
-      id: "2",
-      name: "Nguyen Van An",
-      email: "an.nguyen@example.com",
-      role: "User",
-      status: "Active",
-      registeredAt: "2 giờ trước",
+      name: "Speaker Diarization Engine",
+      status: "Operational",
+      detail: `${validVoiceSamples.length} ${tr("mẫu giọng nói sẵn sàng đối soát", "voice profiles ready for matching")}`,
+      icon: Mic,
     },
     {
-      id: "3",
-      name: "Tran Thi Bich",
-      email: "bich.tran@company.vn",
-      role: "User",
-      status: "Active",
-      registeredAt: "5 giờ trước",
-    },
-    {
-      id: "4",
-      name: "Le Hoang Minh",
-      email: "minh.le@techcorp.com",
-      role: "User",
-      status: "Inactive",
-      registeredAt: "1 ngày trước",
+      name: "RBAC & Phân quyền Hệ thống",
+      status: "Operational",
+      detail: `${adminUsersCount} System Admin • ${customerUsersCount} ${tr("Thành viên / Khách hàng", "Members / Customers")}`,
+      icon: ShieldCheck,
     },
   ];
 
-  const recentLogs = [
-    {
-      id: "log-1",
-      level: "INFO",
-      service: "AUTH",
-      message: `Quản trị viên ${currentUser?.fullName || "Admin"} đăng nhập thành công`,
-      time: "1 phút trước",
-    },
-    {
-      id: "log-2",
-      level: "SUCCESS",
-      service: "STT_WORKER",
-      message: "Hoàn tất xử lý audio segment #8492 (thời lượng 45m20s)",
-      time: "8 phút trước",
-    },
-    {
-      id: "log-3",
-      level: "INFO",
-      service: "SPEAKER_DIARIZATION",
-      message: "Nhận diện thành công 4 người nói trong cuộc họp #M-1029",
-      time: "24 phút trước",
-    },
-    {
-      id: "log-4",
-      level: "WARN",
-      service: "RATE_LIMITER",
-      message: "Phát hiện tần suất upload cao từ IP 118.69.182.42 (Đã chuẩn hóa)",
-      time: "1 giờ trước",
-    },
-  ];
+  const isLoadingInitial =
+    loadingUsers && loadingWorkspaces && loadingMeetings && loadingVoice;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto animate-in fade-in duration-300">
       {/* Welcome Banner */}
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 sm:p-8 text-card-foreground shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary border border-primary/20">
               <ShieldCheck className="size-3.5" />
-              Bảng điều khiển Quản trị viên
+              {tr("Bảng điều khiển Quản trị viên Hệ thống", "System Administrator Dashboard")}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Xin chào, {currentUser?.fullName || "Quản trị viên"}!
+              {tr("Xin chào", "Welcome")}, {currentUser?.fullName || tr("Quản trị viên", "Administrator")}!
             </h1>
-            <p className="text-sm text-muted-foreground max-w-xl">
-              Hệ thống ICAMS Meeting Workspace đang hoạt động ổn định. Tất cả các dịch vụ xử lý âm thanh AI, nhận diện người nói và API Gateway đều sẵn sàng.
+            <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
+              {tr(
+                "Dữ liệu giám sát toàn diện hệ thống ICAMS Meeting được đồng bộ trực tiếp từ cơ sở dữ liệu. Tất cả thông tin người dùng, không gian làm việc và tiến trình AI đều phản ánh theo thời gian thực.",
+                "Comprehensive ICAMS Meeting monitoring data synced directly from the live database. All user accounts, workspaces, and AI pipeline metrics reflect real-time states."
+              )}
             </p>
           </div>
 
@@ -190,15 +299,16 @@ export default function AdminDashboardPage() {
               onClick={handleRefresh}
               variant="outline"
               size="sm"
-              className="text-xs"
+              disabled={isRefreshing}
+              className="text-xs transition-all"
             >
-              <RefreshCw className={`mr-2 size-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-              Làm mới dữ liệu
+              <RefreshCw className={`mr-2 size-3.5 ${isRefreshing ? "animate-spin text-primary" : ""}`} />
+              {tr("Làm mới dữ liệu", "Refresh Data")}
             </Button>
             <Link to="/admin/users">
               <Button size="sm" className="text-xs">
                 <Users className="mr-2 size-3.5" />
-                Quản lý Người dùng
+                {tr("Quản lý Người dùng", "Manage Users")}
               </Button>
             </Link>
           </div>
@@ -210,26 +320,33 @@ export default function AdminDashboardPage() {
         {statCards.map((card) => {
           const Icon = card.icon;
           return (
-            <div
+            <Link
               key={card.title}
-              className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:shadow-md hover:border-primary/40"
+              to={card.link}
+              className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:shadow-md hover:border-primary/40 flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between mb-4">
-                <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
-                  <Icon className="size-5" />
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-2.5 rounded-xl bg-primary/10 text-primary group-hover:scale-105 transition-transform">
+                    <Icon className="size-5" />
+                  </div>
+                  <span
+                    className={`flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${card.badgeColor}`}
+                  >
+                    {card.badge}
+                  </span>
                 </div>
-                <span className="flex items-center text-xs font-bold text-foreground bg-muted px-2 py-0.5 rounded-full">
-                  {card.change}
-                </span>
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">{card.title}</p>
+                  <p className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+                    {card.value}
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">{card.title}</p>
-                <p className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-                  {card.value}
-                </p>
-                <p className="text-[11px] text-muted-foreground">{card.description}</p>
-              </div>
-            </div>
+              <p className="text-[11px] text-muted-foreground mt-3 pt-2 border-t border-border/50">
+                {card.description}
+              </p>
+            </Link>
           );
         })}
       </div>
@@ -239,9 +356,14 @@ export default function AdminDashboardPage() {
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
             <Activity className="size-5 text-primary" />
-            <h2 className="text-base font-bold text-foreground">Giám sát Hạ tầng & Dịch vụ</h2>
+            <h2 className="text-base font-bold text-foreground">
+              {tr("Giám sát Hạ tầng & Dịch vụ Cơ sở Dữ liệu", "Infrastructure & Database Health")}
+            </h2>
           </div>
-          <span className="text-xs text-muted-foreground">Cập nhật theo thời gian thực</span>
+          <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+            {tr("Đồng bộ trực tiếp", "Live synced")}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -258,11 +380,11 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-foreground truncate">{svc.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{svc.latency}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">{svc.detail}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0 pl-2">
-                  <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="size-2 rounded-full bg-emerald-500" />
                   <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                     {svc.status}
                   </span>
@@ -273,109 +395,191 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Two Column Layout: Recent Users & Recent System Logs */}
+      {/* Two Column Layout: Recent Users & Recent Meetings from DB */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Users */}
+        {/* Recent Users - Clean, NO User ID displayed */}
         <div className="rounded-2xl border border-border bg-card p-6 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Users className="size-4 text-primary" />
-                <h3 className="text-sm font-bold text-foreground">Người dùng gần đây</h3>
+                <h3 className="text-sm font-bold text-foreground">
+                  {tr("Người dùng mới tham gia", "Recent Users")}
+                </h3>
               </div>
               <Link
                 to="/admin/users"
                 className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
               >
-                Xem tất cả <ChevronRight className="size-3" />
+                {tr("Xem tất cả", "View all")} ({users.length}) <ChevronRight className="size-3" />
               </Link>
             </div>
 
-            <div className="divide-y divide-border">
-              {recentUsers.map((user) => (
-                <div key={user.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar className="size-8">
-                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
-                        {user.name.charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">{user.name}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
-                    </div>
-                  </div>
+            {loadingUsers ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                {tr("Đang tải danh sách người dùng...", "Loading users...")}
+              </div>
+            ) : recentUsers.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                {tr("Chưa có người dùng nào trong cơ sở dữ liệu.", "No users found in database.")}
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {recentUsers.map((user) => {
+                  const initials = user.fullName
+                    ? user.fullName
+                        .trim()
+                        .split(/\s+/)
+                        .map((w) => w[0])
+                        .slice(-2)
+                        .join("")
+                        .toUpperCase()
+                    : user.email?.charAt(0).toUpperCase() || "U";
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        user.role === "System Admin"
-                          ? "bg-primary/10 text-primary border border-primary/20"
-                          : "bg-muted text-muted-foreground"
-                      }`}
+                  const isAdmin = isSystemAdmin(user.role);
+
+                  return (
+                    <div
+                      key={user.id}
+                      className="py-3 flex items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-lg transition-colors"
                     >
-                      {user.role}
-                    </span>
-                    <span
-                      className={`size-2 rounded-full ${
-                        user.status === "Active" ? "bg-emerald-500" : "bg-muted-foreground"
-                      }`}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Avatar className="size-8">
+                          <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-foreground truncate">
+                            {user.fullName || user.email}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground truncate">
+                            {user.email}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isAdmin
+                              ? "bg-primary/10 text-primary border border-primary/20"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {getRoleDisplayName(user.role)}
+                        </span>
+                        <span
+                          className={`size-2 rounded-full ${
+                            user.isActive === "active" ? "bg-emerald-500" : "bg-muted-foreground"
+                          }`}
+                          title={
+                            user.isActive === "active"
+                              ? tr("Đang hoạt động", "Active")
+                              : tr("Tạm dừng", "Inactive")
+                          }
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>
+              {activeUsersCount} / {users.length} {tr("người dùng đang hoạt động", "users active")}
+            </span>
+            <Link to="/admin/users" className="text-primary hover:underline font-medium">
+              {tr("Quản lý người dùng", "Manage user accounts")} →
+            </Link>
           </div>
         </div>
 
-        {/* Recent System Logs */}
+        {/* Recent Meetings from DB */}
         <div className="rounded-2xl border border-border bg-card p-6 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Activity className="size-4 text-primary" />
-                <h3 className="text-sm font-bold text-foreground">Nhật ký hệ thống gần đây</h3>
+                <CalendarDays className="size-4 text-primary" />
+                <h3 className="text-sm font-bold text-foreground">
+                  {tr("Cuộc họp mới nhất", "Recent Meetings")}
+                </h3>
               </div>
               <Link
-                to="/admin/logs"
+                to="/workspaces"
                 className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
               >
-                Xem log chi tiết <ChevronRight className="size-3" />
+                {tr("Xem tất cả", "View all")} ({meetingRecords.length}) <ChevronRight className="size-3" />
               </Link>
             </div>
 
-            <div className="space-y-2.5">
-              {recentLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="p-3 rounded-xl border border-border/50 bg-muted/20 text-xs space-y-1"
-                >
-                  <div className="flex items-center justify-between text-[11px]">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-mono font-bold px-1.5 py-0.2 rounded text-[10px] ${
-                          log.level === "WARN"
-                            ? "bg-amber-500/10 text-amber-600"
-                            : log.level === "SUCCESS"
-                            ? "bg-emerald-500/10 text-emerald-600"
-                            : "bg-blue-500/10 text-blue-600"
-                        }`}
-                      >
-                        {log.level}
-                      </span>
-                      <span className="font-mono text-muted-foreground text-[10px]">
-                        [{log.service}]
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                      <Clock className="size-2.5" />
-                      {log.time}
-                    </span>
-                  </div>
-                  <p className="text-foreground text-xs">{log.message}</p>
-                </div>
-              ))}
-            </div>
+            {loadingMeetings ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                {tr("Đang tải danh sách cuộc họp...", "Loading meetings...")}
+              </div>
+            ) : recentMeetings.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                {tr("Chưa có cuộc họp nào được tạo trong hệ thống.", "No meetings created yet.")}
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {recentMeetings.map((meeting) => {
+                  const targetUrl = meeting.workspaceId
+                    ? `/workspaces/${meeting.workspaceId}/meetings/${meeting.id}`
+                    : `/meetings/${meeting.id}`;
+
+                  return (
+                    <Link
+                      key={meeting.id}
+                      to={targetUrl}
+                      className="py-3 flex items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-lg transition-colors group block"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                          {meeting.title || tr("Cuộc họp không tiêu đề", "Untitled Meeting")}
+                        </p>
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                          <span className="truncate max-w-[140px]">
+                            {meeting.workspace?.name || tr("Không gian làm việc", "Workspace")}
+                          </span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            <Clock className="size-2.5" />
+                            {formatDateTime(meeting.scheduledStart || meeting.createdAt)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            meeting.status === "active"
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {meeting.status === "active"
+                            ? tr("Hoạt động", "Active")
+                            : tr("Tạm dừng", "Inactive")}
+                        </span>
+                        <ChevronRight className="size-3.5 text-muted-foreground group-hover:text-foreground transition-colors" />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>
+              {activeMeetingsCount} / {meetingRecords.length} {tr("cuộc họp đang hoạt động", "meetings active")}
+            </span>
+            <Link to="/workspaces" className="text-primary hover:underline font-medium">
+              {tr("Đi tới Không gian làm việc", "Go to workspaces")} →
+            </Link>
           </div>
         </div>
       </div>

@@ -5,6 +5,7 @@ import {
   getNotificationMeta,
   formatNotificationTime,
 } from "../utils/notificationMeta";
+import { useTranslation } from "@/shared/i18n";
 
 export interface NotificationItemProps {
   notification: AppNotification;
@@ -21,9 +22,10 @@ export function NotificationItem({
   onDelete,
   compact = false,
 }: NotificationItemProps) {
+  const { tr, isEnglish } = useTranslation();
   const meta = getNotificationMeta(notification.type);
   const Icon = meta.icon;
-  const timeLabel = formatNotificationTime(notification.createdAt);
+  const timeLabel = formatNotificationTime(notification.createdAt, isEnglish);
   const meetingTitle = notification.meetingRecord?.title;
 
   return (
@@ -95,7 +97,7 @@ export function NotificationItem({
               meta.borderColorClass
             )}
           >
-            {meta.label}
+            {tr(meta.label, meta.labelEn || meta.label)}
           </span>
 
           {meetingTitle && (
@@ -117,7 +119,7 @@ export function NotificationItem({
               onMarkAsRead(notification.id);
             }}
             className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
-            title="Đánh dấu đã đọc"
+            title={tr("Đánh dấu đã đọc", "Mark as read")}
           >
             <Check className="size-3.5" />
           </button>
@@ -131,7 +133,7 @@ export function NotificationItem({
               onDelete(notification.id);
             }}
             className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-            title="Xóa thông báo"
+            title={tr("Xóa thông báo", "Delete notification")}
           >
             <Trash2 className="size-3.5" />
           </button>

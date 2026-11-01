@@ -32,7 +32,7 @@ interface AdminHeaderProps {
 }
 
 export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const location = useLocation();
   const logoutMutation = useLogoutMutation();
   const { data: meUser } = useGetMeQuery();
@@ -121,7 +121,7 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Tìm kiếm người dùng, nhật ký, phiên họp..."
+                placeholder={tr("Tìm kiếm người dùng, nhật ký, phiên họp...", "Search users, logs, meetings...")}
                 className="h-9 w-full rounded-full border border-input bg-muted/40 pl-9 pr-12 text-xs outline-none transition-all focus:border-primary focus:bg-background focus:ring-1 focus:ring-ring"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
@@ -191,7 +191,7 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
                 <DropdownMenuItem asChild>
                   <Link to="/profile" className="cursor-pointer text-xs flex items-center">
                     <Settings className="mr-2 size-3.5 text-muted-foreground" />
-                    Hồ sơ cá nhân
+                    {tr("Hồ sơ cá nhân", "My Profile")}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -199,12 +199,12 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
                   className="cursor-pointer text-xs flex items-center"
                 >
                   <KeyRound className="mr-2 size-3.5 text-muted-foreground" />
-                  Đổi mật khẩu
+                  {tr("Đổi mật khẩu", "Change Password")}
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/admin/settings" className="cursor-pointer text-xs flex items-center">
                     <ShieldCheck className="mr-2 size-3.5 text-muted-foreground" />
-                    Cấu hình quản trị
+                    {tr("Cấu hình quản trị", "Admin Settings")}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -213,7 +213,7 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
                   className="cursor-pointer text-xs text-destructive focus:bg-destructive/10 focus:text-destructive flex items-center"
                 >
                   <LogOut className="mr-2 size-3.5" />
-                  Đăng xuất
+                  {tr("Đăng xuất", "Log out")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

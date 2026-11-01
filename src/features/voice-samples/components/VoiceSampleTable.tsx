@@ -21,7 +21,7 @@ export function VoiceSampleTable({
   samples,
   onRowClick,
 }: VoiceSampleTableProps) {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const getInitial = (name?: string, email?: string) => {
     if (name && name.trim().length > 0) return name.trim().charAt(0).toUpperCase();
     if (email && email.trim().length > 0) return email.trim().charAt(0).toUpperCase();
@@ -43,12 +43,12 @@ export function VoiceSampleTable({
         <TableBody>
           {samples.map((sample) => {
             const displayName =
-              sample.user?.fullName || sample.speaker?.fullName || "Người dùng";
+              sample.user?.fullName || sample.speaker?.fullName || tr("Người dùng", "User");
             const displayEmail =
-              sample.user?.email || sample.speaker?.email || "Chưa có email";
+              sample.user?.email || sample.speaker?.email || tr("Chưa có email", "No email");
             const initial = getInitial(displayName, displayEmail);
             const fileName =
-              sample.storageObject?.originalFileName || `Mẫu giọng #${sample.id}`;
+              sample.storageObject?.originalFileName || `${tr("Mẫu giọng", "Voice Sample")} #${sample.id}`;
 
             return (
               <TableRow 

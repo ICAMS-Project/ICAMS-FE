@@ -9,9 +9,11 @@ import { EditWorkspaceModal } from "../components/EditWorkspaceModal";
 import { DeleteWorkspaceModal } from "../components/DeleteWorkspaceModal";
 import { AssignUserModal } from "../components/AssignUserModal";
 import type { Workspace } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export default function ManageWorkspaceList() {
   const location = useLocation();
+  const { tr } = useTranslation();
   const isAdminPath = location.pathname.startsWith("/admin");
   const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
 
@@ -74,12 +76,20 @@ export default function ManageWorkspaceList() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {isAdminPath ? "Quản lý Không gian làm việc" : "Không gian làm việc của tôi"}
+            {isAdminPath
+              ? tr("Quản lý Không gian làm việc", "Workspace Management")
+              : tr("Không gian làm việc của tôi", "My Workspaces")}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {isAdminPath
-              ? "Xem danh sách toàn bộ Workspace tổ chức, quản lý thành viên và phân quyền phiên họp."
-              : "Danh sách các Không gian làm việc tài khoản của bạn được gán vào và tham gia phiên họp."}
+              ? tr(
+                  "Xem danh sách toàn bộ Workspace tổ chức, quản lý thành viên và phân quyền phiên họp.",
+                  "View all organizational Workspaces, manage members, and configure meeting permissions."
+                )
+              : tr(
+                  "Danh sách các Không gian làm việc tài khoản của bạn được gán vào và tham gia phiên họp.",
+                  "Workspaces your account is assigned to for participating in meeting sessions."
+                )}
           </p>
         </div>
 
@@ -92,7 +102,7 @@ export default function ManageWorkspaceList() {
             className="text-xs h-9"
           >
             <RefreshCw className={`mr-2 size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            Làm mới
+            {tr("Làm mới", "Refresh")}
           </Button>
 
           <Button
@@ -101,33 +111,33 @@ export default function ManageWorkspaceList() {
             className="shadow-sm text-xs h-9"
           >
             <FolderPlus className="mr-2 size-3.5" />
-            Tạo Workspace mới
+            {tr("Tạo Workspace mới", "New Workspace")}
           </Button>
         </div>
       </div>
 
       {/* Workspace Quick KPI Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-muted-foreground">Tổng Workspace</span>
+          <span className="text-[11px] font-medium text-muted-foreground">
+            {tr("Tổng Workspace", "Total Workspaces")}
+          </span>
           <p className="text-xl font-extrabold text-foreground mt-0.5">{workspaces.length}</p>
         </div>
         <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Đang hoạt động</span>
+          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+            {tr("Đang hoạt động", "Active")}
+          </span>
           <p className="text-xl font-extrabold text-foreground mt-0.5">
             {workspaces.filter((w) => w.isActive === "active").length}
           </p>
         </div>
         <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-muted-foreground">Tạm dừng</span>
+          <span className="text-[11px] font-medium text-muted-foreground">
+            {tr("Tạm dừng", "Paused")}
+          </span>
           <p className="text-xl font-extrabold text-foreground mt-0.5">
             {workspaces.filter((w) => w.isActive !== "active").length}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-primary">Tổng lượt gán user</span>
-          <p className="text-xl font-extrabold text-foreground mt-0.5">
-            {workspaces.reduce((acc, w) => acc + (w.workspaceUsers?.length || 0), 0)}
           </p>
         </div>
       </div>
@@ -140,7 +150,7 @@ export default function ManageWorkspaceList() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm theo tên Workspace, mô tả..."
+            placeholder={tr("Tìm theo tên Workspace, mô tả...", "Search by Workspace name, description...")}
             className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-4 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
           />
         </div>
@@ -148,7 +158,7 @@ export default function ManageWorkspaceList() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <ArrowUpDown className="size-3.5" />
-            <span>Sắp xếp:</span>
+            <span>{tr("Sắp xếp:", "Sort by:")}</span>
           </div>
           <select
             value={sortBy}
@@ -159,27 +169,29 @@ export default function ManageWorkspaceList() {
             }
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
           >
-            <option value="createdAt_desc">Mới nhất (Giảm dần)</option>
-            <option value="createdAt_asc">Cũ nhất (Tăng dần)</option>
-            <option value="name_asc">Tên (A → Z)</option>
-            <option value="name_desc">Tên (Z → A)</option>
+            <option value="createdAt_desc">{tr("Mới nhất (Giảm dần)", "Newest (Descending)")}</option>
+            <option value="createdAt_asc">{tr("Cũ nhất (Tăng dần)", "Oldest (Ascending)")}</option>
+            <option value="name_asc">{tr("Tên (A → Z)", "Name (A → Z)")}</option>
+            <option value="name_desc">{tr("Tên (Z → A)", "Name (Z → A)")}</option>
           </select>
 
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground sm:ml-1">
             <SlidersHorizontal className="size-3.5" />
-            <span>Trạng thái:</span>
+            <span>{tr("Trạng thái:", "Status:")}</span>
           </div>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
           >
-            <option value="ALL">Tất cả ({workspaces.length})</option>
+            <option value="ALL">
+              {tr("Tất cả", "All")} ({workspaces.length})
+            </option>
             <option value="ACTIVE">
-              Đang hoạt động ({workspaces.filter((w) => w.isActive === "active").length})
+              {tr("Đang hoạt động", "Active")} ({workspaces.filter((w) => w.isActive === "active").length})
             </option>
             <option value="INACTIVE">
-              Tạm dừng ({workspaces.filter((w) => w.isActive !== "active").length})
+              {tr("Tạm dừng", "Paused")} ({workspaces.filter((w) => w.isActive !== "active").length})
             </option>
           </select>
         </div>
@@ -216,17 +228,26 @@ export default function ManageWorkspaceList() {
           </div>
           <h3 className="text-sm font-bold text-foreground">
             {searchTerm
-              ? "Không tìm thấy Không gian làm việc nào"
+              ? tr("Không tìm thấy Không gian làm việc nào", "No Workspaces found")
               : isAdminPath
-              ? "Chưa có Không gian làm việc nào trong hệ thống"
-              : "Bạn chưa được gán vào Không gian làm việc nào"}
+              ? tr("Chưa có Không gian làm việc nào trong hệ thống", "No Workspaces in the system yet")
+              : tr("Bạn chưa được gán vào Không gian làm việc nào", "You have not been assigned to any Workspace yet")}
           </h3>
           <p className="text-xs text-muted-foreground mt-1 max-w-sm">
             {searchTerm
-              ? "Không có Workspace nào khớp với từ khóa tìm kiếm của bạn."
+              ? tr(
+                  "Không có Workspace nào khớp với từ khóa tìm kiếm của bạn.",
+                  "No Workspace matches your search keyword."
+                )
               : isAdminPath
-              ? "Hệ thống chưa có Workspace nào. Hãy tạo Workspace đầu tiên ngay bây giờ!"
-              : "Tài khoản của bạn hiện chưa được gán vào Workspace nào. Bạn có thể tạo Workspace mới hoặc liên hệ Quản trị viên để được cấp quyền."}
+              ? tr(
+                  "Hệ thống chưa có Workspace nào. Hãy tạo Workspace đầu tiên ngay bây giờ!",
+                  "There are no Workspaces in the system yet. Create your first Workspace now!"
+                )
+              : tr(
+                  "Tài khoản của bạn hiện chưa được gán vào Workspace nào. Bạn có thể tạo Workspace mới hoặc liên hệ Quản trị viên để được cấp quyền.",
+                  "Your account is not assigned to any Workspace yet. You can create a new Workspace or contact an Administrator for access."
+                )}
           </p>
           {!searchTerm && (
             <Button
@@ -235,7 +256,7 @@ export default function ManageWorkspaceList() {
               className="mt-4 text-xs shadow-sm"
             >
               <FolderPlus className="mr-2 size-3.5" />
-              Tạo Workspace đầu tiên
+              {tr("Tạo Workspace đầu tiên", "Create First Workspace")}
             </Button>
           )}
         </div>

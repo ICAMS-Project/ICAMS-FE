@@ -29,6 +29,7 @@ import {
   HoverCardTrigger,
   HoverCardContent,
 } from "@/shared/components/ui/hover-card";
+import { useTranslation } from "@/shared/i18n";
 
 interface WorkspaceCardProps {
   workspace: Workspace;
@@ -46,6 +47,7 @@ export function WorkspaceCard({
   basePath = "/workspaces",
 }: WorkspaceCardProps) {
   const navigate = useNavigate();
+  const { tr, isEnglish } = useTranslation();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const users = workspace.workspaceUsers || [];
@@ -65,11 +67,14 @@ export function WorkspaceCard({
     navigate(`${basePath}/${workspace.id}`);
   };
 
-  const formattedDate = new Date(workspace.createdAt).toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+  const formattedDate = new Date(workspace.createdAt).toLocaleDateString(
+    isEnglish ? "en-GB" : "vi-VN",
+    {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }
+  );
 
   return (
     <HoverCard openDelay={120} closeDelay={180}>
@@ -77,7 +82,7 @@ export function WorkspaceCard({
         <div
           role="button"
           tabIndex={0}
-          aria-label={`Thư mục ${workspace.name}`}
+          aria-label={tr(`Thư mục ${workspace.name}`, `Folder ${workspace.name}`)}
           onClick={handleCardClick}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -97,7 +102,7 @@ export function WorkspaceCard({
                     ? "bg-emerald-500 group-hover:scale-125 shadow-xs"
                     : "bg-muted-foreground"
                 }`}
-                title={isCurrentlyActive ? "Đang hoạt động" : "Tạm dừng"}
+                title={isCurrentlyActive ? tr("Đang hoạt động", "Active") : tr("Tạm dừng", "Paused")}
               />
             </div>
 
@@ -115,7 +120,7 @@ export function WorkspaceCard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      title="Tùy chọn thư mục"
+                      title={tr("Tùy chọn thư mục", "Folder options")}
                       className="size-7 rounded-full bg-card/90 hover:bg-card text-muted-foreground hover:text-foreground shadow-2xs border border-border/60"
                     >
                       <MoreVertical className="size-3.5" />
@@ -135,7 +140,7 @@ export function WorkspaceCard({
                         className="cursor-pointer"
                       >
                         <Edit3 className="mr-2 size-3.5" />
-                        Chỉnh sửa thông tin
+                        {tr("Chỉnh sửa thông tin", "Edit Information")}
                       </DropdownMenuItem>
                     )}
                     {onAssignUser && (
@@ -147,7 +152,7 @@ export function WorkspaceCard({
                         className="cursor-pointer"
                       >
                         <UserPlus className="mr-2 size-3.5" />
-                        Gán thành viên
+                        {tr("Gán thành viên", "Assign Member")}
                       </DropdownMenuItem>
                     )}
                     {onToggleStatus && (
@@ -166,8 +171,8 @@ export function WorkspaceCard({
                         >
                           <Power className="mr-2 size-3.5" />
                           {isCurrentlyActive
-                            ? "Tạm ngưng (Soft delete)"
-                            : "Kích hoạt lại"}
+                            ? tr("Tạm ngưng (Soft delete)", "Pause (Soft delete)")
+                            : tr("Kích hoạt lại", "Reactivate")}
                         </DropdownMenuItem>
                       </>
                     )}
@@ -196,7 +201,7 @@ export function WorkspaceCard({
             {users.length > 0 && (
               <div
                 className="absolute -bottom-1 -right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-card/95 border border-border/80 text-[10px] font-bold text-foreground shadow-2xs"
-                title={`${users.length} thành viên`}
+                title={tr(`${users.length} thành viên`, `${users.length} members`)}
               >
                 <Users className="size-2.5 text-blue-500" />
                 <span>{users.length}</span>
@@ -238,7 +243,7 @@ export function WorkspaceCard({
               </h4>
               <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                 <Calendar className="size-3" />
-                Khởi tạo: {formattedDate}
+                {tr("Khởi tạo:", "Created:")} {formattedDate}
               </span>
             </div>
           </div>
@@ -255,7 +260,7 @@ export function WorkspaceCard({
                 isCurrentlyActive ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground"
               }`}
             />
-            {isCurrentlyActive ? "Hoạt động" : "Tạm dừng"}
+            {isCurrentlyActive ? tr("Hoạt động", "Active") : tr("Tạm dừng", "Paused")}
           </span>
         </div>
 
@@ -264,11 +269,14 @@ export function WorkspaceCard({
           <div>
             <span className="text-[10px] font-semibold tracking-wider uppercase text-muted-foreground flex items-center gap-1">
               <FileText className="size-3 text-primary" />
-              Thông tin cuộc họp & Không gian
+              {tr("Thông tin cuộc họp & Không gian", "Workspace & Meeting Info")}
             </span>
             <p className="text-xs text-foreground/80 mt-1 line-clamp-3 leading-relaxed bg-muted/30 rounded-xl p-2 border border-border/50">
               {workspace.description ||
-                "Thư mục lưu trữ các phiên họp, tài liệu và biên bản cuộc họp của tổ chức."}
+                tr(
+                  "Thư mục lưu trữ các phiên họp, tài liệu và biên bản cuộc họp của tổ chức.",
+                  "Folder storing meeting sessions, documents, and meeting minutes of the organization."
+                )}
             </p>
           </div>
 
@@ -277,15 +285,23 @@ export function WorkspaceCard({
             <div className="flex items-center gap-2 rounded-xl bg-background/80 px-2.5 py-1.5 border border-border/60">
               <ShieldCheck className="size-3.5 text-primary shrink-0" />
               <div>
-                <span className="text-[10px] text-muted-foreground block">Quản lí</span>
-                <strong className="text-foreground">{adminCount} người</strong>
+                <span className="text-[10px] text-muted-foreground block">
+                  {tr("Quản lí", "Managers")}
+                </span>
+                <strong className="text-foreground">
+                  {adminCount} {tr("người", "users")}
+                </strong>
               </div>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-background/80 px-2.5 py-1.5 border border-border/60">
               <Users className="size-3.5 text-blue-500 shrink-0" />
               <div>
-                <span className="text-[10px] text-muted-foreground block">Thành viên</span>
-                <strong className="text-foreground">{memberCount} người</strong>
+                <span className="text-[10px] text-muted-foreground block">
+                  {tr("Thành viên", "Members")}
+                </span>
+                <strong className="text-foreground">
+                  {memberCount} {tr("người", "users")}
+                </strong>
               </div>
             </div>
           </div>
@@ -294,7 +310,7 @@ export function WorkspaceCard({
           {users.length > 0 && (
             <div className="space-y-1.5">
               <span className="text-[10px] font-medium text-muted-foreground">
-                Người tham dự ({users.length}):
+                {tr("Người tham dự", "Participants")} ({users.length}):
               </span>
               <div className="flex items-center gap-1.5 overflow-hidden">
                 <div className="flex -space-x-2">
@@ -334,7 +350,7 @@ export function WorkspaceCard({
             ID: {workspace.id.slice(0, 8)}...
           </span>
           <span className="text-xs font-semibold text-primary flex items-center gap-0.5 hover:underline">
-            Nhấn để xem chi tiết
+            {tr("Nhấn để xem chi tiết", "Click to view details")}
             <ChevronRight className="size-3.5" />
           </span>
         </div>

@@ -10,6 +10,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { LockUserModalProps } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export function LockUserModal({
   user,
@@ -18,6 +19,7 @@ export function LockUserModal({
   onConfirm,
   isPending,
 }: LockUserModalProps) {
+  const { tr } = useTranslation();
   if (!user) return null;
 
   const isActive = user.isActive === "active";
@@ -44,25 +46,33 @@ export function LockUserModal({
 
         <DialogHeader>
           <DialogTitle className="text-lg font-bold tracking-tight text-center">
-            {isActive ? "Khóa tài khoản người dùng" : "Mở khóa / Kích hoạt tài khoản"}
+            {isActive
+              ? tr("Khóa tài khoản người dùng", "Lock User Account")
+              : tr("Mở khóa / Kích hoạt tài khoản", "Unlock / Activate Account")}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-muted-foreground text-center space-y-2">
             <span>
               {isActive ? (
                 <>
-                  Bạn có chắc chắn muốn khóa tài khoản{" "}
+                  {tr("Bạn có chắc chắn muốn khóa tài khoản", "Are you sure you want to lock account")}{" "}
                   <strong className="text-foreground">{user.fullName}</strong> (
                   <span className="font-mono">{user.email}</span>)?
                   <br />
-                  Người dùng này sẽ không thể đăng nhập vào hệ thống cho tới khi được kích hoạt lại.
+                  {tr(
+                    "Người dùng này sẽ không thể đăng nhập vào hệ thống cho tới khi được kích hoạt lại.",
+                    "This user will not be able to log into the system until reactivated."
+                  )}
                 </>
               ) : (
                 <>
-                  Bạn có chắc chắn muốn kích hoạt lại tài khoản{" "}
+                  {tr("Bạn có chắc chắn muốn kích hoạt lại tài khoản", "Are you sure you want to reactivate account")}{" "}
                   <strong className="text-foreground">{user.fullName}</strong> (
                   <span className="font-mono">{user.email}</span>)?
                   <br />
-                  Người dùng sẽ có thể đăng nhập và tiếp tục sử dụng hệ thống.
+                  {tr(
+                    "Người dùng sẽ có thể đăng nhập và tiếp tục sử dụng hệ thống.",
+                    "The user will be able to log in and continue using the system."
+                  )}
                 </>
               )}
             </span>
@@ -73,7 +83,10 @@ export function LockUserModal({
           <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-left flex items-start gap-2.5">
             <AlertTriangle className="size-4 text-destructive shrink-0 mt-0.5" />
             <p className="text-[11px] text-destructive leading-relaxed">
-              Các phiên làm việc hiện tại của người dùng có thể bị chấm dứt sau khi tài khoản bị khóa.
+              {tr(
+                "Các phiên làm việc hiện tại của người dùng có thể bị chấm dứt sau khi tài khoản bị khóa.",
+                "Active sessions of this user may be terminated after the account is locked."
+              )}
             </p>
           </div>
         )}
@@ -87,7 +100,7 @@ export function LockUserModal({
             onClick={() => onOpenChange(false)}
             disabled={isPending}
           >
-            Hủy
+            {tr("Hủy", "Cancel")}
           </Button>
           <Button
             type="button"
@@ -100,12 +113,12 @@ export function LockUserModal({
             {isPending ? (
               <>
                 <Loader2 className="mr-2 size-3.5 animate-spin" />
-                Đang xử lý...
+                {tr("Đang xử lý...", "Processing...")}
               </>
             ) : isActive ? (
-              "Xác nhận khóa"
+              tr("Xác nhận khóa", "Confirm Lock")
             ) : (
-              "Xác nhận kích hoạt"
+              tr("Xác nhận kích hoạt", "Confirm Activate")
             )}
           </Button>
         </DialogFooter>

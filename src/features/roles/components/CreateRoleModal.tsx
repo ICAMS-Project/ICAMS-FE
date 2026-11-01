@@ -12,8 +12,10 @@ import { ShieldPlus, Loader2, Shield, CheckCircle2, AlertCircle } from "lucide-r
 import { createRoleSchema, type CreateRoleFormData } from "../schema";
 import { useCreateRole } from "../hooks";
 import type { CreateRoleModalProps } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
+  const { tr } = useTranslation();
   const {
     register,
     handleSubmit,
@@ -58,10 +60,10 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <ShieldPlus className="size-4" />
             </div>
-            Tạo vai trò mới
+            {tr("Tạo vai trò mới", "Create New Role")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Thêm vai trò hệ thống mới để phân quyền người dùng trong ứng dụng.
+            {tr("Thêm vai trò hệ thống mới để phân quyền người dùng trong ứng dụng.", "Add a new system role to manage user permissions in the application.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -70,11 +72,11 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <Shield className="size-3.5 text-muted-foreground" />
-              Tên vai trò <span className="text-destructive">*</span>
+              {tr("Tên vai trò", "Role Name")} <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
-              placeholder="VD: manager, supervisor, moderator..."
+              placeholder={tr("VD: manager, supervisor, moderator...", "E.g., manager, supervisor, moderator...")}
               {...register("name")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
             />
@@ -85,7 +87,7 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
               </p>
             )}
             <p className="text-[10px] text-muted-foreground">
-              Tên vai trò nên viết thường, ngắn gọn và phản ánh đúng quyền hạn (ví dụ: customer, manager).
+              {tr("Tên vai trò nên viết thường, ngắn gọn và phản ánh đúng quyền hạn (ví dụ: customer, manager).", "Role names should be lowercase, concise, and reflect permissions (e.g., customer, manager).")}
             </p>
           </div>
 
@@ -93,14 +95,14 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <CheckCircle2 className="size-3.5 text-muted-foreground" />
-              Trạng thái ban đầu
+              {tr("Trạng thái ban đầu", "Initial Status")}
             </label>
             <select
               {...register("isActive")}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring"
             >
-              <option value="active">Đang hoạt động (active)</option>
-              <option value="inactive">Tạm ngưng / Vô hiệu hóa (inactive)</option>
+              <option value="active">{tr("Đang hoạt động (active)", "Active")}</option>
+              <option value="inactive">{tr("Tạm ngưng / Vô hiệu hóa (inactive)", "Disabled")}</option>
             </select>
           </div>
 
@@ -113,7 +115,7 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
               onClick={() => handleOpenChange(false)}
               disabled={createMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -124,10 +126,10 @@ export function CreateRoleModal({ open, onOpenChange }: CreateRoleModalProps) {
               {createMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  Đang tạo...
+                  {tr("Đang tạo...", "Creating...")}
                 </>
               ) : (
-                "Tạo vai trò"
+                tr("Tạo vai trò", "Create Role")
               )}
             </Button>
           </div>

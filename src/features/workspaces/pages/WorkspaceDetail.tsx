@@ -21,9 +21,11 @@ import { WorkspaceUserTable } from "../components/WorkspaceUserTable";
 import { AssignUserModal } from "../components/AssignUserModal";
 import { EditWorkspaceModal } from "../components/EditWorkspaceModal";
 import { DeleteWorkspaceModal } from "../components/DeleteWorkspaceModal";
+import { useTranslation } from "@/shared/i18n";
 
 export default function WorkspaceDetail() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
   const location = useLocation();
   const isAdminPath = location.pathname.startsWith("/admin");
   const backPath = isAdminPath ? "/admin/workspaces" : "/workspaces";
@@ -67,7 +69,7 @@ export default function WorkspaceDetail() {
         <div className="flex flex-col items-center gap-3">
           <div className="size-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           <p className="text-xs font-semibold text-muted-foreground">
-            Đang tải dữ liệu Workspace...
+            {t("workspaceDetail.loading")}
           </p>
         </div>
       </div>
@@ -77,14 +79,14 @@ export default function WorkspaceDetail() {
   if (!workspace) {
     return (
       <div className="p-8 max-w-4xl mx-auto text-center space-y-4">
-        <h2 className="text-base font-bold text-foreground">Không tìm thấy Không gian làm việc</h2>
+        <h2 className="text-base font-bold text-foreground">{t("workspaceDetail.notFoundTitle")}</h2>
         <p className="text-xs text-muted-foreground">
-          Workspace có thể đã bị xóa hoặc bạn không có quyền truy cập.
+          {t("workspaceDetail.notFoundDesc")}
         </p>
         <Link to={backPath}>
           <Button variant="outline" size="sm">
             <ArrowLeft className="mr-2 size-3.5" />
-            Quay lại danh sách
+            {t("workspaceDetail.backToList")}
           </Button>
         </Link>
       </div>
@@ -103,7 +105,7 @@ export default function WorkspaceDetail() {
           className="inline-flex items-center text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="mr-1.5 size-4" />
-          Quay lại danh sách Workspace
+          {t("workspaceDetail.backToWorkspaces")}
         </Link>
       </div>
 
@@ -124,7 +126,7 @@ export default function WorkspaceDetail() {
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
               {workspace.description ||
-                "Nghiên cứu & phát triển tính năng, quản trị lộ trình sản phẩm và các phiên họp tổ chức."}
+                t("workspaceDetail.defaultDescription")}
             </p>
           </div>
         </div>
@@ -138,7 +140,7 @@ export default function WorkspaceDetail() {
             className="text-xs h-9 rounded-xl border-border/80 hover:bg-muted"
           >
             <Edit3 className="mr-1.5 size-3.5" />
-            Chỉnh sửa Workspace
+            {t("workspaceDetail.editWorkspace")}
           </Button>
 
           <Button
@@ -147,7 +149,7 @@ export default function WorkspaceDetail() {
             className="text-xs h-9 rounded-xl shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
           >
             <Plus className="mr-1.5 size-3.5" />
-            Tạo Cuộc Họp
+            {t("workspaceDetail.createMeeting")}
           </Button>
         </div>
       </div>
@@ -163,7 +165,7 @@ export default function WorkspaceDetail() {
           }`}
         >
           <Calendar className="size-4" />
-          <span>Danh Sách Cuộc Họp ({meetingRecords.length})</span>
+          <span>{t("workspaceDetail.meetingsTab")} ({meetingRecords.length})</span>
         </button>
 
         <button
@@ -175,7 +177,7 @@ export default function WorkspaceDetail() {
           }`}
         >
           <Users className="size-4" />
-          <span>Thành Viên Trực Thuộc ({users.length})</span>
+          <span>{t("workspaceDetail.membersTab")} ({users.length})</span>
         </button>
       </div>
 
@@ -190,7 +192,7 @@ export default function WorkspaceDetail() {
                 type="text"
                 value={meetingSearch}
                 onChange={(e) => setMeetingSearch(e.target.value)}
-                placeholder="Tìm kiếm cuộc họp trong workspace này..."
+                placeholder={t("workspaceDetail.searchMeetings")}
                 className="h-9 w-full rounded-xl border border-input bg-muted/30 pl-9 pr-4 text-xs outline-none focus:border-primary focus:bg-background transition-colors"
               />
             </div>
@@ -201,12 +203,12 @@ export default function WorkspaceDetail() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
               >
-                <option value="ALL">Tất cả trạng thái ({meetingRecords.length})</option>
+                <option value="ALL">{t("workspaceDetail.allStatuses")} ({meetingRecords.length})</option>
                 <option value="active">
-                  Đang hoạt động ({meetingRecords.filter((m) => m.status === "active").length})
+                  {t("workspaceDetail.statusActive")} ({meetingRecords.filter((m) => m.status === "active").length})
                 </option>
                 <option value="inactive">
-                  Tạm ngưng ({meetingRecords.filter((m) => m.status !== "active").length})
+                  {t("workspaceDetail.statusInactive")} ({meetingRecords.filter((m) => m.status !== "active").length})
                 </option>
               </select>
             </div>
@@ -217,7 +219,7 @@ export default function WorkspaceDetail() {
             <div className="flex h-48 w-full items-center justify-center">
               <div className="flex flex-col items-center gap-2">
                 <div className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                <p className="text-xs text-muted-foreground">Đang tải danh sách cuộc họp...</p>
+                <p className="text-xs text-muted-foreground">{t("workspaceDetail.loadingMeetings")}</p>
               </div>
             </div>
           ) : filteredMeetings.length > 0 ? (
@@ -234,13 +236,13 @@ export default function WorkspaceDetail() {
               </div>
               <h3 className="text-sm font-bold text-foreground">
                 {meetingSearch || statusFilter !== "ALL"
-                  ? "Không tìm thấy cuộc họp phù hợp"
-                  : "Chưa có cuộc họp nào"}
+                  ? t("workspaceDetail.noMatchingMeetings")
+                  : t("workspaceDetail.noMeetings")}
               </h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
                 {meetingSearch || statusFilter !== "ALL"
-                  ? "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái."
-                  : "Không gian làm việc này hiện chưa có phiên họp nào được tạo."}
+                  ? t("workspaceDetail.noMatchingMeetingsDesc")
+                  : t("workspaceDetail.noMeetingsDesc")}
               </p>
               <Button
                 size="sm"
@@ -248,7 +250,7 @@ export default function WorkspaceDetail() {
                 className="mt-4 text-xs h-9 rounded-xl shadow-xs"
               >
                 <Plus className="mr-1.5 size-3.5" />
-                Tạo cuộc họp đầu tiên
+                {t("workspaceDetail.createFirstMeeting")}
               </Button>
             </div>
           )}
@@ -261,10 +263,10 @@ export default function WorkspaceDetail() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-foreground">
-                Danh sách Thành viên Workspace ({users.length})
+                {t("workspaceDetail.membersTitle")} ({users.length})
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Danh sách người dùng đã được gán vào không gian làm việc này.
+                {t("workspaceDetail.membersDesc")}
               </p>
             </div>
 
@@ -274,7 +276,7 @@ export default function WorkspaceDetail() {
               className="text-xs h-9 rounded-xl shadow-xs"
             >
               <UserPlus className="mr-1.5 size-3.5" />
-              Thêm người dùng
+              {t("workspaceDetail.addUser")}
             </Button>
           </div>
 

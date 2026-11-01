@@ -7,6 +7,7 @@ import { Label } from "@/shared/components/ui/label";
 import { Button } from "@/shared/components/ui/button";
 import { changePasswordSchema, type ChangePasswordSchemaType } from "../schema";
 import { useChangePasswordMutation } from "../hooks/useAuthMutation";
+import { useTranslation } from "@/shared/i18n";
 
 interface ChangePasswordFormProps {
   onSuccess?: () => void;
@@ -19,6 +20,7 @@ export function ChangePasswordForm({
   onCancel,
   isModal = false,
 }: ChangePasswordFormProps) {
+  const { tr } = useTranslation();
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -65,12 +67,12 @@ export function ChangePasswordForm({
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       {/* MẬT KHẨU CŨ */}
       <div className="space-y-1.5">
-        <Label htmlFor="oldPassword">Mật khẩu hiện tại</Label>
+        <Label htmlFor="oldPassword">{tr("Mật khẩu hiện tại", "Current Password")}</Label>
         <div className="relative">
           <Input
             id="oldPassword"
             type={showOldPassword ? "text" : "password"}
-            placeholder="Nhập mật khẩu hiện tại"
+            placeholder={tr("Nhập mật khẩu hiện tại", "Enter current password")}
             {...register("oldPassword")}
             className={errors.oldPassword ? "border-destructive pr-10" : "pr-10"}
             autoComplete="current-password"
@@ -91,12 +93,12 @@ export function ChangePasswordForm({
 
       {/* MẬT KHẨU MỚI */}
       <div className="space-y-1.5">
-        <Label htmlFor="newPassword">Mật khẩu mới</Label>
+        <Label htmlFor="newPassword">{tr("Mật khẩu mới", "New Password")}</Label>
         <div className="relative">
           <Input
             id="newPassword"
             type={showNewPassword ? "text" : "password"}
-            placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
+            placeholder={tr("Nhập mật khẩu mới (tối thiểu 8 ký tự)", "Enter new password (minimum 8 characters)")}
             {...register("newPassword")}
             className={errors.newPassword ? "border-destructive pr-10" : "pr-10"}
             autoComplete="new-password"
@@ -117,7 +119,7 @@ export function ChangePasswordForm({
         {/* Live validation checklist */}
         {newPasswordValue.length > 0 && (
           <div className="mt-2 space-y-1 rounded-lg border bg-muted/30 p-2.5 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">Yêu cầu mật khẩu:</p>
+            <p className="font-medium text-foreground">{tr("Yêu cầu mật khẩu:", "Password requirements:")}</p>
             <div className="grid grid-cols-2 gap-1 pt-1">
               <span
                 className={`flex items-center gap-1.5 ${
@@ -129,7 +131,7 @@ export function ChangePasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                Tối thiểu 8 ký tự
+                {tr("Tối thiểu 8 ký tự", "At least 8 characters")}
               </span>
               <span
                 className={`flex items-center gap-1.5 ${
@@ -141,7 +143,7 @@ export function ChangePasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                Ít nhất 1 chữ hoa
+                {tr("Ít nhất 1 chữ hoa", "At least 1 uppercase letter")}
               </span>
               <span
                 className={`flex items-center gap-1.5 ${
@@ -153,7 +155,7 @@ export function ChangePasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                Ít nhất 1 chữ số
+                {tr("Ít nhất 1 chữ số", "At least 1 number")}
               </span>
               <span
                 className={`flex items-center gap-1.5 ${
@@ -165,7 +167,7 @@ export function ChangePasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                Ký tự đặc biệt (!@#$%^&*)
+                {tr("Ký tự đặc biệt (!@#$%^&*)", "Special character (!@#$%^&*)")}
               </span>
             </div>
           </div>
@@ -174,12 +176,12 @@ export function ChangePasswordForm({
 
       {/* XÁC NHẬN MẬT KHẨU MỚI */}
       <div className="space-y-1.5">
-        <Label htmlFor="confirmPassword">Xác nhận mật khẩu mới</Label>
+        <Label htmlFor="confirmPassword">{tr("Xác nhận mật khẩu mới", "Confirm New Password")}</Label>
         <div className="relative">
           <Input
             id="confirmPassword"
             type={showConfirmPassword ? "text" : "password"}
-            placeholder="Nhập lại mật khẩu mới"
+            placeholder={tr("Nhập lại mật khẩu mới", "Re-enter new password")}
             {...register("confirmPassword")}
             className={errors.confirmPassword ? "border-destructive pr-10" : "pr-10"}
             autoComplete="new-password"
@@ -207,7 +209,7 @@ export function ChangePasswordForm({
             onClick={onCancel}
             disabled={changePasswordMutation.isPending}
           >
-            Hủy
+            {tr("Hủy", "Cancel")}
           </Button>
         )}
         <Button
@@ -218,12 +220,12 @@ export function ChangePasswordForm({
           {changePasswordMutation.isPending ? (
             <>
               <Loader2 className="size-4 animate-spin" />
-              Đang cập nhật...
+              {tr("Đang cập nhật...", "Updating...")}
             </>
           ) : (
             <>
               <KeyRound className="size-4" />
-              Cập nhật mật khẩu
+              {tr("Cập nhật mật khẩu", "Update Password")}
             </>
           )}
         </Button>

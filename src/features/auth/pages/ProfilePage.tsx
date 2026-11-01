@@ -19,12 +19,13 @@ import { EditProfileModal } from "../components/EditProfileModal";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { toast } from "sonner";
+import { useTranslation } from "@/shared/i18n";
 
 export default function ProfilePage() {
+  const { tr, isEnglish } = useTranslation();
   const { data: user, isLoading } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = user || storeUser;
-  const [copied, setCopied] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   if (isLoading && !currentUser) {
@@ -35,18 +36,10 @@ export default function ProfilePage() {
     );
   }
 
-  const copyId = () => {
-    if (!currentUser?.id) return;
-    navigator.clipboard.writeText(currentUser.id);
-    setCopied(true);
-    toast.success("Đã sao chép User ID vào clipboard");
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const roleName =
     typeof currentUser?.role === "object"
       ? currentUser.role.name
-      : (currentUser?.role || "Thành viên");
+      : (currentUser?.role || tr("Thành viên", "Member"));
 
   const initials = currentUser?.fullName
     ? currentUser.fullName
@@ -61,9 +54,9 @@ export default function ProfilePage() {
       : "U";
 
   const formatDate = (dateString?: string) => {
-    if (!dateString) return "Chưa cập nhật";
+    if (!dateString) return tr("Chưa cập nhật", "Not updated");
     try {
-      return new Date(dateString).toLocaleDateString("vi-VN", {
+      return new Date(dateString).toLocaleDateString(isEnglish ? "en-US" : "vi-VN", {
         year: "numeric",
         month: "long",
         day: "numeric",
@@ -92,11 +85,11 @@ export default function ProfilePage() {
           <div className="space-y-1.5 flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl font-bold tracking-tight text-foreground truncate">
-                {currentUser?.fullName || currentUser?.email || "Người dùng"}
+                {currentUser?.fullName || currentUser?.email || tr("Người dùng", "User")}
               </h1>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 <CheckCircle2 className="size-3.5" />
-                {currentUser?.isActive === "active" ? "Đang hoạt động" : "Đã kích hoạt"}
+                {currentUser?.isActive === "active" ? tr("Đang hoạt động", "Active") : tr("Đã kích hoạt", "Activated")}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary uppercase tracking-wider border border-primary/20">
                 <Shield className="size-3" />
@@ -109,31 +102,17 @@ export default function ProfilePage() {
               {currentUser?.email}
             </p>
 
-            {currentUser?.id && (
-              <div className="pt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="font-mono bg-muted/50 px-2 py-0.5 rounded border border-border/50">
-                  ID: {currentUser.id}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-6 text-muted-foreground hover:text-foreground"
-                  onClick={copyId}
-                  title="Sao chép ID"
-                >
-                  {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsEditModalOpen(true)}
-                  className="h-6 gap-1 px-2 text-[11px] rounded-lg ml-auto sm:ml-0"
-                >
-                  <Edit3 className="size-3 text-primary" />
-                  Sửa hồ sơ
-                </Button>
-              </div>
-            )}
+            <div className="pt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEditModalOpen(true)}
+                className="h-6 gap-1 px-2.5 text-[11px] rounded-lg"
+              >
+                <Edit3 className="size-3 text-primary" />
+                {tr("Sửa hồ sơ", "Edit Profile")}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -149,8 +128,8 @@ export default function ProfilePage() {
                   <User className="size-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-foreground">Thông tin cá nhân</h2>
-                  <p className="text-xs text-muted-foreground">Chi tiết hồ sơ tài khoản</p>
+                  <h2 className="text-base font-semibold text-foreground">{tr("Thông tin cá nhân", "Personal Information")}</h2>
+                  <p className="text-xs text-muted-foreground">{tr("Chi tiết hồ sơ tài khoản", "Account profile details")}</p>
                 </div>
               </div>
 
@@ -161,39 +140,39 @@ export default function ProfilePage() {
                 className="h-8 gap-1.5 rounded-xl text-xs hover:border-primary/50 hover:bg-primary/5 transition-all shadow-sm"
               >
                 <Edit3 className="size-3.5 text-primary" />
-                Chỉnh sửa
+                {tr("Chỉnh sửa", "Edit")}
               </Button>
             </div>
 
             <div className="space-y-4 text-sm">
               <div className="flex flex-col space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">Họ và tên</span>
+                <span className="text-xs font-medium text-muted-foreground">{tr("Họ và tên", "Full Name")}</span>
                 <span className="font-medium text-foreground">
-                  {currentUser?.fullName || "Chưa cập nhật"}
+                  {currentUser?.fullName || tr("Chưa cập nhật", "Not updated")}
                 </span>
               </div>
 
               <div className="flex flex-col space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">Email đăng nhập</span>
+                <span className="text-xs font-medium text-muted-foreground">{tr("Email đăng nhập", "Login Email")}</span>
                 <span className="font-medium text-foreground">{currentUser?.email}</span>
               </div>
 
               <div className="flex flex-col space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">Số điện thoại</span>
+                <span className="text-xs font-medium text-muted-foreground">{tr("Số điện thoại", "Phone Number")}</span>
                 <span className="font-medium text-foreground">
-                  {currentUser?.phoneNumber || "Chưa cập nhật"}
+                  {currentUser?.phoneNumber || tr("Chưa cập nhật", "Not updated")}
                 </span>
               </div>
 
               <div className="flex flex-col space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">Vai trò trong hệ thống</span>
+                <span className="text-xs font-medium text-muted-foreground">{tr("Vai trò trong hệ thống", "System Role")}</span>
                 <span className="font-medium text-foreground capitalize">{roleName}</span>
               </div>
 
               <div className="pt-2 border-t border-border/40 space-y-3">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Calendar className="size-3.5" />
-                  <span>Ngày tạo:</span>
+                  <span>{tr("Ngày tạo:", "Created at:")}</span>
                   <span className="font-medium text-foreground">
                     {formatDate(currentUser?.createdAt)}
                   </span>
@@ -201,7 +180,7 @@ export default function ProfilePage() {
 
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Clock className="size-3.5" />
-                  <span>Cập nhật lần cuối:</span>
+                  <span>{tr("Cập nhật lần cuối:", "Last updated:")}</span>
                   <span className="font-medium text-foreground">
                     {formatDate(currentUser?.updatedAt)}
                   </span>
@@ -219,9 +198,9 @@ export default function ProfilePage() {
                 <KeyRound className="size-4" />
               </div>
               <div>
-                <h2 className="text-base font-semibold text-foreground">Đổi mật khẩu tài khoản</h2>
+                <h2 className="text-base font-semibold text-foreground">{tr("Đổi mật khẩu tài khoản", "Change Account Password")}</h2>
                 <p className="text-xs text-muted-foreground">
-                  Cập nhật mật khẩu định kỳ để nâng cao tính an toàn cho tài khoản
+                  {tr("Cập nhật mật khẩu định kỳ để nâng cao tính an toàn cho tài khoản", "Update your password periodically to keep your account secure")}
                 </p>
               </div>
             </div>

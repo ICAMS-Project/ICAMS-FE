@@ -10,8 +10,10 @@ import type { TicketRoom } from "../types";
 import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin } from "@/shared/utils/role";
 import { Button } from "@/shared/components/ui/button";
+import { useTranslation } from "@/shared/i18n";
 
 export default function TicketRoomsPage() {
+  const { tr } = useTranslation();
   const { user, role } = useAuthStore();
   const isAdmin = isSystemAdmin(user?.role || role);
 
@@ -96,7 +98,7 @@ export default function TicketRoomsPage() {
                 className="gap-1.5 text-xs font-semibold"
               >
                 <ArrowLeft className="size-4" />
-                Danh sách phòng
+                {tr("Danh sách phòng", "Room List")}
               </Button>
             </div>
 
@@ -119,20 +121,26 @@ export default function TicketRoomsPage() {
             </div>
             <h3 className="text-base font-bold text-foreground">
               {isAdmin
-                ? "Trung tâm Hỗ trợ & Tiếp nhận Yêu cầu"
-                : "Hộp thư Hỗ trợ Trực tuyến"}
+                ? tr("Trung tâm Hỗ trợ & Tiếp nhận Yêu cầu", "Support & Ticket Center")
+                : tr("Hộp thư Hỗ trợ Trực tuyến", "Online Support Inbox")}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground max-w-sm">
               {isAdmin
-                ? "Chọn một phòng hỗ trợ từ danh sách bên trái để trao đổi trực tiếp và phân công xử lý cho khách hàng."
-                : "Chọn một phòng hỗ trợ hoặc nhấn nút 'Tạo mới' để bắt đầu trao đổi với bộ phận kỹ thuật."}
+                ? tr(
+                    "Chọn một phòng hỗ trợ từ danh sách bên trái để trao đổi trực tiếp và phân công xử lý cho khách hàng.",
+                    "Select a support room from the left panel to chat directly and assign a handler for the customer."
+                  )
+                : tr(
+                    "Chọn một phòng hỗ trợ hoặc nhấn nút 'Tạo mới' để bắt đầu trao đổi với bộ phận kỹ thuật.",
+                    "Select a support room or click 'New' to start a conversation with technical support."
+                  )}
             </p>
             <Button
               onClick={() => setIsCreateModalOpen(true)}
               className="mt-6 gap-2 text-xs font-semibold"
             >
               <MessageSquareText className="size-4" />
-              Mở phòng hỗ trợ mới
+              {tr("Mở phòng hỗ trợ mới", "Open New Support Room")}
             </Button>
           </div>
         )}

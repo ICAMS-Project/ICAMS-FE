@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { useTranslation } from "@/shared/i18n";
 
 export type WorkflowStep = 1 | 2 | 3;
 
@@ -16,10 +17,11 @@ export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
   isAudioUploaded = false,
   isAiComplete = false,
 }) => {
+  const { tr } = useTranslation();
   const steps = [
-    { number: 1 as WorkflowStep, label: "Tải File Ghi Âm" },
-    { number: 2 as WorkflowStep, label: "Phân Tích AI" },
-    { number: 3 as WorkflowStep, label: "Thẩm Định & Duyệt" },
+    { number: 1 as WorkflowStep, label: tr("Tải File Ghi Âm", "Upload Audio") },
+    { number: 2 as WorkflowStep, label: tr("Phân Tích AI", "AI Analysis") },
+    { number: 3 as WorkflowStep, label: tr("Thẩm Định & Duyệt", "Review & Approve") },
   ];
 
   return (

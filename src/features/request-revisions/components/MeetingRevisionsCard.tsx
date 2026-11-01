@@ -13,6 +13,7 @@ import { CreateRevisionModal } from "./CreateRevisionModal";
 import { EditRevisionModal } from "./EditRevisionModal";
 import { RevisionDetailModal } from "./RevisionDetailModal";
 import { useRequestRevisions, useUpdateRequestRevision } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision } from "../types";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,7 @@ export function MeetingRevisionsCard({
   onApproved,
   className,
 }: MeetingRevisionsCardProps) {
+  const { tr, isEnglish } = useTranslation();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedRevision, setSelectedRevision] =
     useState<RequestRevision | null>(null);
@@ -75,7 +77,7 @@ export function MeetingRevisionsCard({
           <div>
             <div className="flex items-center gap-2">
               <h4 className="text-xs font-bold text-foreground">
-                Yêu cầu chỉnh sửa biên bản
+                {tr("Yêu cầu chỉnh sửa biên bản", "Minutes Revision Requests")}
               </h4>
               {revisions.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground border border-border">
@@ -85,8 +87,14 @@ export function MeetingRevisionsCard({
             </div>
             <p className="text-[11px] text-muted-foreground">
               {pendingCount > 0
-                ? `Có ${pendingCount} yêu cầu đang chờ Quản lý phê duyệt`
-                : "Thư ký gửi yêu cầu chỉnh sửa biên bản đến Quản lý xét duyệt"}
+                ? tr(
+                    `Có ${pendingCount} yêu cầu đang chờ Quản lý phê duyệt`,
+                    `${pendingCount} request(s) pending Manager approval`
+                  )
+                : tr(
+                    "Thư ký gửi yêu cầu chỉnh sửa biên bản đến Quản lý xét duyệt",
+                    "Secretary sends minutes revision requests to Manager for review"
+                  )}
             </p>
           </div>
         </div>
@@ -100,7 +108,7 @@ export function MeetingRevisionsCard({
             className="h-8 text-xs font-semibold gap-1.5 rounded-xl border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
           >
             <Plus className="size-3.5" />
-            <span>Thêm yêu cầu</span>
+            <span>{tr("Thêm yêu cầu", "Add Request")}</span>
           </Button>
         )}
       </div>
@@ -109,16 +117,19 @@ export function MeetingRevisionsCard({
       {isLoading ? (
         <div className="flex items-center justify-center py-6 text-xs text-muted-foreground gap-2">
           <RefreshCw className="size-3.5 animate-spin" />
-          <span>Đang tải danh sách yêu cầu chỉnh sửa...</span>
+          <span>{tr("Đang tải danh sách yêu cầu chỉnh sửa...", "Loading revision requests...")}</span>
         </div>
       ) : sortedRevisions.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border/80 p-5 text-center space-y-2 bg-muted/20">
           <FileEdit className="size-6 text-muted-foreground mx-auto opacity-50" />
           <p className="text-xs font-medium text-foreground">
-            Chưa có yêu cầu chỉnh sửa nào
+            {tr("Chưa có yêu cầu chỉnh sửa nào", "No revision requests yet")}
           </p>
           <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
-            Nếu biên bản AI tóm tắt cần bổ sung thông tin hoặc điều chỉnh quyết định, Thư ký có thể tạo yêu cầu gửi Quản lý (Manager) tại đây.
+            {tr(
+              "Nếu biên bản AI tóm tắt cần bổ sung thông tin hoặc điều chỉnh quyết định, Thư ký có thể tạo yêu cầu gửi Quản lý (Manager) tại đây.",
+              "If the AI-summarized minutes need additional details or decision adjustments, the Secretary can create a request for the Manager here."
+            )}
           </p>
         </div>
       ) : (
@@ -127,13 +138,13 @@ export function MeetingRevisionsCard({
             const managerName =
               (rev.manager as any)?.fullName ||
               (rev.manager as any)?.email ||
-              "Quản lý";
+              tr("Quản lý", "Manager");
             const secretaryName =
               (rev.secretary as any)?.fullName ||
               (rev.secretary as any)?.email ||
-              "Thư ký";
+              tr("Thư ký", "Secretary");
             const dateStr = rev.createdAt
-              ? new Date(rev.createdAt).toLocaleDateString("vi-VN")
+              ? new Date(rev.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")
               : "";
 
             return (
@@ -145,7 +156,7 @@ export function MeetingRevisionsCard({
                   <div className="flex items-center gap-2 flex-wrap">
                     <RevisionStatusBadge status={rev.status} />
                     <span className="text-[11px] text-muted-foreground">
-                      Thư ký gửi: <strong className="text-foreground">{secretaryName}</strong> • Gửi Quản lý: <strong className="text-foreground">{managerName}</strong>
+                      {tr("Thư ký gửi:", "Secretary:")} <strong className="text-foreground">{secretaryName}</strong> • {tr("Gửi Quản lý:", "Manager:")} <strong className="text-foreground">{managerName}</strong>
                     </span>
                   </div>
 
@@ -189,7 +200,7 @@ export function MeetingRevisionsCard({
                         className="text-[10px] font-semibold text-emerald-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
                         <CheckCheck className="size-3" />
-                        Hoàn thành
+                        {tr("Hoàn thành", "Complete")}
                       </button>
                     )}
                     {rev.status !== "no" && (
@@ -204,7 +215,7 @@ export function MeetingRevisionsCard({
                         disabled={updateMutation.isPending}
                         className="text-[10px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
-                        Từ chối
+                        {tr("Từ chối", "Reject")}
                       </button>
                     )}
                   </div>
@@ -219,7 +230,7 @@ export function MeetingRevisionsCard({
                       className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px]"
                     >
                       <Eye className="size-3" />
-                      <span>Chi tiết</span>
+                      <span>{tr("Chi tiết", "Details")}</span>
                     </button>
                   </div>
                 </div>

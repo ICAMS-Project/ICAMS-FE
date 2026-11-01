@@ -15,6 +15,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { useUpdateRequestRevision } from "../hooks";
+import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision, RequestRevisionStatus } from "../types";
 
 export interface EditRevisionModalProps {
@@ -30,6 +31,7 @@ export function EditRevisionModal({
   onOpenChange,
   onSuccess,
 }: EditRevisionModalProps) {
+  const { tr } = useTranslation();
   const [content, setContent] = useState<string>("");
   const [status, setStatus] = useState<RequestRevisionStatus>("pending");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -75,10 +77,13 @@ export function EditRevisionModal({
             </div>
             <div>
               <DialogTitle className="text-base font-bold text-foreground">
-                Cập nhật yêu cầu chỉnh sửa
+                {tr("Cập nhật yêu cầu chỉnh sửa", "Update Revision Request")}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                Điều chỉnh trạng thái tiến độ hoặc bổ sung nội dung yêu cầu sửa đổi.
+                {tr(
+                  "Điều chỉnh trạng thái tiến độ hoặc bổ sung nội dung yêu cầu sửa đổi.",
+                  "Update the progress status or add revision request details."
+                )}
               </DialogDescription>
             </div>
           </div>
@@ -95,32 +100,32 @@ export function EditRevisionModal({
           {/* Status Select */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Trạng thái xử lý *
+              {tr("Trạng thái xử lý *", "Processing Status *")}
             </label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as RequestRevisionStatus)}
               className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <option value="pending">Chờ xử lý (Pending)</option>
-              <option value="yes">Hoàn thành (yes)</option>
-              <option value="no">Từ chối (no)</option>
+              <option value="pending">{tr("Chờ xử lý (Pending)", "Pending")}</option>
+              <option value="yes">{tr("Hoàn thành (yes)", "Completed (yes)")}</option>
+              <option value="no">{tr("Từ chối (no)", "Rejected (no)")}</option>
             </select>
           </div>
 
           {/* Revision Content */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>Nội dung yêu cầu chỉnh sửa *</span>
+              <span>{tr("Nội dung yêu cầu chỉnh sửa *", "Revision Request Content *")}</span>
               <span className="text-[11px] text-muted-foreground font-normal">
-                {content.length}/3000 ký tự
+                {content.length}/3000 {tr("ký tự", "chars")}
               </span>
             </label>
             <textarea
               rows={4}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Nhập nội dung yêu cầu..."
+              placeholder={tr("Nhập nội dung yêu cầu...", "Enter request details...")}
               className="w-full resize-none rounded-xl border border-input bg-background px-3 py-2.5 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring leading-relaxed"
             />
           </div>
@@ -133,7 +138,7 @@ export function EditRevisionModal({
               onClick={() => onOpenChange(false)}
               className="h-9 text-xs"
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -144,12 +149,12 @@ export function EditRevisionModal({
               {updateMutation.isPending ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
-                  <span>Đang lưu...</span>
+                  <span>{tr("Đang lưu...", "Saving...")}</span>
                 </>
               ) : (
                 <>
                   <Save className="size-3.5" />
-                  <span>Lưu thay đổi</span>
+                  <span>{tr("Lưu thay đổi", "Save Changes")}</span>
                 </>
               )}
             </Button>

@@ -7,8 +7,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { toast } from "sonner";
+import { useTranslation } from "@/shared/i18n";
 
 export default function AdminSettingsPage() {
+  const { tr } = useTranslation();
   const [activeTab, setActiveTab] = useState("general");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -16,7 +18,7 @@ export default function AdminSettingsPage() {
     setIsSaving(true);
     setTimeout(() => {
       setIsSaving(false);
-      toast.success("Đã lưu các thiết lập cấu hình hệ thống thành công!");
+      toast.success(tr("Đã lưu các thiết lập cấu hình hệ thống thành công!", "System configuration settings saved successfully!"));
     }, 600);
   };
 
@@ -25,10 +27,13 @@ export default function AdminSettingsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Cấu hình Hệ thống Quản trị
+            {tr("Cấu hình Hệ thống Quản trị", "Admin System Configuration")}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Tùy chỉnh thông số dịch vụ AI Whisper, dung lượng lưu trữ MinIO và chính sách bảo mật.
+            {tr(
+              "Tùy chỉnh thông số dịch vụ AI Whisper, dung lượng lưu trữ MinIO và chính sách bảo mật.",
+              "Customize AI Whisper service parameters, MinIO storage capacity, and security policies."
+            )}
           </p>
         </div>
 
@@ -38,7 +43,7 @@ export default function AdminSettingsPage() {
           className="shadow-sm"
         >
           <Save className="mr-2 size-3.5" />
-          {isSaving ? "Đang lưu..." : "Lưu thay đổi"}
+          {isSaving ? tr("Đang lưu...", "Saving...") : tr("Lưu thay đổi", "Save Changes")}
         </Button>
       </div>
 
@@ -53,7 +58,7 @@ export default function AdminSettingsPage() {
           }`}
         >
           <Settings className="size-3.5" />
-          Tổng quan & Tên hệ thống
+          {tr("Tổng quan & Tên hệ thống", "General & System Name")}
         </button>
         <button
           onClick={() => setActiveTab("ai")}
@@ -64,7 +69,7 @@ export default function AdminSettingsPage() {
           }`}
         >
           <Cpu className="size-3.5" />
-          Mô hình STT & Diarization
+          {tr("Mô hình STT & Diarization", "STT & Diarization Models")}
         </button>
         <button
           onClick={() => setActiveTab("security")}
@@ -75,17 +80,17 @@ export default function AdminSettingsPage() {
           }`}
         >
           <Lock className="size-3.5" />
-          Bảo mật & Phiên làm việc
+          {tr("Bảo mật & Phiên làm việc", "Security & Sessions")}
         </button>
       </div>
 
       {/* Tab Contents */}
       {activeTab === "general" && (
         <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-foreground">Thông tin chung về Nền tảng</h2>
+          <h2 className="text-sm font-bold text-foreground">{tr("Thông tin chung về Nền tảng", "General Platform Information")}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-semibold text-foreground">Tên hệ thống</label>
+              <label className="text-xs font-semibold text-foreground">{tr("Tên hệ thống", "System Name")}</label>
               <input
                 type="text"
                 defaultValue="ICAMS Meeting Workspace"
@@ -93,7 +98,7 @@ export default function AdminSettingsPage() {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-foreground">Email hỗ trợ hệ thống</label>
+              <label className="text-xs font-semibold text-foreground">{tr("Email hỗ trợ hệ thống", "System Support Email")}</label>
               <input
                 type="email"
                 defaultValue="support@icams.vn"
@@ -106,18 +111,18 @@ export default function AdminSettingsPage() {
 
       {activeTab === "ai" && (
         <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-foreground">Cấu hình Pipeline Chuyển ngữ & AI</h2>
+          <h2 className="text-sm font-bold text-foreground">{tr("Cấu hình Pipeline Chuyển ngữ & AI", "STT & AI Pipeline Configuration")}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-semibold text-foreground">Phiên bản Mô hình STT Whisper</label>
+              <label className="text-xs font-semibold text-foreground">{tr("Phiên bản Mô hình STT Whisper", "STT Whisper Model Version")}</label>
               <select className="mt-1 h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary">
-                <option value="large-v3">Whisper Large-v3 (Độ chính xác tối đa - Khuyên dùng)</option>
-                <option value="medium">Whisper Medium (Tốc độ cân bằng)</option>
-                <option value="small">Whisper Small (Tối ưu hóa tài nguyên)</option>
+                <option value="large-v3">{tr("Whisper Large-v3 (Độ chính xác tối đa - Khuyên dùng)", "Whisper Large-v3 (Maximum Accuracy - Recommended)")}</option>
+                <option value="medium">{tr("Whisper Medium (Tốc độ cân bằng)", "Whisper Medium (Balanced Speed)")}</option>
+                <option value="small">{tr("Whisper Small (Tối ưu hóa tài nguyên)", "Whisper Small (Resource Optimized)")}</option>
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-foreground">Ngưỡng tự tin nhận diện Diarization</label>
+              <label className="text-xs font-semibold text-foreground">{tr("Ngưỡng tự tin nhận diện Diarization", "Diarization Confidence Threshold")}</label>
               <input
                 type="number"
                 defaultValue={0.85}
@@ -133,18 +138,18 @@ export default function AdminSettingsPage() {
 
       {activeTab === "security" && (
         <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-foreground">Chính sách bảo mật phiên làm việc</h2>
+          <h2 className="text-sm font-bold text-foreground">{tr("Chính sách bảo mật phiên làm việc", "Session Security Policy")}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-semibold text-foreground">Thời hạn hiệu lực Access Token</label>
+              <label className="text-xs font-semibold text-foreground">{tr("Thời hạn hiệu lực Access Token", "Access Token Expiration")}</label>
               <input
                 type="text"
-                defaultValue="60 phút"
+                defaultValue={tr("60 phút", "60 minutes")}
                 className="mt-1 h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-foreground">Số lần thử đăng nhập tối đa trước khi khóa</label>
+              <label className="text-xs font-semibold text-foreground">{tr("Số lần thử đăng nhập tối đa trước khi khóa", "Max Login Attempts Before Lockout")}</label>
               <input
                 type="number"
                 defaultValue={5}

@@ -13,6 +13,7 @@ import { Edit3, Loader2 } from "lucide-react";
 import { updateWorkspaceSchema, type UpdateWorkspaceFormData } from "../schema";
 import { useUpdateWorkspace } from "../hooks";
 import type { Workspace } from "../types";
+import { useTranslation } from "@/shared/i18n";
 
 interface EditWorkspaceModalProps {
   workspace: Workspace | null;
@@ -25,6 +26,7 @@ export function EditWorkspaceModal({
   open,
   onOpenChange,
 }: EditWorkspaceModalProps) {
+  const { tr } = useTranslation();
   const {
     register,
     handleSubmit,
@@ -71,10 +73,13 @@ export function EditWorkspaceModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <Edit3 className="size-4" />
             </div>
-            Chỉnh sửa Không gian làm việc
+            {tr("Chỉnh sửa Không gian làm việc", "Edit Workspace")}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Cập nhật tên, mô tả hoặc trạng thái hoạt động của Workspace.
+            {tr(
+              "Cập nhật tên, mô tả hoặc trạng thái hoạt động của Workspace.",
+              "Update the name, description, or active status of the Workspace."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -82,11 +87,14 @@ export function EditWorkspaceModal({
           {/* Tên Workspace */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Tên Workspace <span className="text-destructive">*</span>
+              {tr("Tên Workspace", "Workspace Name")} <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
-              placeholder="VD: Dự án AI Voice, Ban Giám đốc..."
+              placeholder={tr(
+                "VD: Dự án AI Voice, Ban Giám đốc...",
+                "E.g. AI Voice Project, Board of Directors..."
+              )}
               {...register("name")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
             />
@@ -100,11 +108,14 @@ export function EditWorkspaceModal({
           {/* Mô tả */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Mô tả ngắn
+              {tr("Mô tả ngắn", "Short Description")}
             </label>
             <textarea
               rows={3}
-              placeholder="Ghi chú mục đích hoặc nội dung của Workspace..."
+              placeholder={tr(
+                "Ghi chú mục đích hoặc nội dung của Workspace...",
+                "Notes on the purpose or content of the Workspace..."
+              )}
               {...register("description")}
               className="w-full rounded-xl border border-input bg-muted/40 p-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background resize-none"
             />
@@ -118,14 +129,14 @@ export function EditWorkspaceModal({
           {/* Trạng thái */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Trạng thái
+              {tr("Trạng thái", "Status")}
             </label>
             <select
               {...register("isActive")}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
             >
-              <option value="active">Hoạt động (Active)</option>
-              <option value="inactive">Tạm ngưng (Inactive)</option>
+              <option value="active">{tr("Hoạt động (Active)", "Active")}</option>
+              <option value="inactive">{tr("Tạm ngưng (Inactive)", "Paused (Inactive)")}</option>
             </select>
           </div>
 
@@ -137,7 +148,7 @@ export function EditWorkspaceModal({
               onClick={() => onOpenChange(false)}
               disabled={updateMutation.isPending}
             >
-              Hủy
+              {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -148,10 +159,10 @@ export function EditWorkspaceModal({
               {updateMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  Đang lưu...
+                  {tr("Đang lưu...", "Saving...")}
                 </>
               ) : (
-                "Lưu thay đổi"
+                tr("Lưu thay đổi", "Save Changes")
               )}
             </Button>
           </div>

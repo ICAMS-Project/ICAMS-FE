@@ -27,6 +27,7 @@ import { MeetingDetailPage } from "@/features/meeting-records";
 import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
 import { RequestRevisionsPage } from "@/features/request-revisions";
 import { NotificationsPage } from "@/features/notifications";
+import DashboardPage from "@/features/dashboard/pages/DashboardPage";
 
 export const router = createBrowserRouter([
   // Public Routes (No Sidebar, has Pill Header)
@@ -72,7 +73,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "dashboard",
-        element: <div className="p-8 text-2xl font-bold">Dashboard (WIP)</div>, // Placeholder for actual dashboard
+        element: <DashboardPage />,
       },
       {
         path: "workspaces",

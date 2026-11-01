@@ -32,6 +32,7 @@ import {
 } from "../hooks";
 import { useUsers } from "@/features/users/hooks";
 import { useWorkspaceDetail } from "@/features/workspaces/hooks";
+import { useTranslation } from "@/shared/i18n";
 import type { WorkspaceUser } from "@/features/workspaces/types";
 import type { MeetingRecordUser, MeetingRole } from "../types";
 
@@ -54,6 +55,7 @@ export function AddMeetingRecordUserModal({
   open,
   onOpenChange,
 }: AddMeetingRecordUserModalProps) {
+  const { tr } = useTranslation();
   // Fetch real-time meeting users from GET /meeting-records/{id}/users
   const { data: meetingUsersData, isLoading: isLoadingMeetingUsers } =
     useMeetingRecordUsers(open && meetingRecordId ? meetingRecordId : undefined);
@@ -135,8 +137,8 @@ export function AddMeetingRecordUserModal({
         const email = wu.user?.email || fullUser?.email || "";
         const roleLabel =
           wu.workspaceRole === "Mana" || wu.workspaceRole === "admin"
-            ? "Quản lí (Manager)"
-            : "Thành viên (Member)";
+            ? tr("Quản lí (Manager)", "Manager")
+            : tr("Thành viên (Member)", "Member");
 
         return {
           id: wu.userId,
@@ -148,7 +150,7 @@ export function AddMeetingRecordUserModal({
         };
       })
       .filter((u) => u.isActive);
-  }, [effectiveWorkspaceUsers, usersData]);
+  }, [effectiveWorkspaceUsers, usersData, tr]);
 
   const filteredUsers = useMemo(() => {
     if (!searchFilter.trim()) return availableWorkspaceUsers;
@@ -181,8 +183,10 @@ export function AddMeetingRecordUserModal({
     if (workspaceUserIds.size > 0 && !workspaceUserIds.has(targetUserId)) {
       setError("userId", {
         type: "manual",
-        message:
+        message: tr(
           "Người dùng này không thuộc Không gian làm việc. Chỉ được thêm thành viên đã có trong Workspace.",
+          "This user does not belong to the workspace. Only existing workspace members can be added."
+        ),
       });
       return;
     }
@@ -205,18 +209,18 @@ export function AddMeetingRecordUserModal({
 
   const roleDescriptions: Record<string, { label: string; desc: string; icon: LucideIcon }> = {
     Manager: {
-      label: "Manager (Chủ tọa / Điều phối)",
-      desc: "Quản trị viên cuộc họp, có quyền phân công và điều hành",
+      label: tr("Manager (Chủ tọa / Điều phối)", "Manager (Host / Moderator)"),
+      desc: tr("Quản trị viên cuộc họp, có quyền phân công và điều hành", "Meeting host with full permission to manage and moderate"),
       icon: Shield,
     },
     Participant: {
-      label: "Participant (Thành viên tham gia)",
-      desc: "Người tham gia thảo luận và đóng góp ý kiến trong phiên họp",
+      label: tr("Participant (Thành viên tham gia)", "Participant"),
+      desc: tr("Người tham gia thảo luận và đóng góp ý kiến trong phiên họp", "Participant who joins discussions and contributes in the meeting"),
       icon: UserIcon,
     },
     Secretary: {
-      label: "Secretary (Thư ký cuộc họp)",
-      desc: "Ghi chép biên bản, quản lý tài liệu và kết luận phiên họp",
+      label: tr("Secretary (Thư ký cuộc họp)", "Secretary"),
+      desc: tr("Ghi chép biên bản, quản lý tài liệu và kết luận phiên họp", "Records meeting minutes, manages documents, and drafts conclusions"),
       icon: FileSignature,
     },
   };
@@ -229,18 +233,21 @@ export function AddMeetingRecordUserModal({
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <UserPlus className="size-4" />
             </div>
-            Thành viên Cuộc họp
+            {tr("Thành viên Cuộc họp", "Meeting Participants")}
           </DialogTitle>
           <DialogDescription className="text-xs">
             {meetingTitle ? (
               <>
-                Quản lý và gán người dùng vào phiên họp:{" "}
+                {tr("Quản lý và gán người dùng vào phiên họp:", "Manage and assign users to meeting:")}{" "}
                 <span className="font-semibold text-foreground">
                   {meetingTitle}
                 </span>
               </>
             ) : (
-              "Thêm người dùng vào cuộc họp với vai trò Manager, Participant hoặc Secretary."
+              tr(
+                "Thêm người dùng vào cuộc họp với vai trò Manager, Participant hoặc Secretary.",
+                "Add users to the meeting as Manager, Participant, or Secretary."
+              )
             )}
           </DialogDescription>
         </DialogHeader>
@@ -251,7 +258,7 @@ export function AddMeetingRecordUserModal({
             {/* Chọn vai trò cuộc họp */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground">
-                Vai trò trong cuộc họp <span className="text-destructive">*</span>
+                {tr("Vai trò trong cuộc họp", "Meeting Role")} <span className="text-destructive">*</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(["Manager", "Participant", "Secretary"] as const).map((r) => {
@@ -302,7 +309,7 @@ export function AddMeetingRecordUserModal({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-foreground">
-                  Chọn người dùng <span className="text-destructive">*</span>
+                  {tr("Chọn người dùng", "Select User")} <span className="text-destructive">*</span>
                 </label>
                 <button
                   type="button"
@@ -310,8 +317,8 @@ export function AddMeetingRecordUserModal({
                   className="text-[11px] text-primary hover:underline font-medium"
                 >
                   {isManualInput
-                    ? "Chọn từ danh sách hệ thống"
-                    : "Nhập User ID thủ công"}
+                    ? tr("Chọn từ danh sách hệ thống", "Select from system list")
+                    : tr("Nhập User ID thủ công", "Enter User ID manually")}
                 </button>
               </div>
 
@@ -319,7 +326,7 @@ export function AddMeetingRecordUserModal({
                 <div>
                   <input
                     type="text"
-                    placeholder="Dán mã UUID của người dùng trong Workspace..."
+                    placeholder={tr("Dán mã UUID của người dùng trong Workspace...", "Paste user UUID in this workspace...")}
                     {...register("userId")}
                     onChange={(e) => {
                       clearErrors("userId");
@@ -328,7 +335,10 @@ export function AddMeetingRecordUserModal({
                     className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
                   />
                   <p className="text-[10px] text-muted-foreground mt-1">
-                    Lưu ý: Chỉ chấp nhận User ID của thành viên đã thuộc Không gian làm việc này.
+                    {tr(
+                      "Lưu ý: Chỉ chấp nhận User ID của thành viên đã thuộc Không gian làm việc này.",
+                      "Note: Only User IDs of members already in this workspace are accepted."
+                    )}
                   </p>
                   {errors.userId && (
                     <p className="text-[11px] font-medium text-destructive mt-1">
@@ -342,7 +352,7 @@ export function AddMeetingRecordUserModal({
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                     <input
                       type="text"
-                      placeholder="Tìm thành viên theo tên, email hoặc User ID..."
+                      placeholder={tr("Tìm thành viên theo tên, email hoặc User ID...", "Search members by name, email, or User ID...")}
                       value={searchFilter}
                       onChange={(e) => setSearchFilter(e.target.value)}
                       className="h-9 w-full rounded-xl border border-input bg-muted/30 pl-8 pr-3 text-xs outline-none transition-colors focus:border-primary focus:bg-background"
@@ -353,7 +363,7 @@ export function AddMeetingRecordUserModal({
                     {isLoadingList ? (
                       <div className="p-4 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
                         <Loader2 className="size-3.5 animate-spin" />
-                        Đang tải danh sách thành viên Workspace...
+                        {tr("Đang tải danh sách thành viên Workspace...", "Loading workspace members...")}
                       </div>
                     ) : filteredUsers.length > 0 ? (
                       filteredUsers.map((user) => {
@@ -388,7 +398,7 @@ export function AddMeetingRecordUserModal({
                               <div className="truncate">
                                 <div className="flex items-center gap-1.5">
                                   <p className="font-semibold text-foreground truncate">
-                                    {user.fullName || "Người dùng"}
+                                    {user.fullName || tr("Người dùng", "User")}
                                   </p>
                                   <span
                                     className={`text-[9px] px-1.5 py-0.2 rounded font-medium ${
@@ -401,25 +411,27 @@ export function AddMeetingRecordUserModal({
                                     {user.roleLabel}
                                   </span>
                                 </div>
-                                <p className="text-[10px] text-muted-foreground truncate font-mono">
-                                  {user.email || user.id}
-                                </p>
+                                {user.email && (
+                                  <p className="text-[10px] text-muted-foreground truncate font-mono">
+                                    {user.email}
+                                  </p>
+                                )}
                               </div>
                             </div>
 
                             <div className="shrink-0 ml-2">
                               {isAlreadyAssigned ? (
                                 <span className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
-                                  Đã tham gia
+                                  {tr("Đã tham gia", "Joined")}
                                 </span>
                               ) : isSelected ? (
                                 <div className="flex items-center gap-1 text-[11px] font-bold text-primary">
                                   <CheckCircle2 className="size-3.5" />
-                                  Đã chọn
+                                  {tr("Đã chọn", "Selected")}
                                 </div>
                               ) : (
                                 <span className="text-[10px] text-muted-foreground hover:text-foreground">
-                                  Chọn
+                                  {tr("Chọn", "Select")}
                                 </span>
                               )}
                             </div>
@@ -429,8 +441,8 @@ export function AddMeetingRecordUserModal({
                     ) : (
                       <div className="p-4 text-center text-xs text-muted-foreground">
                         {searchFilter.trim()
-                          ? "Không tìm thấy thành viên Workspace phù hợp."
-                          : "Không gian làm việc này chưa có thành viên nào. Vui lòng thêm thành viên vào Workspace trước."}
+                          ? tr("Không tìm thấy thành viên Workspace phù hợp.", "No matching workspace members found.")
+                          : tr("Không gian làm việc này chưa có thành viên nào. Vui lòng thêm thành viên vào Workspace trước.", "This workspace has no members yet. Please add members to the workspace first.")}
                       </div>
                     )}
                   </div>
@@ -453,7 +465,7 @@ export function AddMeetingRecordUserModal({
                   {addMutation.isPending && (
                     <Loader2 className="mr-1.5 size-3.5 animate-spin" />
                   )}
-                  Thêm vào cuộc họp
+                  {tr("Thêm vào cuộc họp", "Add to Meeting")}
                 </Button>
               </div>
             </div>
@@ -463,11 +475,11 @@ export function AddMeetingRecordUserModal({
           {currentMeetingUsers.length > 0 && (
             <div className="space-y-2 pt-2 border-t border-border/60">
               <h4 className="text-xs font-bold text-foreground flex items-center justify-between">
-                <span>Thành viên hiện tại ({currentMeetingUsers.length})</span>
+                <span>{tr("Thành viên hiện tại", "Current Participants")} ({currentMeetingUsers.length})</span>
                 {isLoadingMeetingUsers && (
                   <span className="text-[10px] font-normal text-muted-foreground flex items-center gap-1">
                     <Loader2 className="size-3 animate-spin" />
-                    Đang đồng bộ...
+                    {tr("Đang đồng bộ...", "Syncing...")}
                   </span>
                 )}
               </h4>
@@ -479,7 +491,7 @@ export function AddMeetingRecordUserModal({
                   const displayName =
                     member.user?.fullName ||
                     userDetail?.fullName ||
-                    member.userId;
+                    tr("Thành viên", "Member");
                   const displayEmail =
                     member.user?.email || userDetail?.email || "";
 
@@ -516,7 +528,7 @@ export function AddMeetingRecordUserModal({
                           disabled={removeMutation.isPending}
                           onClick={() => handleRemoveUser(member.userId)}
                           className="size-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg"
-                          title="Xóa khỏi cuộc họp"
+                          title={tr("Xóa khỏi cuộc họp", "Remove from meeting")}
                         >
                           <Trash2 className="size-3.5" />
                         </Button>
@@ -537,7 +549,7 @@ export function AddMeetingRecordUserModal({
             onClick={() => onOpenChange(false)}
             className="h-8 text-xs rounded-xl"
           >
-            Đóng
+            {tr("Đóng", "Close")}
           </Button>
         </div>
       </DialogContent>
