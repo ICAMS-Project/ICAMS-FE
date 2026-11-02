@@ -1,0 +1,13 @@
+services:
+  icam-fe:
+    build:
+      context: .
+      dockerfile: dockerfile
+    container_name: icam_frontend
+    restart: always
+    environment:
+      # Biến môi trường runtime: thay đổi URL backend mà KHÔNG CẦN build lại image
+      - VITE_API_URL=http://192.168.20.195:7894/
+    ports:
+      # Map cổng máy chủ : cổng container
+      - "5173:5173"
