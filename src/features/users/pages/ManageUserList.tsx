@@ -84,10 +84,12 @@ export default function ManageUserList() {
       (roleFilter === "ADMIN" && isAdmin) ||
       (roleFilter === "USER" && !isAdmin);
 
+    const userStatusKey = (u.isActive || "").toLowerCase().trim();
     const matchStatus =
       statusFilter === "ALL" ||
-      (statusFilter === "ACTIVE" && u.isActive === "active") ||
-      (statusFilter === "INACTIVE" && u.isActive === "inactive");
+      (statusFilter === "ACTIVE" && userStatusKey === "active") ||
+      (statusFilter === "INACTIVE" && userStatusKey === "inactive") ||
+      (statusFilter === "LOCKED" && (userStatusKey === "ban" || userStatusKey === "locked"));
 
     return matchSearch && matchRole && matchStatus;
   });
@@ -118,6 +120,35 @@ export default function ManageUserList() {
       fullName: lockingUser.fullName,
       currentStatus: lockingUser.isActive,
     });
+  };
+
+  const getUserStatus = (status?: string) => {
+    const s = (status || "").toLowerCase().trim();
+    if (s === "active") {
+      return {
+        key: "active",
+        label: tr("Hoạt động", "Active"),
+        badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
+        dotClass: "bg-emerald-500",
+        isLocked: false,
+      };
+    }
+    if (s === "inactive") {
+      return {
+        key: "inactive",
+        label: tr("Chưa kích hoạt (Inactive)", "Inactive"),
+        badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+        dotClass: "bg-amber-500",
+        isLocked: false,
+      };
+    }
+    return {
+      key: "locked",
+      label: tr("Đã khóa", "Locked"),
+      badgeClass: "bg-destructive/10 text-destructive border border-destructive/20",
+      dotClass: "bg-destructive",
+      isLocked: true,
+    };
   };
 
   const formatDate = (dateString?: string) => {
@@ -215,7 +246,8 @@ export default function ManageUserList() {
           >
             <option value="ALL">{tr("Tất cả trạng thái", "All Statuses")}</option>
             <option value="ACTIVE">{tr("Đang hoạt động", "Active")}</option>
-            <option value="INACTIVE">{tr("Đã khóa", "Locked")}</option>
+            <option value="INACTIVE">{tr("Chưa kích hoạt (Inactive)", "Inactive")}</option>
+            <option value="LOCKED">{tr("Đã khóa", "Locked")}</option>
           </select>
 
           {(searchTerm || roleFilter !== "ALL" || statusFilter !== "ALL") && (
@@ -300,7 +332,8 @@ export default function ManageUserList() {
                     (currentUser?.email && u.email === currentUser.email);
                   const isAdmin = isSystemAdmin(u.role);
                   const roleDisplayName = getRoleDisplayName(u.role);
-                  const isActive = u.isActive === "active";
+                  const statusInfo = getUserStatus(u.isActive);
+                  const isLocked = statusInfo.isLocked;
                   const phoneDisplay = u.phoneNumber || u.phone || "-";
 
                   return (
@@ -358,18 +391,12 @@ export default function ManageUserList() {
                       {/* Trạng thái */}
                       <td className="p-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                            isActive
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                              : "bg-destructive/10 text-destructive border border-destructive/20"
-                          }`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold ${statusInfo.badgeClass}`}
                         >
                           <span
-                            className={`size-1.5 rounded-full ${
-                              isActive ? "bg-emerald-500" : "bg-destructive"
-                            }`}
+                            className={`size-1.5 rounded-full ${statusInfo.dotClass}`}
                           />
-                          {isActive ? tr("Hoạt động", "Active") : tr("Đã khóa", "Locked")}
+                          {statusInfo.label}
                         </span>
                       </td>
 
@@ -414,25 +441,25 @@ export default function ManageUserList() {
                             title={
                               isSelf
                                 ? tr("Không thể khóa chính mình", "Cannot lock yourself")
-                                : isActive
-                                  ? tr("Khóa tài khoản", "Lock account")
-                                  : tr("Kích hoạt tài khoản", "Activate account")
+                                : isLocked
+                                  ? tr("Kích hoạt tài khoản", "Activate account")
+                                  : tr("Khóa tài khoản", "Lock account")
                             }
                             className={`text-xs h-7 px-2 font-medium ${
-                              isActive
-                                ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                              isLocked
+                                ? "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                                : "text-destructive hover:bg-destructive/10 hover:text-destructive"
                             } ${isSelf ? "opacity-40 cursor-not-allowed" : ""}`}
                           >
-                            {isActive ? (
-                              <>
-                                <Lock className="size-3 mr-1" />
-                                {tr("Khóa", "Lock")}
-                              </>
-                            ) : (
+                            {isLocked ? (
                               <>
                                 <Unlock className="size-3 mr-1" />
                                 {tr("Kích hoạt", "Activate")}
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="size-3 mr-1" />
+                                {tr("Khóa", "Lock")}
                               </>
                             )}
                           </Button>

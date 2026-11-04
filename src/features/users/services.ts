@@ -29,7 +29,9 @@ export const userService = {
   },
 
   // Khóa / Mở khóa tài khoản người dùng (Chỉ System Admin) - DELETE /users/{id}
-  async toggleStatus(id: string | number): Promise<unknown> {
+  async toggleStatus(
+    id: string | number
+  ): Promise<{ message?: string; isActive?: string } | any> {
     const response = await apiClient.delete(
       API_ENDPOINTS.USERS.DELETE(id)
     );

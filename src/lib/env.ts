@@ -6,11 +6,20 @@ declare global {
   }
 }
 
-// 1. Ưu tiên lấy từ window.__ENV__ (biến môi trường runtime truyền từ Portainer / Docker run -e)
-// 2. Tiếp theo lấy từ import.meta.env.VITE_API_URL (file .env)
-// 3. Dự phòng về http://localhost:7894/
-const runtimeApiUrl = typeof window !== "undefined" ? window.__ENV__?.VITE_API_URL : undefined;
-const API_URL = runtimeApiUrl || import.meta.env.VITE_API_URL || "http://localhost:7894/";
+// 1. Kiểm tra runtimeApiUrl (từ window.__ENV__ khi chạy container Docker)
+const runtimeApiUrl =
+  typeof window !== "undefined" && window.__ENV__?.VITE_API_URL
+    ? window.__ENV__.VITE_API_URL
+    : undefined;
+
+// 2. Logic ưu tiên:
+// - Trong môi trường local dev (Vite dev server: import.meta.env.DEV = true): Ưu tiên file .env (import.meta.env.VITE_API_URL)
+// - Trong môi trường Docker container production: Ưu tiên runtimeApiUrl được sinh từ container entrypoint.sh
+// - Fallback dự phòng: "http://localhost:7894/"
+const API_URL =
+  (import.meta.env.DEV
+    ? import.meta.env.VITE_API_URL || runtimeApiUrl
+    : runtimeApiUrl || import.meta.env.VITE_API_URL) || "http://localhost:7894/";
 
 if (!API_URL) {
   throw new Error(

@@ -83,13 +83,21 @@ export function useToggleUserStatus(options?: { onSuccess?: () => void }) {
       fullName?: string;
       currentStatus?: string;
     }) => userService.toggleStatus(id),
-    onSuccess: (_, variables) => {
-      const isCurrentlyActive = variables.currentStatus === "active";
-      toast.success(
-        isCurrentlyActive
-          ? `Đã khóa tài khoản ${variables.fullName || ""}`.trim()
-          : `Đã kích hoạt tài khoản ${variables.fullName || ""}`.trim()
-      );
+    onSuccess: (data: any, variables) => {
+      const isCurrentlyLocked =
+        variables.currentStatus?.toLowerCase().trim() === "ban" ||
+        variables.currentStatus?.toLowerCase().trim() === "locked";
+
+      const beMessage =
+        typeof data === "object" && data?.message
+          ? String(data.message).trim()
+          : undefined;
+
+      const defaultMsg = isCurrentlyLocked
+        ? `Đã kích hoạt tài khoản ${variables.fullName || ""}`.trim()
+        : `Đã khóa tài khoản ${variables.fullName || ""}`.trim();
+
+      toast.success(beMessage || defaultMsg);
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.USERS });
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.USER_DETAIL(variables.id),

@@ -13,9 +13,7 @@ import {
   CalendarDays,
   ChevronRight,
   FolderKanban,
-  CheckCircle2,
   Clock,
-  Layers,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
@@ -471,12 +469,18 @@ export default function AdminDashboardPage() {
                         </span>
                         <span
                           className={`size-2 rounded-full ${
-                            user.isActive === "active" ? "bg-emerald-500" : "bg-muted-foreground"
+                            user.isActive === "active"
+                              ? "bg-emerald-500"
+                              : user.isActive === "inactive"
+                              ? "bg-amber-500"
+                              : "bg-destructive"
                           }`}
                           title={
                             user.isActive === "active"
                               ? tr("Đang hoạt động", "Active")
-                              : tr("Tạm dừng", "Inactive")
+                              : user.isActive === "inactive"
+                              ? tr("Chưa kích hoạt (Inactive)", "Inactive")
+                              : tr("Đã khóa", "Locked")
                           }
                         />
                       </div>

@@ -22,7 +22,9 @@ export function LockUserModal({
   const { tr } = useTranslation();
   if (!user) return null;
 
-  const isActive = user.isActive === "active";
+  const isLocked =
+    user.isActive?.toLowerCase().trim() === "ban" ||
+    user.isActive?.toLowerCase().trim() === "locked";
 
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen && !isPending) {
@@ -36,23 +38,23 @@ export function LockUserModal({
         <div
           className={cn(
             "mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full",
-            isActive
+            !isLocked
               ? "bg-destructive/10 text-destructive border border-destructive/20"
               : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
           )}
         >
-          {isActive ? <Lock className="size-7" /> : <Unlock className="size-7" />}
+          {isLocked ? <Unlock className="size-7" /> : <Lock className="size-7" />}
         </div>
 
         <DialogHeader>
           <DialogTitle className="text-lg font-bold tracking-tight text-center">
-            {isActive
-              ? tr("Khóa tài khoản người dùng", "Lock User Account")
-              : tr("Mở khóa / Kích hoạt tài khoản", "Unlock / Activate Account")}
+            {isLocked
+              ? tr("Mở khóa / Kích hoạt tài khoản", "Unlock / Activate Account")
+              : tr("Khóa tài khoản người dùng", "Lock User Account")}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-muted-foreground text-center space-y-2">
             <span>
-              {isActive ? (
+              {!isLocked ? (
                 <>
                   {tr("Bạn có chắc chắn muốn khóa tài khoản", "Are you sure you want to lock account")}{" "}
                   <strong className="text-foreground">{user.fullName}</strong> (
@@ -79,7 +81,7 @@ export function LockUserModal({
           </DialogDescription>
         </DialogHeader>
 
-        {isActive && (
+        {!isLocked && (
           <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-left flex items-start gap-2.5">
             <AlertTriangle className="size-4 text-destructive shrink-0 mt-0.5" />
             <p className="text-[11px] text-destructive leading-relaxed">
@@ -105,7 +107,7 @@ export function LockUserModal({
           <Button
             type="button"
             size="sm"
-            variant={isActive ? "destructive" : "default"}
+            variant={!isLocked ? "destructive" : "default"}
             className="rounded-xl px-6 shadow-sm sm:order-2 text-xs"
             onClick={onConfirm}
             disabled={isPending}
@@ -115,7 +117,7 @@ export function LockUserModal({
                 <Loader2 className="mr-2 size-3.5 animate-spin" />
                 {tr("Đang xử lý...", "Processing...")}
               </>
-            ) : isActive ? (
+            ) : !isLocked ? (
               tr("Xác nhận khóa", "Confirm Lock")
             ) : (
               tr("Xác nhận kích hoạt", "Confirm Activate")

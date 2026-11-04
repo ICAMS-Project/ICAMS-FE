@@ -22,9 +22,12 @@ import {
   FileEdit,
   Clock,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { toast } from "sonner";
+import { QUERY_KEYS } from "@/shared/constants";
+import { meetingMinuteService } from "@/features/meeting-minutes/services";
 
 import { MeetingAudioPlayer } from "../MeetingAudioPlayer";
 
@@ -534,6 +537,99 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
   const { data: uploadSegments } = useAudioSegmentsByUpload(effectiveAudioUploadId);
 
+  const queryClient = useQueryClient();
+  const [isGeneratingMinutes, setIsGeneratingMinutes] = useState(false);
+  const [generationProgress, setGenerationProgress] = useState(0);
+  const [isPollingForMinutes, setIsPollingForMinutes] = useState(() => {
+    return searchParams.get("generating") === "true";
+  });
+
+  const refetchAllMinutesRef = React.useRef(refetchAllMinutes);
+  refetchAllMinutesRef.current = refetchAllMinutes;
+  const refetchMyMinutesRef = React.useRef(refetchMyMinutes);
+  refetchMyMinutesRef.current = refetchMyMinutes;
+
+  const handleGenerateMinutesInStep3 = async () => {
+    const uploadIdToUse = effectiveAudioUploadId;
+    if (!uploadIdToUse && !meetingId) {
+      toast.error(
+        tr(
+          "Không tìm thấy thông tin cuộc họp hoặc bản ghi âm để tạo biên bản!",
+          "No meeting info or audio recording found to generate minutes!"
+        )
+      );
+      return;
+    }
+
+    setIsGeneratingMinutes(true);
+    setGenerationProgress(15);
+    try {
+      // Gọi đúng API theo Swagger Image 3: POST /meeting-minutes/summary (kèm meetingRecordId và audioUploadId)
+      const result = await meetingMinuteService.summaryWithSSE({
+        meetingRecordId: meetingId,
+        audioUploadId: uploadIdToUse,
+        onProgress: (p) => {
+          setGenerationProgress(Math.max(15, Math.min(100, Math.round(p))));
+        },
+      });
+
+      await Promise.allSettled([
+        refetchAllMinutes(),
+        refetchMyMinutes(),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+      ]);
+
+      const isQueued = Boolean((result as Record<string, unknown> | null)?.isBackgroundQueued);
+      if (isQueued) {
+        toast.info(
+          tr(
+            "Yêu cầu tạo biên bản đã được gửi đến AI. Hệ thống đang tổng hợp nội dung trong nền và sẽ tự động hiển thị khi hoàn tất!",
+            "Minutes generation request sent to AI. The system is summarizing in background and will update automatically once completed!"
+          )
+        );
+        setIsPollingForMinutes(true);
+      } else {
+        toast.success(
+          tr("Đã tạo biên bản cuộc họp thành công!", "Meeting minutes generated successfully!")
+        );
+      }
+    } catch (err: unknown) {
+      console.warn("SSE summary failed, attempting REST fallback:", err);
+      try {
+        await meetingMinuteService.summary({
+          meetingRecordId: meetingId,
+          audioUploadId: uploadIdToUse,
+          sse: false,
+        });
+        await Promise.allSettled([
+          refetchAllMinutes(),
+          refetchMyMinutes(),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+        ]);
+        toast.info(
+          tr(
+            "Đã gửi yêu cầu tạo biên bản đến hệ thống AI. Hệ thống đang tự động kiểm tra cho đến khi hoàn tất!",
+            "Minutes generation request sent to AI. System is monitoring until completed!"
+          )
+        );
+        setIsPollingForMinutes(true);
+      } catch (fallbackErr: unknown) {
+        const errorObj = fallbackErr as { message?: string } | undefined;
+        toast.error(
+          errorObj?.message ||
+            tr("Tạo biên bản thất bại, vui lòng thử lại!", "Failed to generate minutes, please try again!")
+        );
+      }
+    } finally {
+      setIsGeneratingMinutes(false);
+      setGenerationProgress(0);
+    }
+  };
+
   const isLoadingMinutes = isLoadingAllMinutes && isLoadingMyMinutes;
 
   React.useEffect(() => {
@@ -544,15 +640,43 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     }
   }, [currentMinute, isLoadingMinutes, isLoadingDetailMinute, participants, tr]);
 
-  // Nếu RabbitMQ đang xử lý ngầm và chưa ghi xong vào bảng meeting_minutes, tự động kiểm tra lại mỗi 5 giây
+  const hasFoundMinute = Boolean(currentMinute) || currentMeetingMinutes.length > 0;
+
+  // Dừng polling ngay lập tức khi đã nhận được biên bản từ DB
   React.useEffect(() => {
-    if (currentMinute) return;
-    const interval = setInterval(() => {
-      refetchAllMinutes();
-      refetchMyMinutes();
-    }, 5000);
+    if (hasFoundMinute && isPollingForMinutes) {
+      setIsPollingForMinutes(false);
+      const newParams = new URLSearchParams(searchParams);
+      if (newParams.has("generating")) {
+        newParams.delete("generating");
+        setSearchParams(newParams, { replace: true });
+      }
+      toast.success(
+        tr("Đã nhận diện biên bản cuộc họp từ hệ thống AI!", "Meeting minutes loaded from AI system!")
+      );
+    }
+  }, [hasFoundMinute, isPollingForMinutes, searchParams, setSearchParams, tr]);
+
+  // Polling liên tục khi đang chờ AI tạo biên bản, tự động dừng ngay khi biên bản xuất hiện trong DB
+  React.useEffect(() => {
+    if (!isPollingForMinutes || hasFoundMinute) return;
+
+    let isRequesting = false;
+    const interval = setInterval(async () => {
+      if (isRequesting) return;
+      isRequesting = true;
+      try {
+        await Promise.allSettled([
+          refetchAllMinutesRef.current(),
+          refetchMyMinutesRef.current(),
+        ]);
+      } finally {
+        isRequesting = false;
+      }
+    }, 4500);
+
     return () => clearInterval(interval);
-  }, [currentMinute, refetchAllMinutes, refetchMyMinutes]);
+  }, [isPollingForMinutes, hasFoundMinute]);
 
   // Audio Player State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -1453,22 +1577,51 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       : tr("Biên bản cuộc họp đang chờ Quản lý thẩm định & phê duyệt.", "Meeting minutes are pending Manager review & approval.")}
                   </p>
                 </div>
-                {!minutes.isApproved && canEditMinutes && (
-                  <Button
-                    type="button"
-                    onClick={handleSaveAllMinutes}
-                    disabled={updateMinuteMutation.isPending}
-                    size="sm"
-                    className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs gap-1.5 cursor-pointer shrink-0"
-                  >
-                    {updateMinuteMutation.isPending ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Save className="size-3.5" />
-                    )}
-                    <span>{tr("Lưu Thay Đổi", "Save Changes")}</span>
-                  </Button>
-                )}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {canEditMinutes && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleGenerateMinutesInStep3}
+                      disabled={isGeneratingMinutes || updateMinuteMutation.isPending}
+                      size="sm"
+                      className="h-8.5 px-3 text-xs font-semibold rounded-xl text-primary border-primary/30 hover:bg-primary/10 gap-1.5 cursor-pointer shrink-0"
+                      title={tr("Tạo / Tạo lại biên bản bằng AI", "Generate / Regenerate minutes with AI")}
+                    >
+                      {isGeneratingMinutes ? (
+                        <>
+                          <Loader2 className="size-3.5 animate-spin" />
+                          <span>{tr("Đang tạo...", "Generating...")} ({generationProgress}%)</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            {currentMinute
+                              ? tr("Tạo Lại Bằng AI", "Regenerate with AI")
+                              : tr("Tạo Biên Bản Bằng AI", "Generate Minutes with AI")}
+                          </span>
+                        </>
+                      )}
+                    </Button>
+                  )}
+
+                  {!minutes.isApproved && canEditMinutes && (
+                    <Button
+                      type="button"
+                      onClick={handleSaveAllMinutes}
+                      disabled={updateMinuteMutation.isPending || isGeneratingMinutes}
+                      size="sm"
+                      className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs gap-1.5 cursor-pointer shrink-0"
+                    >
+                      {updateMinuteMutation.isPending ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Save className="size-3.5" />
+                      )}
+                      <span>{tr("Lưu Thay Đổi", "Save Changes")}</span>
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {currentMeetingMinutes && currentMeetingMinutes.length > 1 && (
@@ -1502,6 +1655,57 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Banner kêu gọi tạo biên bản bằng AI nếu cuộc họp chưa có biên bản */}
+            {!currentMinute && (
+              isPollingForMinutes || isGeneratingMinutes ? (
+                <div className="py-10 px-6 text-center rounded-2xl border border-primary/40 bg-primary/5 space-y-4 animate-in fade-in duration-300">
+                  <div className="size-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-xs">
+                    <Loader2 className="size-7 text-primary animate-spin" />
+                  </div>
+                  <div className="space-y-1.5 max-w-md mx-auto">
+                    <h4 className="text-base font-bold text-foreground">
+                      {tr("AI Đang Xử Lý & Tổng Hợp Biên Bản Cuộc Họp", "AI Is Processing & Summarizing Minutes")}
+                    </h4>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {tr(
+                        "Mô hình AI đang tổng hợp nội dung cuộc họp trong nền. Hệ thống đang tự động theo dõi và sẽ hiển thị biên bản ngay khi có kết quả từ AI...",
+                        "AI model is summarizing meeting content in background. The system is monitoring and will display the minutes as soon as AI completes..."
+                      )}
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary bg-primary/10 px-4 py-2 rounded-full">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                    </span>
+                    <span>{tr("Đang đợi kết quả từ AI...", "Waiting for AI results...")}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-10 px-6 text-center rounded-2xl border border-dashed border-primary/40 bg-primary/5 space-y-4 animate-in fade-in duration-300">
+                  <div className="space-y-1.5 max-w-md mx-auto">
+                    <h4 className="text-base font-bold text-foreground">
+                      {tr("Chưa Có Biên Bản Cuộc Họp", "No Meeting Minutes Yet")}
+                    </h4>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {tr(
+                        "Quá trình bóc tách nhận diện người nói đã hoàn tất. Bạn có thể nhấn nút bên dưới để AI tự động tổng hợp nội dung, quyết định và phân công nhiệm vụ vào biên bản cuộc họp.",
+                        "Speaker diarization is complete. Click the button below to have AI automatically summarize discussions, extract key decisions, and assign action items."
+                      )}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={handleGenerateMinutesInStep3}
+                    disabled={isGeneratingMinutes}
+                    className="h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm shadow-md inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <span>{tr("Tạo Biên Bản Cuộc Họp Bằng AI", "Generate Meeting Minutes with AI")}</span>
+                  </Button>
+                </div>
+              )
+            )}
 
             {/* 1. Tóm tắt nội dung chính */}
             <div className="space-y-2">

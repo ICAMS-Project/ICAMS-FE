@@ -10,15 +10,17 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { toast } from "sonner";
 import { transcriptsService } from "@/features/transcripts/services";
 import { meetingMinuteService } from "@/features/meeting-minutes/services";
 import { QUERY_KEYS } from "@/shared/constants";
 import { useTranslation } from "@/shared/i18n";
 
 interface Step2AiAnalysisProps {
+  meetingId?: string;
   meetingTitle: string;
   audioFileName?: string;
-  onGoToReview: () => void;
+  onGoToReview: (mode?: string) => void;
   onAnalysisComplete?: () => void;
   audioUploadId?: string;
   onBackToStep1?: () => void;
@@ -27,6 +29,7 @@ interface Step2AiAnalysisProps {
 }
 
 export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
+  meetingId,
   meetingTitle,
   audioFileName = "Bản ghi âm cuộc họp",
   onGoToReview,
@@ -52,6 +55,9 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   const abortCtrlRef = useRef<AbortController | null>(null);
   const hasAutoStartedForUploadRef = useRef<string | null>(null);
   const onAnalysisCompleteRef = useRef(onAnalysisComplete);
+
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [summaryProgress, setSummaryProgress] = useState(0);
 
   useEffect(() => {
     onAnalysisCompleteRef.current = onAnalysisComplete;
@@ -107,8 +113,8 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           reanalyze: isReanalyze,
           signal: abortCtrl.signal,
           onProgress: (p, msg, stage) => {
-            const scaledProgress = Math.min(78, Math.max(15, Math.round(15 + p * 0.63)));
-            setProgress((prev) => Math.max(prev, scaledProgress));
+            const currentP = Math.min(100, Math.max(10, Math.round(p)));
+            setProgress((prev) => Math.max(prev, currentP));
             if (msg) {
               setStatusMessage(msg);
             } else if (stage) {
@@ -123,72 +129,25 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
         if (abortCtrl.signal.aborted) return;
 
         console.log("AI Analyze completed:", analyzeResult);
-        setProgress(80);
-        setStatusMessage(
-          "Đã nhận diện người nói! Đang tổng hợp biên bản cuộc họp & nhiệm vụ bằng AI..."
-        );
 
-        let summaryResult: unknown = null;
-        try {
-          summaryResult = await meetingMinuteService.summaryWithSSE({
-            audioUploadId: String(audioUploadId),
-            signal: abortCtrl.signal,
-            onProgress: (p, msg, stage) => {
-              const summaryScaled = Math.min(99, Math.max(80, Math.round(80 + p * 0.19)));
-              setProgress((prev) => Math.max(prev, summaryScaled));
-              if (msg) {
-                setStatusMessage(msg);
-              } else if (stage) {
-                setStatusMessage(stage);
-              }
-            },
-            onMessage: (data) => {
-              console.log("Summary SSE event:", data);
-            },
-          });
-        } catch (summaryErr: unknown) {
-          if (abortCtrl.signal.aborted) return;
-          const sumErrObj = summaryErr as { name?: string; message?: string } | undefined;
-          if (sumErrObj?.name === "AbortError" || sumErrObj?.message?.includes("aborted")) {
-            return;
-          }
-          console.warn("Summary SSE warning, trying REST fallback:", summaryErr);
-          try {
-            summaryResult = await meetingMinuteService.summary(String(audioUploadId), false);
-          } catch (fallbackErr) {
-            console.warn("Summary REST fallback warning:", fallbackErr);
-          }
-        }
-
-        if (abortCtrl.signal.aborted) return;
-
-        console.log("AI Summary completed:", summaryResult);
-
-        const sumObj = summaryResult as
-          | { message?: string; data?: { message?: string } }
-          | undefined;
         const analyzeObj = analyzeResult as { message?: string } | undefined;
 
-        // Cập nhật trạng thái hoàn tất 100% ngay lập tức khi nhận được phản hồi thành công từ API summary
+        // Cập nhật hoàn tất phân tích nhận diện người nói
         setProgress(100);
         setIsAnalyzing(false);
         setIsReanalyzing(false);
         setStatusMessage(
-          sumObj?.message ||
-            sumObj?.data?.message ||
-            analyzeObj?.message ||
-            "Phân tích sinh trắc học & tổng hợp biên bản hoàn tất 100%!"
+          analyzeObj?.message ||
+            tr("Phân tích nhận diện người nói hoàn tất 100%!", "Speaker diarization 100% complete!")
         );
         setIsDone(true);
         onAnalysisCompleteRef.current?.();
 
-        // Đồng bộ lại toàn bộ cache dữ liệu thực từ Backend
+        // Đồng bộ lại cache dữ liệu thực từ Backend (transcripts, audio_segments, uploads, meeting_records)
         Promise.all([
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_UPLOADS }),
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS }),
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS }),
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
         ]).catch(() => {});
       } catch (err: unknown) {
@@ -209,6 +168,82 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
     },
     [audioUploadId, isInitialComplete, isDone, queryClient]
   );
+
+  const handleGenerateMinutesInStep2 = async () => {
+    if (!audioUploadId) {
+      toast.error(
+        tr(
+          "Không tìm thấy mã tải lên bản ghi âm (audioUploadId) để tạo biên bản!",
+          "audioUploadId not found to generate meeting minutes!"
+        )
+      );
+      return;
+    }
+
+    setIsSummarizing(true);
+    setSummaryProgress(15);
+    try {
+      const result = await meetingMinuteService.summaryWithSSE({
+        meetingRecordId: meetingId,
+        audioUploadId: String(audioUploadId),
+        signal: abortCtrlRef.current?.signal,
+        onProgress: (p) => {
+          setSummaryProgress(Math.max(15, Math.min(100, Math.round(p))));
+        },
+      });
+
+      await Promise.allSettled([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+      ]);
+
+      const isQueued = Boolean((result as Record<string, unknown> | null)?.isBackgroundQueued);
+      if (isQueued) {
+        toast.info(
+          tr(
+            "Yêu cầu tạo biên bản đã được gửi đến AI. Hệ thống đang tổng hợp nội dung trong nền và sẽ tự động hiển thị khi hoàn tất!",
+            "Minutes generation request sent to AI. The system is summarizing in background and will update automatically once completed!"
+          )
+        );
+      } else {
+        toast.success(
+          tr("Đã tạo biên bản cuộc họp thành công!", "Meeting minutes generated successfully!")
+        );
+      }
+      onGoToReview(isQueued ? "generating" : undefined);
+    } catch (err: unknown) {
+      console.warn("Summary SSE warning, trying REST fallback:", err);
+      try {
+        await meetingMinuteService.summary({
+          meetingRecordId: meetingId,
+          audioUploadId: String(audioUploadId),
+          sse: false,
+        });
+        await Promise.allSettled([
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+        ]);
+        toast.info(
+          tr(
+            "Đã gửi yêu cầu tạo biên bản đến hệ thống AI. Vui lòng kiểm tra lại tại Bước 3!",
+            "Minutes generation request sent to AI. Please check Step 3!"
+          )
+        );
+        onGoToReview("generating");
+      } catch (fallbackErr: unknown) {
+        const errorObj = fallbackErr as { message?: string } | undefined;
+        toast.error(
+          errorObj?.message ||
+            tr("Tạo biên bản thất bại, vui lòng thử lại!", "Failed to generate minutes, please try again!")
+        );
+      }
+    } finally {
+      setIsSummarizing(false);
+      setSummaryProgress(0);
+    }
+  };
 
   const handleReanalyze = () => {
     setIsReanalyzing(true);
@@ -236,61 +271,86 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   // If complete, show Image 4 screen
   if (isDone) {
     return (
-      <div className="max-w-xl mx-auto py-8 animate-in fade-in zoom-in-95 duration-300">
-        <div className="bg-card border border-border/80 rounded-3xl p-8 sm:p-10 shadow-xs text-center space-y-6">
+      <div className="max-w-2xl mx-auto py-6 animate-in fade-in zoom-in-95 duration-300">
+        <div className="bg-card border border-border/80 rounded-3xl p-6 sm:p-8 shadow-xs text-center space-y-6">
           {/* Big Green Checkmark Icon */}
           <div className="size-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-2xs">
             <CheckCircle2 className="size-9 stroke-[2.2]" />
           </div>
 
-          <div className="space-y-2">
-            <h2 className="text-2xl font-black tracking-tight text-foreground">
-              {tr("Phân Tích AI Hoàn Tất 100%!", "AI Analysis 100% Complete!")}
+          <div className="space-y-2 max-w-lg mx-auto">
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+              {tr("Phân Tích Nhận Diện Người Nói Hoàn Tất 100%!", "Speaker Diarization 100% Complete!")}
             </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
               {tr(
-                "Đoạn hội thoại của các diễn giả và bản thảo biên bản cuộc họp đã được trích xuất thành công. Bây giờ bạn có thể xem lại, chỉnh sửa hoặc phê duyệt biên bản chính thức.",
-                "Speaker transcripts and the draft meeting minutes have been successfully extracted. You can now review, edit, or approve the official minutes."
+                "Đoạn hội thoại và nhận diện người nói đã được bóc tách thành công. Bạn có thể nhấn 'Tạo Biên Bản Bằng AI' ngay bên dưới hoặc vào Bước 3 để tự tạo và thẩm định biên bản.",
+                "Speaker transcripts and voice identities have been successfully extracted. You can click 'Generate Minutes with AI' below, or proceed to Step 3 to generate and review minutes."
               )}
             </p>
           </div>
 
           {/* Meeting Metadata Summary Box */}
-          <div className="bg-slate-50 dark:bg-muted/30 border border-border/80 rounded-2xl p-4 text-xs space-y-2.5 text-left">
+          <div className="bg-slate-50 dark:bg-muted/30 border border-border/80 rounded-2xl p-4 text-xs space-y-2.5 text-left max-w-lg mx-auto">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">{tr("Cuộc họp:", "Meeting:")}</span>
-              <span className="font-bold text-foreground text-right truncate">
+              <span className="text-muted-foreground shrink-0">{tr("Cuộc họp:", "Meeting:")}</span>
+              <span className="font-bold text-foreground text-right truncate max-w-[320px]">
                 {meetingTitle || tr("Cuộc họp", "Meeting")}
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">{tr("Trạng thái:", "Status:")}</span>
+              <span className="text-muted-foreground shrink-0">{tr("Trạng thái:", "Status:")}</span>
               <span className="font-semibold text-blue-600 dark:text-blue-400">
                 {tr("Chờ thẩm định & phê duyệt", "Pending review & approval")}
               </span>
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+          {/* Action Buttons: 2-tier clean layout, completely inside the card without overflowing */}
+          <div className="pt-2 max-w-lg mx-auto space-y-3">
+            {/* Primary Action Button: Generate Minutes */}
             <Button
               type="button"
-              variant="outline"
-              onClick={handleReanalyze}
-              className="w-full sm:w-auto min-w-[200px] h-11 border-border/80 text-foreground hover:bg-muted font-semibold text-xs sm:text-sm rounded-xl inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+              onClick={handleGenerateMinutesInStep2}
+              disabled={isSummarizing}
+              className="w-full h-11 sm:h-12 bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
-              <RotateCcw className="size-4 text-blue-600 dark:text-blue-400" />
-              <span>{tr("Phân Tích Lại Bằng AI", "Re-analyze with AI")}</span>
+              {isSummarizing ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  <span>{tr("Đang tạo biên bản...", "Generating minutes...")} ({summaryProgress}%)</span>
+                </>
+              ) : (
+                <>
+                  <span>{tr("Tạo Biên Bản Cuộc Họp Bằng AI", "Generate Meeting Minutes with AI")}</span>
+                </>
+              )}
             </Button>
 
-            <Button
-              type="button"
-              onClick={onGoToReview}
-              className="w-full sm:w-auto min-w-[240px] h-11 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <span>{tr("Xem Kết Quả & Thẩm Định Biên Bản", "View Results & Review Minutes")}</span>
-              <ArrowRight className="size-4" />
-            </Button>
+            {/* Secondary Action Buttons Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleReanalyze}
+                disabled={isSummarizing}
+                className="w-full h-10 sm:h-11 border-border/80 text-foreground hover:bg-muted font-semibold text-xs rounded-xl inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              >
+                <RotateCcw className="size-3.5 text-blue-600 dark:text-blue-400" />
+                <span>{tr("Phân Tích Lại Bằng AI", "Re-analyze with AI")}</span>
+              </Button>
+
+              <Button
+                type="button"
+                onClick={() => onGoToReview()}
+                disabled={isSummarizing}
+                variant="outline"
+                className="w-full h-10 sm:h-11 bg-muted/40 hover:bg-muted text-foreground font-semibold text-xs rounded-xl border-border/80 inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              >
+                <span>{tr("Vào Bước 3: Xem & Duyệt", "Go to Step 3: Review & Approve")}</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
           </div>
         </div>
       </div>

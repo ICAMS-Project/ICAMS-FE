@@ -109,7 +109,7 @@ export default function MeetingDetailPage() {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const isAdminPath = location.pathname.startsWith("/admin");
 
@@ -174,7 +174,7 @@ export default function MeetingDetailPage() {
         audioUrl: rawAudioInfo.audioUrl || latestMeetingUpload.url || null,
         latestUploadId:
           rawAudioInfo.latestUploadId ||
-          (latestMeetingUpload.id ? String(latestMeetingUpload.id) : null),
+          (latestMeetingUpload.id ? String(latestMeetingUpload.id) : ""),
         fileName:
           rawAudioInfo.fileName !== "Bản ghi âm cuộc họp"
             ? rawAudioInfo.fileName
@@ -284,13 +284,13 @@ export default function MeetingDetailPage() {
         if (u?.id) set.add(String(u.id).trim().toLowerCase());
       });
     }
-    if (Array.isArray(audioInfo.uploads)) {
-      audioInfo.uploads.forEach((u) => {
+    if (Array.isArray(audioInfo.allUploads)) {
+      audioInfo.allUploads.forEach((u) => {
         if (u?.id) set.add(String(u.id).trim().toLowerCase());
       });
     }
     return set;
-  }, [activeAudioUploadId, meetingUploads, audioInfo.uploads]);
+  }, [activeAudioUploadId, meetingUploads, audioInfo.allUploads]);
 
   const hasMeetingMinutesForThisMeeting = useMemo(() => {
     if (combinedMeetingMinutes.length === 0) return false;
@@ -688,6 +688,7 @@ export default function MeetingDetailPage() {
       {/* ================= STEP 2: PHÂN TÍCH AI (IMAGE 2 & IMAGE 3) ================= */}
       {currentStep === 2 && (
         <Step2AiAnalysis
+          meetingId={currentMeetingId}
           meetingTitle={formData.title}
           audioFileName={formData.audioFile?.name || audioInfo.fileName || "Bản ghi âm cuộc họp"}
           audioUploadId={activeAudioUploadId}
@@ -697,8 +698,16 @@ export default function MeetingDetailPage() {
           onAnalysisComplete={() => {
             setIsAiComplete(true);
           }}
-          onGoToReview={() => {
+          onGoToReview={(mode?: string) => {
             setIsAiComplete(true);
+            if (mode === "generating") {
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                next.set("tab", "minutes");
+                next.set("generating", "true");
+                return next;
+              });
+            }
             setCurrentStep(3);
           }}
         />

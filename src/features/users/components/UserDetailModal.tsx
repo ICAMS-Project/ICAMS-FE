@@ -67,7 +67,31 @@ export function UserDetailModal({
 
   const isAdmin = isSystemAdmin(user.role);
   const roleName = getRoleDisplayName(user.role);
-  const isActive = user.isActive === "active";
+
+  const getUserStatus = (status?: string) => {
+    const s = (status || "").toLowerCase().trim();
+    if (s === "active") {
+      return {
+        label: tr("Hoạt động", "Active"),
+        badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
+        dotClass: "bg-emerald-500",
+      };
+    }
+    if (s === "inactive") {
+      return {
+        label: tr("Chưa kích hoạt (Inactive)", "Inactive"),
+        badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+        dotClass: "bg-amber-500",
+      };
+    }
+    return {
+      label: tr("Đã khóa", "Locked"),
+      badgeClass: "bg-destructive/10 text-destructive border border-destructive/20",
+      dotClass: "bg-destructive",
+    };
+  };
+
+  const statusInfo = getUserStatus(user.isActive);
 
   const getInitial = (name?: string, email?: string) => {
     if (name && name.trim().length > 0) return name.trim().charAt(0).toUpperCase();
@@ -135,18 +159,12 @@ export function UserDetailModal({
                       {roleName}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        isActive
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                          : "bg-destructive/10 text-destructive border border-destructive/20"
-                      }`}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${statusInfo.badgeClass}`}
                     >
                       <span
-                        className={`size-1.5 rounded-full ${
-                          isActive ? "bg-emerald-500" : "bg-destructive"
-                        }`}
+                        className={`size-1.5 rounded-full ${statusInfo.dotClass}`}
                       />
-                      {isActive ? tr("Hoạt động", "Active") : tr("Đã khóa", "Locked")}
+                      {statusInfo.label}
                     </span>
                   </div>
 

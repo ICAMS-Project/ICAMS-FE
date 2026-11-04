@@ -39,12 +39,14 @@ export const useSummaryMeetingMinute = () => {
 
   return useMutation({
     mutationFn: ({
+      meetingRecordId,
       audioUploadId,
       sse = false,
     }: {
-      audioUploadId: string | number;
+      meetingRecordId?: string | number;
+      audioUploadId?: string | number;
       sse?: boolean;
-    }) => meetingMinuteService.summary(audioUploadId, sse),
+    }) => meetingMinuteService.summary({ meetingRecordId, audioUploadId, sse }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });

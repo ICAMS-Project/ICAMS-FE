@@ -1,5 +1,3 @@
-// File này sẽ được ghi đè tự động khi container Docker khởi động
-// Trong môi trường dev cục bộ, nó đóng vai trò là giá trị dự phòng
-window.__ENV__ = {
-  VITE_API_URL: "http://localhost:7894/",
-};
+// File này sẽ được ghi đè tự động khi container Docker khởi động (qua dockerfile entrypoint.sh)
+// Trong môi trường dev cục bộ, để trống để Vite ưu tiên nạp biến từ file .env
+window.__ENV__ = window.__ENV__ || {};

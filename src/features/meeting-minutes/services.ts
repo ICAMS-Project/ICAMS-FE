@@ -49,20 +49,65 @@ export const meetingMinuteService = {
     await apiClient.post(API_ENDPOINTS.MEETING_MINUTES.GENERATE(audioUploadId));
   },
 
-  async summary(audioUploadId: string | number, sse: boolean = false): Promise<unknown> {
+  async summary(
+    options:
+      | {
+          meetingRecordId?: string | number;
+          audioUploadId?: string | number;
+          sse?: boolean;
+        }
+      | string
+      | number,
+    sseParam: boolean = false
+  ): Promise<unknown> {
+    let meetingRecordId: string | number | undefined;
+    let audioUploadId: string | number | undefined;
+    let sse = sseParam;
+
+    if (options && typeof options === "object") {
+      meetingRecordId = options.meetingRecordId;
+      audioUploadId = options.audioUploadId;
+      sse = options.sse ?? false;
+    } else {
+      audioUploadId = options;
+    }
+
+    const payload: Record<string, unknown> = {};
+    if (audioUploadId) {
+      payload["audio-upload-id"] = String(audioUploadId).trim();
+      payload["audioUploadId"] = String(audioUploadId).trim();
+    }
+    if (meetingRecordId) {
+      payload["meeting-record-id"] = String(meetingRecordId).trim();
+      payload["meetingRecordId"] = String(meetingRecordId).trim();
+    }
+
+    // Theo Swagger Image 3: hỗ trợ path param meetingRecordId hoặc route gốc /meeting-minutes/summary
+    if (meetingRecordId) {
+      try {
+        const response = await apiClient.post(
+          `${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}/${meetingRecordId}`,
+          payload,
+          { params: { sse } }
+        );
+        return response;
+      } catch (err: any) {
+        if (err?.response?.status !== 404) {
+          throw err;
+        }
+      }
+    }
+
     const response = await apiClient.post(
       API_ENDPOINTS.MEETING_MINUTES.SUMMARY,
-      {
-        "audio-upload-id": String(audioUploadId),
-      },
-      {
-        params: { sse },
-      }
+      payload,
+      { params: { sse } }
     );
     return response;
   },
 
   async summaryWithSSE({
+    meetingRecordId,
     audioUploadId,
     onProgress,
     onMessage,
@@ -70,7 +115,8 @@ export const meetingMinuteService = {
     onComplete,
     signal,
   }: {
-    audioUploadId: string | number;
+    meetingRecordId?: string | number;
+    audioUploadId?: string | number;
     onProgress?: (
       percent: number,
       message?: string,
@@ -85,9 +131,24 @@ export const meetingMinuteService = {
     try {
       const token = useAuthStore.getState().access_token;
       const baseUrl = env.API_URL.replace(/\/+$/, "");
-      const url = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}?sse=true`;
+      
+      const payload: Record<string, unknown> = {};
+      if (audioUploadId) {
+        payload["audio-upload-id"] = String(audioUploadId).trim();
+        payload["audioUploadId"] = String(audioUploadId).trim();
+      }
+      if (meetingRecordId) {
+        payload["meeting-record-id"] = String(meetingRecordId).trim();
+        payload["meetingRecordId"] = String(meetingRecordId).trim();
+      }
 
-      const response = await fetch(url, {
+      // Theo Swagger Image 3: Path param meetingRecordId hoặc fallback /meeting-minutes/summary
+      let url = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}?sse=true`;
+      if (meetingRecordId) {
+        url = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}/${meetingRecordId}?sse=true`;
+      }
+
+      let response = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -95,11 +156,25 @@ export const meetingMinuteService = {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         credentials: "include",
-        body: JSON.stringify({
-          "audio-upload-id": String(audioUploadId).trim(),
-        }),
+        body: JSON.stringify(payload),
         signal,
       });
+
+      // Nếu đường dẫn có meetingRecordId bị 404, fallback sang route /meeting-minutes/summary
+      if (response.status === 404 && meetingRecordId) {
+        const fallbackUrl = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}?sse=true`;
+        response = await fetch(fallbackUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream, application/json, */*",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          credentials: "include",
+          body: JSON.stringify(payload),
+          signal,
+        });
+      }
 
       if (!response.ok) {
         let errMessage = `Lỗi tóm tắt cuộc họp (${response.status})`;
@@ -166,13 +241,18 @@ export const meetingMinuteService = {
             onProgress?.(p, msg, stage, parsed);
           }
 
+          // Xử lý khi tác vụ được gửi vào RabbitMQ xử lý ngầm (chưa hoàn tất ngay, không coi là complete)
+          if (stageLower === "processing_background" || eventType === "queued") {
+            onProgress?.(30, msg || "Đang chuyển tác vụ vào hàng đợi AI xử lý ngầm...", stage, parsed);
+            return;
+          }
+
           const isCompletedEvent =
             eventType === "complete" ||
             eventType === "completed" ||
             stageLower === "completed" ||
             stageLower === "complete" ||
             stageLower === "done" ||
-            stageLower === "processing_background" ||
             p === 100 ||
             Boolean(parsed.alreadyCompleted) ||
             Boolean(parsed.isComplete) ||
@@ -228,9 +308,18 @@ export const meetingMinuteService = {
         }
 
         if (!completedResult && lastParsed) {
-          completedResult = lastParsed;
-          onProgress?.(100, "Tóm tắt hoàn tất!", "completed", lastParsed);
-          onComplete?.(lastParsed);
+          const lp = lastParsed as Record<string, unknown>;
+          const isBackgroundQueued =
+            String(lp.stage || "").toLowerCase() === "processing_background" ||
+            String(lp.event || "").toLowerCase() === "queued";
+
+          if (isBackgroundQueued) {
+            completedResult = { ...lp, isBackgroundQueued: true };
+          } else {
+            completedResult = lastParsed;
+            onProgress?.(100, "Tóm tắt hoàn tất!", "completed", lastParsed);
+            onComplete?.(lastParsed);
+          }
         }
         return completedResult;
       } else {
