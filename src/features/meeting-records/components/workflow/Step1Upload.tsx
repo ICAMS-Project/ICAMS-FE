@@ -34,7 +34,8 @@ import {
 } from "@/shared/components/ui/dialog";
 import { toast } from "sonner";
 import { MeetingAudioPlayer } from "../MeetingAudioPlayer";
-import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { useVoiceSamples, useMyDefaultVoiceProfile } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { useAuthStore } from "@/features/auth/store";
 import { useTranslation } from "@/shared/i18n";
 import type { MeetingAudioInfo } from "../../utils/audio";
 
@@ -155,23 +156,47 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   const [showReuploadForm, setShowReuploadForm] = useState(false);
   const [showMissingVoiceModal, setShowMissingVoiceModal] = useState(false);
 
+  const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
+  const currentUserEmail = useAuthStore((s) => s.user?.email);
+
+  // Lấy Profile mặc định của người dùng hiện tại từ API GET /profiles/my-default (Ảnh 4)
+  const { data: myDefaultVoiceProfile } = useMyDefaultVoiceProfile();
   // Lấy toàn bộ danh sách voice samples từ API GET /profiles
   const { data: voiceSamples } = useVoiceSamples();
 
   const activeAudioUrl = audioUrl || audioInfo?.audioUrl;
   const hasExistingAudio = Boolean(activeAudioUrl || isAudioUploaded || audioInfo?.hasAudio);
 
-  // Helper kiểm tra xem một participant đã có voice profile hợp lệ chưa
+  // Helper kiểm tra xem một participant đã có voice profile hợp lệ được chọn để sử dụng chưa
   const checkHasVoiceProfile = useCallback((participant: ParticipantItem): boolean => {
+    const targetId = String(participant.id).trim();
+    const targetEmail = (participant.email || "").trim().toLowerCase();
+
+    // 1. Nếu participant là người dùng hiện tại: Sử dụng API GET /profiles/my-default (Ảnh 4)
+    const isMe = (currentUserId && String(currentUserId).trim() === targetId) ||
+                 (currentUserEmail && currentUserEmail.toLowerCase().trim() === targetEmail);
+
+    if (isMe) {
+      if (
+        myDefaultVoiceProfile &&
+        myDefaultVoiceProfile.sampleStatus?.toLowerCase() !== "deleted" &&
+        (myDefaultVoiceProfile.isDefault !== false)
+      ) {
+        return true;
+      }
+    }
+
+    // 2. Với các thành viên khác: Kiểm tra profile được chọn làm mặc định (isDefault: true)
     if (!voiceSamples || !Array.isArray(voiceSamples) || voiceSamples.length === 0) {
       return false;
     }
-    const targetId = String(participant.id).trim();
-    const targetEmail = (participant.email || "").trim().toLowerCase();
 
     return voiceSamples.some((s) => {
       // Loại trừ các profile đã bị xóa (deleted)
       if (s.sampleStatus?.toLowerCase() === "deleted") return false;
+
+      // Người dùng chỉ được chọn 1 profile duy nhất để sử dụng (có isDefault là true)
+      if (s.isDefault !== undefined && s.isDefault === false) return false;
 
       const sUserId = s.userId ? String(s.userId).trim() : "";
       const sObjUserId = s.user?.id ? String(s.user.id).trim() : "";
@@ -196,7 +221,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
 
       return false;
     });
-  }, [voiceSamples]);
+  }, [voiceSamples, myDefaultVoiceProfile, currentUserId, currentUserEmail]);
 
   // Danh sách các thành viên đang được tích chọn
   const selectedParticipants = useMemo(() => {

@@ -64,7 +64,6 @@ export default function AdminDashboardPage() {
 
   const {
     data: audioUploads = [],
-    isLoading: loadingAudio,
     refetch: refetchAudio,
     isFetching: fetchingAudio,
   } = useAudioUploads();
@@ -267,9 +266,6 @@ export default function AdminDashboardPage() {
       icon: ShieldCheck,
     },
   ];
-
-  const isLoadingInitial =
-    loadingUsers && loadingWorkspaces && loadingMeetings && loadingVoice;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto animate-in fade-in duration-300">

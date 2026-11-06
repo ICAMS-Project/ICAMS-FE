@@ -1,7 +1,7 @@
-import { X, Play, FileAudio, Clock, Activity, Calendar, Trash2 } from "lucide-react";
+import { X, Play, FileAudio, Clock, Activity, Calendar, Trash2, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
-import { useVoiceSampleDetail, useDeleteVoiceSample } from "../hooks/useVoiceSamples";
+import { useVoiceSampleDetail, useDeleteVoiceSample, useSetDefaultVoiceSample } from "../hooks/useVoiceSamples";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { ErrorState } from "@/shared/components/common/ErrorState";
 import { ConfirmationModal } from "@/shared/components/common/ConfirmationModal";
@@ -17,6 +17,7 @@ export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalPr
   const { t, tr, language } = useTranslation();
   const { data: sample, isLoading, error } = useVoiceSampleDetail(id || "");
   const deleteMutation = useDeleteVoiceSample();
+  const setDefaultMutation = useSetDefaultVoiceSample();
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
 
   const handleClose = () => {
@@ -128,10 +129,26 @@ export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalPr
 
             {/* Bottom Actions */}
             {sample.sampleStatus?.toLowerCase() !== "deleted" ? (
-              <div className="flex gap-3 pt-4">
+              <div className="space-y-2.5 pt-4">
+                {sample.isDefault ? (
+                  <div className="w-full py-2.5 px-3 rounded-xl bg-primary/10 border border-primary/20 text-center text-xs font-bold text-primary flex items-center justify-center gap-1.5">
+                    <CheckCircle2 className="size-4" />
+                    <span>{tr("Hồ sơ mặc định (Đang sử dụng cho các cuộc họp)", "Default Profile (In use for meetings)")}</span>
+                  </div>
+                ) : (
+                  <Button 
+                    className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                    disabled={setDefaultMutation.isPending}
+                    onClick={() => setDefaultMutation.mutate(sample.id)}
+                  >
+                    
+                    <span>{tr("Đặt làm hồ sơ mặc định (Sử dụng)", "Set as Default Profile (Use)")}</span>
+                  </Button>
+                )}
+
                 <Button 
                   variant="outline" 
-                  className="flex-1 h-11 rounded-xl text-red-600 border-red-200 bg-red-50 hover:bg-red-100 hover:text-red-700"
+                  className="w-full h-10 rounded-xl text-red-600 border-red-200 bg-red-50 hover:bg-red-100 hover:text-red-700 cursor-pointer"
                   onClick={() => setDeleteId(sample.id)}
                 >
                   <Trash2 className="w-4 h-4 mr-2" /> {t("voiceProfiles.deleteSample")}
@@ -139,7 +156,7 @@ export function VoiceSampleDetailModal({ id, onClose }: VoiceSampleDetailModalPr
               </div>
             ) : (
               <div className="pt-4">
-                <div className="w-full py-2.5 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-xs font-semibold text-amber-700 dark:text-amber-400">
+                <div className="w-full py-2.5 px-3 rounded-xl bg-slate-500/10 border border-slate-500/20 text-center text-xs font-semibold text-slate-600 dark:text-slate-400">
                   {tr("Hồ sơ này đã chuyển sang trạng thái Deleted", "This profile has been marked as Deleted")}
                 </div>
               </div>

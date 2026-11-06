@@ -22,12 +22,17 @@ import { useUsers, useToggleUserStatus } from "../hooks";
 import { EditUserModal, LockUserModal, UserDetailModal } from "../components";
 import type { User } from "../types";
 import { useTranslation } from "@/shared/i18n";
+import { Pagination } from "@/shared/components/common/Pagination";
+import type { PaginationMeta } from "@/shared/types";
 
 export default function ManageUserList() {
   const { tr } = useTranslation();
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = meUser || storeUser;
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 20;
 
   const {
     data: usersData,
@@ -36,7 +41,7 @@ export default function ManageUserList() {
     error,
     refetch,
     isFetching,
-  } = useUsers();
+  } = useUsers({ page: currentPage, limit: pageSize });
 
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
@@ -65,6 +70,19 @@ export default function ManageUserList() {
   };
 
   const users: User[] = Array.isArray(usersData) ? usersData : [];
+
+  const rawMeta = usersData?.meta;
+  const paginationMeta: PaginationMeta = {
+    totalItems: rawMeta?.total ?? users.length,
+    totalPages: rawMeta?.totalPages ?? 1,
+    itemsPerPage: rawMeta?.limit ?? pageSize,
+    currentPage: rawMeta?.page ?? currentPage,
+    hasNextPage: Boolean(
+      rawMeta?.hasNextPage ??
+        (rawMeta?.totalPages ? currentPage < rawMeta.totalPages : false)
+    ),
+    hasPreviousPage: Boolean(rawMeta?.hasPrevPage ?? currentPage > 1),
+  };
 
   const filteredUsers = users.filter((u) => {
     const fullName = (u.fullName || "").toLowerCase();
@@ -184,7 +202,7 @@ export default function ManageUserList() {
             </h1>
             {!isLoading && (
               <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary border border-primary/20">
-                {users.length} {tr("tài khoản", "accounts")}
+                {paginationMeta.totalItems} {tr("tài khoản", "accounts")}
               </span>
             )}
           </div>
@@ -217,7 +235,10 @@ export default function ManageUserList() {
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder={tr("Tìm theo họ tên, email, số điện thoại...", "Search by name, email, phone...")}
             className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-4 text-xs outline-none focus:border-primary focus:bg-background focus:ring-1 focus:ring-ring"
           />
@@ -231,7 +252,10 @@ export default function ManageUserList() {
 
           <select
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
           >
             <option value="ALL">{tr("Tất cả vai trò", "All Roles")}</option>
@@ -241,7 +265,10 @@ export default function ManageUserList() {
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
           >
             <option value="ALL">{tr("Tất cả trạng thái", "All Statuses")}</option>
@@ -258,6 +285,7 @@ export default function ManageUserList() {
                 setSearchTerm("");
                 setRoleFilter("ALL");
                 setStatusFilter("ALL");
+                setCurrentPage(1);
               }}
               className="text-xs h-9 text-muted-foreground hover:text-foreground"
             >
@@ -470,6 +498,32 @@ export default function ManageUserList() {
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 border-t border-border bg-muted/15">
+            <div className="text-xs text-muted-foreground">
+              {tr("Hiển thị", "Showing")}{" "}
+              <strong className="text-foreground">
+                {paginationMeta.totalItems === 0
+                  ? 0
+                  : (currentPage - 1) * pageSize + 1}
+              </strong>{" "}
+              -{" "}
+              <strong className="text-foreground">
+                {Math.min(currentPage * pageSize, paginationMeta.totalItems)}
+              </strong>{" "}
+              {tr("trong tổng số", "of")}{" "}
+              <strong className="text-foreground">
+                {paginationMeta.totalItems}
+              </strong>{" "}
+              {tr("tài khoản", "accounts")}
+            </div>
+
+            <Pagination
+              meta={paginationMeta}
+              onPageChange={(page) => setCurrentPage(page)}
+            />
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Dialog,
@@ -14,15 +14,12 @@ import {
   Calendar,
   ShieldCheck,
   Phone,
-  Copy,
-  Check,
   ExternalLink,
   Edit2,
   Users,
   Clock,
   Layers,
 } from "lucide-react";
-import { toast } from "sonner";
 import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 import { useWorkspaces } from "@/features/workspaces/hooks";
 import type { UserDetailModalProps } from "../types";

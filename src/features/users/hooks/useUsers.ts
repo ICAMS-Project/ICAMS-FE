@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/shared/constants";
 import { userService } from "../services";
-import type { UpdateUserDto, User } from "../types";
+import type { UpdateUserDto, User, GetUsersParams } from "../types";
 import { useAuthStore } from "@/features/auth/store";
 
-export function useUsers() {
+export function useUsers(params?: GetUsersParams) {
   return useQuery({
-    queryKey: QUERY_KEYS.USERS,
-    queryFn: () => userService.getAll(),
+    queryKey: [QUERY_KEYS.USERS, params],
+    queryFn: () => userService.getAll(params),
   });
 }
 

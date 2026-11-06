@@ -14,8 +14,8 @@ export const meetingMinuteService = {
       API_ENDPOINTS.MEETING_MINUTES.BASE
     );
     if (Array.isArray(response)) return response;
-    if (response && typeof response === "object" && Array.isArray((response as { items?: MeetingMinute[] }).items)) {
-      return (response as { items: MeetingMinute[] }).items;
+    if (response && typeof response === "object" && Array.isArray((response as unknown as { items?: MeetingMinute[] }).items)) {
+      return (response as unknown as { items: MeetingMinute[] }).items;
     }
     return [];
   },
@@ -25,8 +25,8 @@ export const meetingMinuteService = {
       API_ENDPOINTS.MEETING_MINUTES.MY_MINUTES
     );
     if (Array.isArray(response)) return response;
-    if (response && typeof response === "object" && Array.isArray((response as { items?: MeetingMinute[] }).items)) {
-      return (response as { items: MeetingMinute[] }).items;
+    if (response && typeof response === "object" && Array.isArray((response as unknown as { items?: MeetingMinute[] }).items)) {
+      return (response as unknown as { items: MeetingMinute[] }).items;
     }
     return [];
   },

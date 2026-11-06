@@ -6,8 +6,6 @@ import {
   Shield,
   KeyRound,
   CheckCircle2,
-  Copy,
-  Check,
   Clock,
   Loader2,
   Edit3,
@@ -18,7 +16,6 @@ import { ChangePasswordForm } from "../components/ChangePasswordForm";
 import { EditProfileModal } from "../components/EditProfileModal";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
-import { toast } from "sonner";
 import { useTranslation } from "@/shared/i18n";
 
 export default function ProfilePage() {

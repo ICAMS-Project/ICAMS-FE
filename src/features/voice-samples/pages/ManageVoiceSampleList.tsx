@@ -2,8 +2,9 @@ import { useState, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Plus, Search, Calendar, Filter } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { useVoiceSamples } from "../hooks/useVoiceSamples";
+import { useVoiceSamples, useMyVoiceProfiles } from "../hooks/useVoiceSamples";
 import { VoiceSampleTable } from "../components/VoiceSampleTable";
+import type { VoiceSample } from "../types";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { EmptyState } from "@/shared/components/common/EmptyState";
 import { ErrorState } from "@/shared/components/common/ErrorState";
@@ -37,29 +38,59 @@ export default function ManageVoiceSampleList() {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const { data: samples, isLoading, error } = useVoiceSamples();
+  // Lấy Profile từ cả hai nguồn: GET /profiles/my-profile (chứa voiceProfiles của Customer) và GET /profiles
+  const { data: myProfiles, isLoading: isLoadingMy, error: errorMy } = useMyVoiceProfiles();
+  const { data: allSamples, isLoading: isLoadingAll, error: errorAll } = useVoiceSamples();
+
+  // Hợp nhất dữ liệu để hiển thị đầy đủ tất cả hồ sơ: hồ sơ cũ, hồ sơ mới tạo và hồ sơ đã xóa
+  const combinedSamples = useMemo(() => {
+    const map = new Map<string, VoiceSample>();
+
+    // 1. Nạp tất cả từ allSamples (GET /profiles)
+    (allSamples || []).forEach((sample) => {
+      if (sample && sample.id !== undefined && sample.id !== null) {
+        map.set(String(sample.id), sample);
+      }
+    });
+
+    // 2. Nạp/bổ sung từ myProfiles (GET /profiles/my-profile) - nguồn dữ liệu chuẩn xác của người dùng
+    (myProfiles || []).forEach((sample) => {
+      if (sample && sample.id !== undefined && sample.id !== null) {
+        const idKey = String(sample.id);
+        const existing = map.get(idKey);
+        map.set(idKey, { ...existing, ...sample });
+      }
+    });
+
+    return Array.from(map.values());
+  }, [allSamples, myProfiles]);
+
+  const samples = isAdmin ? allSamples : combinedSamples;
+  const isLoading = isAdmin ? isLoadingAll : (isLoadingMy && isLoadingAll);
+  const error = isAdmin ? errorAll : (errorMy && errorAll);
 
   const isPageLoading = isLoading || (isLoadingMe && !currentUser);
 
   const filteredSamples = useMemo(() => {
     if (!samples) return [];
 
-    let result = [...samples];
+    // Không hiển thị các voice profile có trạng thái "Deleted" trên giao diện
+    let result = samples.filter(
+      (s) => s.sampleStatus?.toLowerCase() !== "deleted"
+    );
 
     // Đối với giao diện Customer (hoặc tài khoản không phải Admin):
-    // 1. Ẩn hoàn toàn các voice profile đã xóa (sampleStatus === "deleted")
-    // 2. Chỉ hiển thị profile của chính người dùng hiện tại
+    // Lọc profile thuộc về chính người dùng hiện tại
     if (isCustomerUser) {
-      result = result.filter(
-        (s) => s.sampleStatus?.trim().toLowerCase() !== "deleted"
-      );
-
       if (currentUser) {
         const currentUserId = currentUser.id ? String(currentUser.id).trim() : "";
         const currentUserEmail = (currentUser.email || "").trim().toLowerCase();
         const currentUserFullName = (currentUser.fullName || "").trim().toLowerCase();
+        const myProfileIds = new Set((myProfiles || []).map((p) => String(p.id)));
 
         result = result.filter((s) => {
+          // Bất kỳ profile nào từ my-profile chắc chắn thuộc về currentUser
+          if (myProfileIds.has(String(s.id))) return true;
           const sampleUserId = s.userId ? String(s.userId).trim() : "";
           const sampleObjUserId = s.user?.id ? String(s.user.id).trim() : "";
           const sampleSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
@@ -154,7 +185,7 @@ export default function ManageVoiceSampleList() {
     });
 
     return result;
-  }, [samples, isCustomerUser, currentUser, statusFilter, searchTerm, sortOrder]);
+  }, [samples, isCustomerUser, currentUser, myProfiles, statusFilter, searchTerm, sortOrder]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSamples.length / pageSize));
   const paginatedSamples = filteredSamples.slice(
@@ -211,7 +242,6 @@ export default function ManageVoiceSampleList() {
                   <option value="ALL">{t("common.allStatuses")}</option>
                   <option value="COMPLETED">{t("common.completed")}</option>
                   <option value="PENDING">{t("common.pending")}</option>
-                  {!isCustomerUser && <option value="DELETED">Deleted</option>}
                 </select>
               </div>
               <div className="relative hidden sm:block">

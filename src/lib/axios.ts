@@ -47,9 +47,26 @@ const proccessQueue = (error: unknown, token: string | null) => {
 apiClient.interceptors.response.use(
   //xu li data BE tra
   (response) => {
-    return response.data?.data !== undefined
-      ? response.data.data
-      : response.data;
+    if (
+      response.data &&
+      typeof response.data === "object" &&
+      response.data.data !== undefined
+    ) {
+      // Gắn meta trực tiếp vào response.data.data nếu backend trả kèm meta phân trang
+      if (
+        response.data.meta !== undefined &&
+        typeof response.data.data === "object" &&
+        response.data.data !== null
+      ) {
+        try {
+          (response.data.data as any).meta = response.data.meta;
+        } catch {
+          // ignore
+        }
+      }
+      return response.data.data;
+    }
+    return response.data;
   },
 
   //

@@ -17,8 +17,8 @@ export const audioUploadService = {
     );
     const rawList: AudioUpload[] = Array.isArray(response)
       ? response
-      : response && typeof response === "object" && Array.isArray((response as { items?: AudioUpload[] }).items)
-      ? (response as { items: AudioUpload[] }).items
+      : response && typeof response === "object" && Array.isArray((response as unknown as { items?: AudioUpload[] }).items)
+      ? (response as unknown as { items: AudioUpload[] }).items
       : [];
 
     if (params?.meetingId) {

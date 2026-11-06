@@ -16,6 +16,39 @@ export function useVoiceSamples() {
   });
 }
 
+export function useMyVoiceProfiles() {
+  return useQuery({
+    queryKey: QUERY_KEYS.VOICE_SAMPLES_MY,
+    queryFn: () => voiceSampleService.getMyProfiles(),
+  });
+}
+
+export function useMyDefaultVoiceProfile() {
+  return useQuery({
+    queryKey: QUERY_KEYS.VOICE_SAMPLE_MY_DEFAULT,
+    queryFn: () => voiceSampleService.getMyDefault(),
+  });
+}
+
+export function useSetDefaultVoiceSample(options?: { onSuccess?: (data: VoiceSample) => void }) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string | number) => voiceSampleService.setDefault(id),
+    onSuccess: (data) => {
+      toast.success("Đã chọn hồ sơ giọng nói làm mặc định (Đang sử dụng)!");
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES_MY });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLE_MY_DEFAULT });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILES });
+      options?.onSuccess?.(data);
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || "Không thể đặt hồ sơ làm mặc định, vui lòng thử lại.");
+    },
+  });
+}
+
 export function useVoiceSampleDetail(id: string | number) {
   return useQuery({
     queryKey: QUERY_KEYS.VOICE_SAMPLE_DETAIL(id),
@@ -49,38 +82,22 @@ export function useUploadVoiceSample(options?: { onSuccess?: (data: VoiceSample)
       // 1. Tải lên bản ghi âm mẫu giọng nói mới
       const newProfile = await voiceSampleService.upload(data);
 
-      // 2. Chuyển trạng thái các profile cũ sang "deleted" bằng cách gọi API remove
-      const idsToDelete = [
-        ...(data.oldProfileIds || []),
-        ...(data.oldProfileId ? [data.oldProfileId] : []),
-      ];
-
-      if (idsToDelete.length > 0) {
-        const uniqueIds = Array.from(new Set(idsToDelete)).filter(
-          (id) => String(id) !== String(newProfile.id)
-        );
-
-        if (uniqueIds.length > 0) {
-          await Promise.allSettled(
-            uniqueIds.map((id) => voiceSampleService.remove(id))
-          );
+      // 2. Tự động đặt profile mới tạo làm profile mặc định (isDefault: true)
+      if (newProfile?.id) {
+        try {
+          await voiceSampleService.setDefault(newProfile.id);
+        } catch {
+          // Bỏ qua lỗi phụ nếu backend tự động set
         }
       }
 
-      return {
-        profile: newProfile,
-        hasReplacedOld: idsToDelete.length > 0,
-      };
+      return newProfile;
     },
-    onSuccess: ({ profile, hasReplacedOld }) => {
-      if (hasReplacedOld) {
-        toast.success(
-          "Tạo hồ sơ giọng nói mới thành công! Hồ sơ cũ đã được chuyển sang trạng thái Deleted."
-        );
-      } else {
-        toast.success("Tải lên bản ghi mẫu giọng nói thành công!");
-      }
+    onSuccess: (profile) => {
+      toast.success("Tải lên bản ghi mẫu giọng nói thành công và đã đặt làm mặc định!");
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES_MY });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLE_MY_DEFAULT });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILES });
       options?.onSuccess?.(profile);
     },
@@ -104,6 +121,8 @@ export function useUpdateVoiceSample(options?: { onSuccess?: (data: VoiceSample)
     onSuccess: (data, variables) => {
       toast.success("Cập nhật Profile giọng nói thành công!");
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES_MY });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLE_MY_DEFAULT });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILES });
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.VOICE_SAMPLE_DETAIL(variables.id),
@@ -128,11 +147,21 @@ export function useDeleteVoiceSample(options?: { onSuccess?: () => void }) {
         QUERY_KEYS.VOICE_SAMPLES,
         (oldData: VoiceSample[] | undefined) => {
           if (!oldData) return oldData;
-          return oldData.filter((sample) => sample.id !== id);
+          return oldData.filter((sample) => String(sample.id) !== String(id));
+        }
+      );
+
+      queryClient.setQueryData(
+        QUERY_KEYS.VOICE_SAMPLES_MY,
+        (oldData: VoiceSample[] | undefined) => {
+          if (!oldData) return oldData;
+          return oldData.filter((sample) => String(sample.id) !== String(id));
         }
       );
 
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES_MY });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLE_MY_DEFAULT });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILES });
       options?.onSuccess?.();
     },

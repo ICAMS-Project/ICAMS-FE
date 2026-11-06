@@ -23,7 +23,27 @@ export interface User {
   role: UserRoleData | RoleInfo | UserRole;
 }
 
-export type UserListResponse = User[];
+export interface UserPaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface GetUsersParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  role?: string;
+  status?: string;
+}
+
+export type UserListResponse = User[] & {
+  data?: User[];
+  meta?: UserPaginationMeta;
+};
 
 export interface UpdateUserDto {
   fullName?: string;

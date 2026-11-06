@@ -12,15 +12,26 @@ export interface StorageObject {
   createdAt?: string;
 }
 
+export interface VoiceSampleUser {
+  id?: string | number;
+  fullName?: string;
+  email?: string;
+  role?: any;
+  isActive?: string;
+  avatarUrl?: string;
+}
+
 export interface VoiceSample {
   id: string | number;
   durationSeconds?: number;
   sampleStatus: string;
+  isDefault?: boolean;
+  downloadUrl?: string;
   embedding?: string | null;
   storageObjectId?: string | number;
   storageObject?: StorageObject;
   userId?: string;
-  user?: CurrentUser;
+  user?: CurrentUser | VoiceSampleUser;
   // Compatibility with previous UI components
   speakerId?: number | string;
   speaker?: {
@@ -52,6 +63,27 @@ export interface UpdateProfileDto {
   sampleStatus?: string;
   storageObjectId?: string;
   userId?: string;
+}
+
+export interface MyVoiceProfileResponse {
+  id: string;
+  userId?: string;
+  fullName?: string;
+  email?: string;
+  phoneNumber?: string | null;
+  isActive?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  role?: {
+    id: string;
+    name: string;
+    isActive: string;
+  };
+  systemRole?: string;
+  defaultVoiceProfile?: VoiceSample | null;
+  voiceProfiles?: VoiceSample[];
+  profiles?: VoiceSample[];
+  totalVoiceProfiles?: number;
 }
 
 export interface UploadVoiceSampleDto {

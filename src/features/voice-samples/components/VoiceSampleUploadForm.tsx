@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,20 +16,17 @@ import {
   Square,
   RotateCcw,
   Radio,
-  AlertTriangle,
 } from "lucide-react";
 
 import { Label } from "@/shared/components/ui/label";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Badge } from "@/shared/components/ui/badge";
-import { ConfirmationModal } from "@/shared/components/common/ConfirmationModal";
 import { useUsers } from "@/features/users/hooks";
 import { useAuthStore } from "@/features/auth/store";
 import { useGetMeQuery } from "@/features/auth/hooks";
 import { useTranslation } from "@/shared/i18n";
 import { isCustomer, hasAdminAccess, getRoleDisplayName } from "@/shared/utils/role";
-import { useVoiceSamples } from "../hooks/useVoiceSamples";
 import type { UploadVoiceSampleDto } from "../types";
 
 const uploadSchema = z.object({
@@ -61,7 +58,7 @@ export function VoiceSampleUploadForm({
   onSubmit,
   isPending,
 }: VoiceSampleUploadFormProps) {
-  const { t, tr, isEnglish } = useTranslation();
+  const { t, tr } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Tab mode: "file" (Tải file từ máy) hoặc "record" (Ghi âm trực tiếp)
@@ -110,60 +107,6 @@ export function VoiceSampleUploadForm({
   });
 
   const selectedUserId = watch("userId");
-
-  // State xác nhận ghi đè profile cũ
-  const [showOverwriteModal, setShowOverwriteModal] = useState(false);
-  const [pendingUploadData, setPendingUploadData] = useState<UploadVoiceSampleDto | null>(null);
-
-  // Lấy danh sách Voice Profiles để kiểm tra account đã có profile chưa
-  const { data: allSamples } = useVoiceSamples();
-
-  // Xác định người dùng mục tiêu (Customer: currentUser, Admin: selectedUserId hoặc currentUser)
-  const targetUserId = isCustomerUser
-    ? (currentUser?.id ? String(currentUser.id) : "")
-    : (selectedUserId ? String(selectedUserId) : (currentUser?.id ? String(currentUser.id) : ""));
-
-  const targetUserObj = !isCustomerUser && selectedUserId
-    ? users?.find((u) => String(u.id) === String(selectedUserId))
-    : currentUser;
-
-  const targetEmail = targetUserObj?.email?.toLowerCase().trim() || "";
-
-  // Tìm các profile còn hoạt động của account này (sampleStatus != "deleted")
-  const existingActiveProfiles = useMemo(() => {
-    if (!allSamples || (!targetUserId && !targetEmail)) return [];
-
-    return allSamples.filter((sample) => {
-      // Bỏ qua các profile đã ở trạng thái deleted
-      if (sample.sampleStatus?.toLowerCase() === "deleted") return false;
-
-      const sUserId = sample.userId ? String(sample.userId).trim() : "";
-      const sObjUserId = sample.user?.id ? String(sample.user.id).trim() : "";
-      const sSpeakerId = sample.speakerId ? String(sample.speakerId).trim() : "";
-      const sSpeakerObjId = sample.speaker?.id ? String(sample.speaker?.id).trim() : "";
-      const sEmail = (sample.user?.email || sample.speaker?.email || "").toLowerCase().trim();
-
-      if (targetUserId) {
-        if (
-          sUserId === targetUserId ||
-          sObjUserId === targetUserId ||
-          sSpeakerId === targetUserId ||
-          sSpeakerObjId === targetUserId
-        ) {
-          return true;
-        }
-      }
-
-      if (targetEmail && sEmail === targetEmail) {
-        return true;
-      }
-
-      return false;
-    });
-  }, [allSamples, targetUserId, targetEmail]);
-
-  const existingProfile = existingActiveProfiles[0];
-  const hasExistingProfile = existingActiveProfiles.length > 0;
 
   // Quản lý audio preview URL
   useEffect(() => {
@@ -412,25 +355,9 @@ export function VoiceSampleUploadForm({
       userId: finalTargetUserId,
       file: selectedFile,
       sse: false,
-      oldProfileIds: existingActiveProfiles.map((p) => p.id),
-      oldProfileId: existingProfile?.id,
     };
 
-    // Nếu tài khoản đã có profile hoạt động, cảnh báo xác nhận trước khi tiếp tục
-    if (hasExistingProfile) {
-      setPendingUploadData(payload);
-      setShowOverwriteModal(true);
-      return;
-    }
-
     onSubmit(payload);
-  };
-
-  const handleConfirmOverwrite = () => {
-    if (pendingUploadData) {
-      setShowOverwriteModal(false);
-      onSubmit(pendingUploadData);
-    }
   };
 
   const activeUsers = (users || []).filter((u) => u.isActive === "active");
@@ -528,61 +455,6 @@ export function VoiceSampleUploadForm({
           </div>
         )}
       </div>
-
-      {/* ================= WARNING BANNER NẾU ACCOUNT ĐÃ CÓ PROFILE HOẠT ĐỘNG ================= */}
-      {hasExistingProfile && (
-        <div className="p-4 sm:p-5 rounded-3xl bg-amber-500/10 border-2 border-amber-500/30 text-amber-950 dark:text-amber-200 space-y-2.5 shadow-2xs animate-in fade-in slide-in-from-top-1 duration-200">
-          <div className="flex items-start gap-3">
-            <div className="size-9 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-              <AlertTriangle className="size-5" />
-            </div>
-            <div className="space-y-1.5 min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h4 className="font-bold text-sm text-amber-900 dark:text-amber-200">
-                  {tr("Lưu ý: Tài khoản đã có 1 hồ sơ giọng nói đang hoạt động", "Note: Account already has 1 active voice profile")}
-                </h4>
-                <Badge
-                  variant="outline"
-                  className="text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                >
-                  {tr("Giới hạn 1 hồ sơ / tài khoản", "Limit 1 profile / account")}
-                </Badge>
-              </div>
-              <p className="text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">
-                {tr(
-                  "Hệ thống quy định mỗi tài khoản chỉ duy trì 1 Voice Profile duy nhất. Khi tạo mới thành công, hồ sơ cũ sẽ tự động bị xóa và chuyển sang trạng thái Deleted.",
-                  "Each account can only maintain 1 active Voice Profile. When a new profile is created, the old profile will be automatically deleted and marked as Deleted."
-                )}
-              </p>
-
-              {/* Thông tin chi tiết hồ sơ cũ đang tồn tại */}
-              {existingProfile && (
-                <div className="mt-2.5 p-3 rounded-2xl bg-background/80 border border-amber-500/20 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="size-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
-                      <FileAudio className="size-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-foreground truncate max-w-[200px] sm:max-w-xs">
-                        {existingProfile.storageObject?.originalFileName || `${tr("Hồ sơ giọng", "Voice Profile")} #${existingProfile.id}`}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {tr("Thời lượng:", "Duration:")} {existingProfile.durationSeconds ? `${existingProfile.durationSeconds}s` : "-"} • {tr("Tạo ngày:", "Created:")} {new Date(existingProfile.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="text-amber-700 dark:text-amber-400 border-amber-500/30 bg-amber-500/10 text-[10px] font-semibold shrink-0"
-                  >
-                    {tr("Sẽ chuyển thành Deleted", "Will become Deleted")}
-                  </Badge>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ================= AUDIO INPUT METHOD TABS ================= */}
       <div className="space-y-3">
@@ -890,21 +762,12 @@ export function VoiceSampleUploadForm({
       <Button
         type="submit"
         disabled={isPending || isSubmitting || !selectedFile || isRecording}
-        className={`w-full h-11 rounded-2xl font-bold text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed ${
-          hasExistingProfile
-            ? "bg-amber-600 hover:bg-amber-700 text-white"
-            : "bg-blue-600 hover:bg-blue-700 text-white"
-        }`}
+        className="w-full h-11 rounded-2xl font-bold text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white"
       >
         {isPending || isSubmitting ? (
           <>
             <Loader2 className="size-4 animate-spin" />
             <span>{t("voiceProfiles.uploadAndProcess")}</span>
-          </>
-        ) : hasExistingProfile ? (
-          <>
-            <RotateCcw className="size-4" />
-            <span>{tr("Tải lên & Thay thế hồ sơ cũ", "Upload & Replace Old Profile")}</span>
           </>
         ) : (
           <>
@@ -913,29 +776,6 @@ export function VoiceSampleUploadForm({
           </>
         )}
       </Button>
-
-      {/* ================= MODAL CẢNH BÁO XÁC NHẬN XÓA PROFILE CŨ ================= */}
-      <ConfirmationModal
-        isOpen={showOverwriteModal}
-        variant="destructive"
-        title={tr("Xác nhận thay thế hồ sơ giọng nói", "Confirm Voice Profile Replacement")}
-        description={tr(
-          `Tài khoản này hiện đã có 1 hồ sơ giọng nói hoạt động (${
-            existingProfile?.storageObject?.originalFileName || `Mẫu giọng #${existingProfile?.id}`
-          }). Nếu bạn tiếp tục tạo mới, hồ sơ cũ sẽ tự động bị xóa và chuyển sang trạng thái Deleted để thay bằng hồ sơ mới. Bạn có chắc chắn muốn tiếp tục không?`,
-          `This account currently has 1 active voice profile (${
-            existingProfile?.storageObject?.originalFileName || `Voice Sample #${existingProfile?.id}`
-          }). If you continue, the old profile will be automatically deleted and replaced by the new profile. Are you sure you want to proceed?`
-        )}
-        confirmLabel={tr("Đồng ý & Thay thế", "Confirm & Replace")}
-        cancelLabel={tr("Hủy bỏ", "Cancel")}
-        onConfirm={handleConfirmOverwrite}
-        onCancel={() => {
-          setShowOverwriteModal(false);
-          setPendingUploadData(null);
-        }}
-        isPending={isPending || isSubmitting}
-      />
     </form>
   );
 }

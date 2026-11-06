@@ -21,9 +21,14 @@ export default function ManageWorkspaceList() {
   // Khi ở trang quản trị hệ thống (/admin/workspaces), gọi API GET /workspaces để lấy tất cả workspace
   const myWorkspacesQuery = useMyWorkspaces();
   const allWorkspacesQuery = useWorkspaces();
-  const { data: workspaces = [], isLoading, refetch, isFetching } = isAdminPath
-    ? allWorkspacesQuery
-    : myWorkspacesQuery;
+  const activeQuery = isAdminPath ? allWorkspacesQuery : myWorkspacesQuery;
+  const { isLoading, refetch, isFetching } = activeQuery;
+  const rawWorkspaces = activeQuery.data;
+  const workspaces: Workspace[] = Array.isArray(rawWorkspaces)
+    ? rawWorkspaces
+    : Array.isArray((rawWorkspaces as unknown as { data?: unknown })?.data)
+    ? ((rawWorkspaces as unknown as { data: Workspace[] }).data)
+    : [];
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
