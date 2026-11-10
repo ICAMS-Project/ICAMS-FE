@@ -219,6 +219,27 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       : !isUserSecretary && (isManager(effectiveRole) || isSystemAdmin(currentUserSystemRole));
   const canEditMinutes = isUserSecretary || isUserManager || !effectiveRole;
 
+  const meetingManagers = React.useMemo(() => {
+    const members = meetingUsersData?.meetingUsers || [];
+    const mgrList = members.filter((m: any) => isManager(m.meetingRole));
+    if (mgrList.length > 0) {
+      return mgrList.map((s: any) => ({
+        id: String(s.userId || s.user?.id),
+        fullName: s.user?.fullName,
+        email: s.user?.email,
+      }));
+    }
+    const nonSecList = members.filter((m: any) => !isSecretary(m.meetingRole));
+    if (nonSecList.length > 0) {
+      return nonSecList.map((m: any) => ({
+        id: String(m.userId || m.user?.id),
+        fullName: m.user?.fullName,
+        email: m.user?.email,
+      }));
+    }
+    return [];
+  }, [meetingUsersData]);
+
   const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
   const updateTranscriptMutation = useUpdateTranscript();
   const { data: allSegments, isLoading: isLoadingAllSegments } = useAudioSegments();
@@ -2483,6 +2504,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   <MeetingRevisionsCard
                     meetingRecordId={meetingId}
                     meetingTitle={meetingTitle}
+                    managers={meetingManagers}
                     canCreate={isUserSecretary || isUserManager}
                     onApproved={async () => {
                       setMinutes((prev) => ({

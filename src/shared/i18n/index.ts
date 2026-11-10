@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { SupportedLanguage, Translations } from "./types";
@@ -65,31 +66,37 @@ function getNestedValue(obj: unknown, path: string): string | undefined {
 export function useTranslation() {
   const { language, setLanguage, toggleLanguage } = useLanguageStore();
 
-  const t = (path: string, params?: Record<string, string | number>): string => {
-    const dict = dictionaries[language] || dictionaries.vi;
-    let translation = getNestedValue(dict, path);
+  const t = useCallback(
+    (path: string, params?: Record<string, string | number>): string => {
+      const dict = dictionaries[language] || dictionaries.vi;
+      let translation = getNestedValue(dict, path);
 
-    // Fallback sang tiếng Việt nếu ngôn ngữ hiện tại chưa có
-    if (!translation && language !== "vi") {
-      translation = getNestedValue(dictionaries.vi, path);
-    }
+      // Fallback sang tiếng Việt nếu ngôn ngữ hiện tại chưa có
+      if (!translation && language !== "vi") {
+        translation = getNestedValue(dictionaries.vi, path);
+      }
 
-    if (!translation) {
-      return path;
-    }
+      if (!translation) {
+        return path;
+      }
 
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        translation = translation!.replace(new RegExp(`\\{${key}\\}`, "g"), String(value));
-      });
-    }
+      if (params) {
+        Object.entries(params).forEach(([key, value]) => {
+          translation = translation!.replace(new RegExp(`\\{${key}\\}`, "g"), String(value));
+        });
+      }
 
-    return translation;
-  };
+      return translation;
+    },
+    [language]
+  );
 
-  const tr = (viText: string, enText: string): string => {
-    return language === "en" ? enText : viText;
-  };
+  const tr = useCallback(
+    (viText: string, enText: string): string => {
+      return language === "en" ? enText : viText;
+    },
+    [language]
+  );
 
   return {
     t,

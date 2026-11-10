@@ -112,14 +112,14 @@ export function CreateRevisionModal({
         setSelectedManagerId(availableManagers[0].id);
       }
     }
-  }, [open, initialMeetingId, defaultManagerId, defaultSecretaryId, availableManagers]);
+  }, [open, initialMeetingId, defaultManagerId, defaultSecretaryId]);
 
   // Auto-pick first manager if selection is empty and list is available
   useEffect(() => {
-    if (!selectedManagerId && availableManagers.length > 0) {
+    if (open && !selectedManagerId && availableManagers.length > 0) {
       setSelectedManagerId(availableManagers[0].id);
     }
-  }, [selectedManagerId, availableManagers]);
+  }, [open, selectedManagerId, availableManagers]);
 
   const createMutation = useCreateRequestRevision({
     onSuccess: (created) => {
