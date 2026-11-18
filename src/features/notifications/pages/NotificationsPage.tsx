@@ -100,7 +100,7 @@ export default function NotificationsPage() {
   const readCount = Math.max(0, total - unreadCount);
 
   return (
-    <div className="flex-1 space-y-6 p-6 lg:p-8 max-w-5xl mx-auto">
+    <div className="w-full flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-5">
         <div className="flex items-center gap-3">

@@ -2,8 +2,11 @@ import { Mic } from "lucide-react";
 import { RegisterForm } from "../components/RegisterForm";
 import { AuthVisualCardRegister } from "../components/AuthVisualCardRegister";
 import { AuthBackground } from "../components/AuthBackground";
+import { useTranslation } from "@/shared/i18n";
 
 export default function RegisterPage() {
+  const { tr } = useTranslation();
+
   return (
     <div
       className="
@@ -105,17 +108,19 @@ export default function RegisterPage() {
                   xl:text-[36px]
                 "
               >
-                Bắt đầu cuộc họp,
+                {tr("Bắt đầu cuộc họp,", "Start meetings,")}
                 <br />
                 <span className="text-primary">
-                  quản lý thông minh hơn.
+                  {tr("quản lý thông minh hơn.", "manage smarter.")}
                 </span>
               </h1>
             </div>
 
             <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Tạo tài khoản để trải nghiệm trợ lý AI thông minh cho mọi cuộc họp,
-              ghi âm và biên bản của bạn.
+              {tr(
+                "Tạo tài khoản để trải nghiệm trợ lý AI thông minh cho mọi cuộc họp, ghi âm và biên bản của bạn.",
+                "Create an account to experience an intelligent AI assistant for all your meetings, recordings, and minutes."
+              )}
             </p>
           </div>
 
@@ -149,7 +154,7 @@ export default function RegisterPage() {
                   sm:text-2xl
                 "
               >
-                Tạo tài khoản
+                {tr("Tạo tài khoản", "Create an account")}
               </h2>
 
               <p
@@ -160,7 +165,10 @@ export default function RegisterPage() {
                   text-muted-foreground
                 "
               >
-                Chỉ mất một phút để thiết lập không gian làm việc của bạn.
+                {tr(
+                  "Chỉ mất một phút để thiết lập không gian làm việc của bạn.",
+                  "It only takes a minute to set up your workspace."
+                )}
               </p>
             </div>
 

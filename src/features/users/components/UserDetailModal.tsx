@@ -269,8 +269,8 @@ export function UserDetailModal({
                     membership.workspaceRole === "Mana" ||
                     membership.workspaceRole === "admin" ||
                     membership.workspaceRole === "owner"
-                      ? tr("Quản lí (Manager)", "Manager")
-                      : tr("Thành viên (Member)", "Member");
+                      ? tr("Quản lý", "Manager")
+                      : tr("Thành viên", "Member");
 
                   return (
                     <div

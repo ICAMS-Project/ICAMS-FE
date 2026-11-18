@@ -23,7 +23,11 @@ export function getTicketSocket(tokenOverride?: string): Socket {
   const token = tokenOverride || useAuthStore.getState().access_token;
 
   if (socketInstance) {
-    if (token && socketInstance.auth && (socketInstance.auth as any).token !== token) {
+    if (
+      token &&
+      socketInstance.auth &&
+      (socketInstance.auth as { token?: string }).token !== token
+    ) {
       // Token đã thay đổi, cập nhật auth và reconnect
       socketInstance.auth = { token, authorization: `Bearer ${token}` };
       if (socketInstance.connected) {
@@ -51,11 +55,11 @@ export function getTicketSocket(tokenOverride?: string): Socket {
     // Socket kết nối thành công tới server
   });
 
-  socketInstance.on("connect_error", (_err) => {
+  socketInstance.on("connect_error", () => {
     // Connection error
   });
 
-  socketInstance.on("disconnect", (_reason) => {
+  socketInstance.on("disconnect", () => {
     // Disconnected
   });
 
@@ -91,7 +95,7 @@ export const ticketSocketEmitter = {
   // 1. Vào phòng chat & tải lại toàn bộ lịch sử (socket.emit("join_room"))
   joinRoom(
     ticketRoomId: string,
-    onAck?: (ack: { status?: string; ticketRoomId?: string; roomStatus?: string; history_chat?: TicketMessage[]; messages?: TicketMessage[]; [key: string]: any }) => void
+    onAck?: (ack: { status?: string; ticketRoomId?: string; roomStatus?: string; history_chat?: TicketMessage[]; messages?: TicketMessage[]; [key: string]: unknown }) => void
   ) {
     const socket = getTicketSocket();
     if (onAck) {
@@ -157,7 +161,7 @@ export interface TicketSocketListeners {
   onUserLeft?: (data: UserPresenceEvent) => void;
   onUserTyping?: (data: UserTypingEvent) => void;
   onMessagesRead?: (data: MessagesReadEvent) => void;
-  onNewTicketRoom?: (data: NewTicketRoomEvent | any) => void;
+  onNewTicketRoom?: (data: NewTicketRoomEvent | Record<string, unknown>) => void;
   onNewTicketMessage?: (data: NewTicketMessageEvent) => void;
   onTicketStatusChanged?: (data: TicketStatusChangedEvent) => void;
   onNewNotification?: (notification: RealtimeNotification) => void;

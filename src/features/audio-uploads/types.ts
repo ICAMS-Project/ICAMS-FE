@@ -21,7 +21,25 @@ export interface AudioUpload {
   meetingId?: string;
 }
 
-export type AudioUploadListResponse = AudioUpload[];
+export interface AudioUploadPaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface GetAudioUploadsParams {
+  meetingId?: string;
+  id?: string;
+  page?: number;
+  limit?: number;
+}
+
+export type AudioUploadListResponse = AudioUpload[] & {
+  meta?: AudioUploadPaginationMeta;
+};
 
 export interface UploadAudioMeetingDto {
   file: File;

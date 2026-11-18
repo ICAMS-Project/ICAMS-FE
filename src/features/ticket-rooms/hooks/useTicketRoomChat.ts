@@ -28,10 +28,11 @@ export function useTicketRoomChat({
 }: UseTicketRoomChatOptions) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
-  const currentUserId = currentUser?.id || useAuthStore((state) => state.userId);
+  const storedUserId = useAuthStore((state) => state.userId);
+  const currentUserId = currentUser?.id || storedUserId;
 
   const checkIsMe = useCallback(
-    (msg: TicketMessage | any) => {
+    (msg: TicketMessage | null | undefined) => {
       if (!msg) return false;
       const senderObj = msg.sender;
       const senderId = senderObj?.id || msg.senderId;
@@ -52,7 +53,7 @@ export function useTicketRoomChat({
       }
       return false;
     },
-    [currentUserId, currentUser?.id, currentUser?.email]
+    [currentUserId, currentUser]
   );
 
   const [messages, setMessages] = useState<TicketMessage[]>([]);
@@ -72,19 +73,27 @@ export function useTicketRoomChat({
     onStatusChangedRef.current = onStatusChanged;
   }, [onStatusChanged]);
 
-  // 1. Join room, listen to socket events, and fallback REST API if needed
-  useEffect(() => {
+  const [prevTicketRoomId, setPrevTicketRoomId] = useState(ticketRoomId);
+  if (ticketRoomId !== prevTicketRoomId) {
+    setPrevTicketRoomId(ticketRoomId);
     if (!ticketRoomId) {
       setMessages([]);
       setIsLoadingHistory(false);
+    } else {
+      setIsLoadingHistory(true);
+      setPage(1);
+      setHasMore(true);
+    }
+  }
+
+  // 1. Join room, listen to socket events, and fallback REST API if needed
+  useEffect(() => {
+    if (!ticketRoomId) {
       lastMarkedReadRoomIdRef.current = null;
       return;
     }
 
     const socket = getTicketSocket();
-    setIsLoadingHistory(true);
-    setPage(1);
-    setHasMore(true);
 
     // Vào phòng qua socket.emit("join_room") kèm ack theo FE_CHAT_NOTIFICATION_GUIDE.md
     ticketSocketEmitter.joinRoom(ticketRoomId, (ack) => {
@@ -126,7 +135,11 @@ export function useTicketRoomChat({
     }
 
     // Lắng nghe history_chat (FE_CHAT_NOTIFICATION_GUIDE.md Section 4.2 ①)
-    const handleHistoryChat = (data: any) => {
+    const handleHistoryChat = (
+      data:
+        | TicketMessage[]
+        | { ticketRoomId?: string; history_chat?: TicketMessage[]; messages?: TicketMessage[] }
+    ) => {
       setIsLoadingHistory(false);
       clearTimeout(fallbackTimer);
       if (Array.isArray(data)) {
@@ -223,7 +236,7 @@ export function useTicketRoomChat({
       if (data?.ticketRoomId === ticketRoomId) {
         // data.readBy là userId của người vừa đọc tin nhắn
         // Nếu chính mình là người vừa gọi mark_read, KHÔNG đánh dấu tin nhắn của mình là đã xem bởi đối phương
-        const readById = data.readBy || (data as any)?.userId;
+        const readById = data.readBy || (data as MessagesReadEvent & { userId?: string })?.userId;
         const isReadByMe =
           Boolean(readById) &&
           (String(readById) === String(currentUserId) ||

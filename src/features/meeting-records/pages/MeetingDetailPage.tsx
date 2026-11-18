@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useParams, useNavigate, useLocation, useSearchParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, UserPlus } from "lucide-react";
@@ -20,8 +20,15 @@ import { useMeetingRecordDetail, useMeetingRecordUsers } from "../hooks";
 import { useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { audioUploadService } from "@/features/audio-uploads/services";
 import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
+import { useAudioSegmentsByUpload } from "@/features/audio-segments/hooks/useAudioSegments";
+import { useTranscripts } from "@/features/transcripts/hooks/useTranscripts";
 import { useAuthStore } from "@/features/auth/store";
-import { isSecretary, isManager, isSystemAdmin } from "@/shared/utils/role";
+import {
+  isSecretary,
+  isManager,
+  isSystemAdmin,
+  getMeetingRoleDisplayName,
+} from "@/shared/utils/role";
 import { getMeetingAudioInfo } from "../utils/audio";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
 import {
@@ -33,13 +40,18 @@ import { toast } from "sonner";
 
 const PRIORITY_MAP: Record<string, number> = {
   manager: 1,
+  host: 1,
+  "người chủ trì": 1,
   secretary: 2,
+  "thư ký": 2,
   participant: 3,
+  "người tham gia": 3,
 };
 
 const getParticipantsList = (
   workspaceData: unknown,
-  meetingMembers: { userId: string; meetingRole?: string | null; user?: { fullName?: string; email?: string; profilePicture?: string; avatar?: string } }[]
+  meetingMembers: { userId: string; meetingRole?: string | null; user?: { fullName?: string; email?: string; profilePicture?: string; avatar?: string } }[],
+  isEnglish: boolean
 ): ParticipantItem[] => {
   const ws = workspaceData as { workspaceUsers?: { userId: string; workspaceRole: string; user?: { fullName?: string; email?: string; profilePicture?: string; avatar?: string } }[] } | undefined;
   const wsUsers = ws?.workspaceUsers || [];
@@ -49,42 +61,50 @@ const getParticipantsList = (
     meetingMemberMap.set(mu.userId, mu);
   });
 
-  const getRole = (userId: string, wsRole: string) => {
+  const getRole = (userId: string) => {
     const assigned = meetingMemberMap.get(userId);
     if (assigned?.meetingRole) {
-      return assigned.meetingRole;
+      return getMeetingRoleDisplayName(assigned.meetingRole, isEnglish);
     }
-    if (wsRole === "Mana" || wsRole === "admin") {
-      return "Quản lí (Manager)";
-    }
-    return "Thành viên";
+    return getMeetingRoleDisplayName("Participant", isEnglish);
   };
+
+  const wsUserMap = new Map<string, (typeof wsUsers)[0]>();
+  wsUsers.forEach((wu) => {
+    wsUserMap.set(String(wu.userId), wu);
+  });
 
   let list: ParticipantItem[];
 
-  if (wsUsers.length > 0) {
-    list = wsUsers.map((wu) => {
-      const userObj = wu.user;
-      const name = userObj?.fullName || userObj?.email || "Thành viên";
-      const roleLabel = getRole(wu.userId, wu.workspaceRole);
+  if (meetingMembers.length > 0) {
+    list = meetingMembers.map((mu) => {
+      const userObj = mu.user || wsUserMap.get(String(mu.userId))?.user;
+      const name =
+        userObj?.fullName ||
+        userObj?.email ||
+        (isEnglish ? "Participant" : "Người tham gia");
 
       return {
-        id: wu.userId,
+        id: mu.userId,
         name,
-        role: roleLabel,
+        role: getMeetingRoleDisplayName(mu.meetingRole || "Participant", isEnglish),
         email: userObj?.email,
         avatarUrl: userObj?.profilePicture || userObj?.avatar,
       };
     });
   } else {
-    list = meetingMembers.map((mu) => {
-      const userObj = mu.user;
-      const name = userObj?.fullName || userObj?.email || "Thành viên";
+    list = wsUsers.map((wu) => {
+      const userObj = wu.user;
+      const name =
+        userObj?.fullName ||
+        userObj?.email ||
+        (isEnglish ? "Participant" : "Người tham gia");
+      const roleLabel = getRole(wu.userId);
 
       return {
-        id: mu.userId,
+        id: wu.userId,
         name,
-        role: mu.meetingRole || "Participant",
+        role: roleLabel,
         email: userObj?.email,
         avatarUrl: userObj?.profilePicture || userObj?.avatar,
       };
@@ -99,7 +119,7 @@ const getParticipantsList = (
 };
 
 export default function MeetingDetailPage() {
-  const { tr } = useTranslation();
+  const { tr, isEnglish } = useTranslation();
   const { meetingId, id, workspaceId } = useParams<{
     meetingId?: string;
     id?: string;
@@ -121,14 +141,16 @@ export default function MeetingDetailPage() {
     return 1;
   });
 
-  useEffect(() => {
-    const tab = searchParams.get("tab");
-    if (tab === "minutes" || tab === "revisions" || tab === "transcripts") {
+  const tabParam = searchParams.get("tab");
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
+    if (tabParam === "minutes" || tabParam === "revisions" || tabParam === "transcripts") {
       setCurrentStep(3);
-    } else if (tab === "audio") {
+    } else if (tabParam === "audio") {
       setCurrentStep(1);
     }
-  }, [searchParams]);
+  }
   const [isAiComplete, setIsAiComplete] = useState(false);
   const [isManageUsersOpen, setIsManageUsersOpen] = useState(false);
 
@@ -141,8 +163,8 @@ export default function MeetingDetailPage() {
     useMeetingRecordDetail(currentMeetingId);
   const { data: meetingUsersData } = useMeetingRecordUsers(currentMeetingId);
   const { data: voiceSamples } = useVoiceSamples();
-  const { data: allMeetingMinutes } = useMeetingMinutes();
-  const { data: myMeetingMinutes } = useMyMeetingMinutes();
+  const { data: allMeetingMinutes, isLoading: isLoadingAllMinutes } = useMeetingMinutes();
+  const { data: myMeetingMinutes, isLoading: isLoadingMyMinutes } = useMyMeetingMinutes();
   const { data: meetingUploads } = useAudioUploadsByMeeting(currentMeetingId);
 
   // Extract structured audio info from meetingDetail (presigned audioUrl, storage, etc.)
@@ -207,7 +229,6 @@ export default function MeetingDetailPage() {
   const isUserManager =
     !isUserSecretary &&
     (isManager(currentUserMeetingRole) ||
-      (meetingDetail?.creatorId && String(meetingDetail.creatorId) === String(currentUserId)) ||
       isSystemAdmin(currentUserSystemRole));
   const canUpload = isUserSecretary || isSystemAdmin(currentUserSystemRole);
 
@@ -233,8 +254,8 @@ export default function MeetingDetailPage() {
 
   // Extract participants: STRICTLY from current workspace, with meeting role if assigned!
   const participants: ParticipantItem[] = useMemo(() => {
-    return getParticipantsList(workspaceData, meetingMembers);
-  }, [workspaceData, meetingMembers]);
+    return getParticipantsList(workspaceData, meetingMembers, isEnglish);
+  }, [workspaceData, meetingMembers, isEnglish]);
 
   // Audio Upload & AI Analysis State
   const [isAudioUploaded, setIsAudioUploaded] = useState(false);
@@ -260,6 +281,10 @@ export default function MeetingDetailPage() {
     }
     return "";
   }, [audioUploadId, latestMeetingUpload, audioInfo.latestUploadId, meetingDetail]);
+
+  const { data: audioSegmentsData, isLoading: isLoadingSegments } =
+    useAudioSegmentsByUpload(activeAudioUploadId);
+  const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
 
   const combinedMeetingMinutes = useMemo(() => {
     const map = new Map<string, NonNullable<typeof allMeetingMinutes>[number]>();
@@ -291,6 +316,61 @@ export default function MeetingDetailPage() {
     }
     return set;
   }, [activeAudioUploadId, meetingUploads, audioInfo.allUploads]);
+
+  const segmentIdSet = useMemo(() => {
+    const set = new Set<string>();
+    if (Array.isArray(audioSegmentsData)) {
+      audioSegmentsData.forEach((s) => {
+        if (s?.id) set.add(String(s.id).trim().toLowerCase());
+      });
+    }
+    return set;
+  }, [audioSegmentsData]);
+
+  const hasTranscriptContent = useMemo(() => {
+    if (!Array.isArray(apiTranscripts) || apiTranscripts.length === 0) {
+      return false;
+    }
+    const targetUploadId = String(activeAudioUploadId || "").trim().toLowerCase();
+    if (!targetUploadId && validMeetingUploadIds.size === 0 && segmentIdSet.size === 0) {
+      return false;
+    }
+
+    return apiTranscripts.some((t) => {
+      const tRec = t as unknown as Record<string, unknown>;
+      const tAudioUpload = t.audioUpload as { id?: string | number } | undefined;
+      const tAudioSeg = (t.audioSegment || tRec.segment) as
+        | { id?: string | number; audioUploadId?: string | number; audio_upload_id?: string | number }
+        | undefined;
+
+      const tUploadId = String(
+        t.audioUploadId ||
+          tRec.audio_upload_id ||
+          tAudioUpload?.id ||
+          tAudioSeg?.audioUploadId ||
+          tAudioSeg?.audio_upload_id ||
+          ""
+      )
+        .trim()
+        .toLowerCase();
+
+      const segId = String(
+        t.audioSegmentId || tRec.audio_segment_id || tAudioSeg?.id || ""
+      )
+        .trim()
+        .toLowerCase();
+
+      if (targetUploadId) {
+        if (tUploadId) return tUploadId === targetUploadId;
+        if (segId && segmentIdSet.has(segId)) return true;
+        return false;
+      }
+
+      if (tUploadId && validMeetingUploadIds.has(tUploadId)) return true;
+      if (segId && segmentIdSet.has(segId)) return true;
+      return false;
+    });
+  }, [apiTranscripts, activeAudioUploadId, validMeetingUploadIds, segmentIdSet]);
 
   const hasMeetingMinutesForThisMeeting = useMemo(() => {
     if (combinedMeetingMinutes.length === 0) return false;
@@ -336,9 +416,37 @@ export default function MeetingDetailPage() {
   const isStep1Done = Boolean(isAudioUploaded || audioInfo.hasAudio);
   const isStep2Done = Boolean(
     isAiComplete ||
-    hasMeetingMinutesForThisMeeting ||
-    currentStep >= 3
+    hasTranscriptContent ||
+    hasMeetingMinutesForThisMeeting
   );
+  const isStep3Done = Boolean(
+    isStep1Done && hasTranscriptContent && hasMeetingMinutesForThisMeeting
+  );
+
+  // Tự động xác định bước hiện tại khi vào cuộc họp (nếu không có ?tab= chỉ định)
+  const [resolvedStepMeetingId, setResolvedStepMeetingId] = useState<string | null>(null);
+  const isInitialStepDataReady =
+    !isLoadingMeeting &&
+    !isLoadingAllMinutes &&
+    !isLoadingMyMinutes &&
+    !isLoadingTranscripts &&
+    (!activeAudioUploadId || !isLoadingSegments);
+
+  if (
+    currentMeetingId &&
+    !tabParam &&
+    resolvedStepMeetingId !== currentMeetingId &&
+    isInitialStepDataReady
+  ) {
+    setResolvedStepMeetingId(currentMeetingId);
+    if (hasMeetingMinutesForThisMeeting && isStep1Done) {
+      setCurrentStep(3);
+    } else if (hasTranscriptContent) {
+      setCurrentStep(2);
+    } else {
+      setCurrentStep(1);
+    }
+  }
 
   const startAnalysis = () => {
     if (!canUpload) {
@@ -580,7 +688,7 @@ export default function MeetingDetailPage() {
   const isLoading = isLoadingMeeting && !meetingDetail;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto animate-in fade-in duration-200">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/70">
         <div className="space-y-1">
@@ -611,12 +719,15 @@ export default function MeetingDetailPage() {
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border ${
                 isUserSecretary
                   ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
-                  : currentUserMeetingRole.toLowerCase() === "manager"
+                  : isManager(currentUserMeetingRole)
                   ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
                   : "bg-muted text-muted-foreground border-border"
               }`}
             >
-              <span>{tr("Vai trò:", "Role:")} {currentUserMeetingRole}</span>
+              <span>
+                {tr("Vai trò:", "Role:")}{" "}
+                {getMeetingRoleDisplayName(currentUserMeetingRole, isEnglish)}
+              </span>
               {isUserSecretary && <span>{tr("(Được quyền Up)", "(Can Upload)")}</span>}
             </span>
           ) : (
@@ -653,6 +764,7 @@ export default function MeetingDetailPage() {
         onStepChange={handleStepChange}
         isAudioUploaded={isStep1Done}
         isAiComplete={isStep2Done}
+        isMinutesComplete={isStep3Done}
       />
 
       {/* Loading state for initial meeting record fetch */}
@@ -694,7 +806,7 @@ export default function MeetingDetailPage() {
           audioUploadId={activeAudioUploadId}
           onBackToStep1={() => setCurrentStep(1)}
           isInitialComplete={isStep2Done}
-          autoStart={!isStep2Done}
+          autoStart={false}
           onAnalysisComplete={() => {
             setIsAiComplete(true);
           }}

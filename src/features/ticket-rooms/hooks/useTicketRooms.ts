@@ -40,10 +40,11 @@ export function useCreateTicketRoom(options?: {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
       options?.onSuccess?.(result);
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Mở phòng hỗ trợ thất bại, vui lòng thử lại.";
       toast.error(message);
     },
@@ -66,10 +67,11 @@ export function useAssignTicketRoom(options?: {
       });
       options?.onSuccess?.(result);
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Phân công hỗ trợ thất bại, vui lòng thử lại.";
       toast.error(message);
     },
@@ -97,10 +99,11 @@ export function useUpdateTicketRoomStatus(options?: {
       });
       options?.onSuccess?.(result);
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Cập nhật trạng thái thất bại, vui lòng thử lại.";
       toast.error(message);
     },
@@ -137,10 +140,11 @@ export function useSendTicketMessageFallback(options?: {
       });
       options?.onSuccess?.();
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Gửi tin nhắn thất bại, vui lòng thử lại.";
       toast.error(message);
     },

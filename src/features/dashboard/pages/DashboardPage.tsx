@@ -13,9 +13,14 @@ import {
   Headphones,
   Bell,
   ChevronRight,
+  ChevronLeft,
   Edit3,
   RefreshCw,
   Plus,
+  Search,
+  FileCheck2,
+  FileClock,
+  ArrowUpRight,
 } from "lucide-react";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useAuthStore } from "@/features/auth/store";
@@ -24,9 +29,91 @@ import { useMyWorkspaces } from "@/features/workspaces/hooks";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
 import { useTicketRooms } from "@/features/ticket-rooms/hooks";
 import { useNotifications } from "@/features/notifications/hooks";
+import { useMeetingRecords } from "@/features/meeting-records/hooks/useMeetingRecords";
+import type { MeetingRecord, MeetingRecordUser } from "@/features/meeting-records/types";
+import { useMyMeetingMinutes } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
+import type { MeetingMinute } from "@/features/meeting-minutes/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n";
+import { getRoleDisplayName } from "@/shared/utils/role";
+
+type MeetingStatusFilter = "all" | "active" | "inactive";
+
+const MEETINGS_PAGE_SIZE = 5;
+
+const isApprovedMinuteStatus = (status?: string): boolean => {
+  const normalized = (status || "").trim().toLowerCase();
+  return (
+    normalized === "approved" ||
+    normalized === "completed" ||
+    normalized === "published" ||
+    normalized === "finalized"
+  );
+};
+
+const isPendingMinuteStatus = (status?: string): boolean => {
+  const normalized = (status || "").trim().toLowerCase();
+  return (
+    !normalized ||
+    normalized === "pending" ||
+    normalized === "pending_approval" ||
+    normalized === "draft" ||
+    normalized === "in_review" ||
+    normalized === "waiting"
+  );
+};
+
+const getMeetingMemberName = (member?: MeetingRecordUser): string => {
+  if (!member?.user) return "";
+  return member.user.fullName || member.user.email || "";
+};
+
+const getMeetingParticipantsSummary = (
+  meeting: MeetingRecord,
+  tr: (vi: string, en: string) => string
+): { host: string; secretary: string } => {
+  const members =
+    meeting.meetingUsers || meeting.meetingRecordUsers || meeting.users || [];
+
+  const hostMember = members.find((m) => {
+    const role = (m.meetingRole || "").toLowerCase();
+    return role === "host" || role === "manager" || role === "chair";
+  });
+
+  const secretaryMember = members.find((m) => {
+    const role = (m.meetingRole || "").toLowerCase();
+    return role === "secretary" || role === "note_taker";
+  });
+
+  const hostName =
+    getMeetingMemberName(hostMember) ||
+    meeting.creator?.fullName ||
+    meeting.creator?.email ||
+    tr("Chưa gán", "Unassigned");
+
+  const secretaryName =
+    getMeetingMemberName(secretaryMember) || tr("Chưa có thư ký", "No secretary");
+
+  return { host: hostName, secretary: secretaryName };
+};
+
+const getMeetingLink = (meeting: MeetingRecord): string =>
+  meeting.workspaceId
+    ? `/workspaces/${meeting.workspaceId}/meetings/${meeting.id}`
+    : `/meetings/${meeting.id}`;
+
+const getMinuteMeetingLink = (minute: MeetingMinute): string => {
+  const meetingId = minute.meetingId || minute.meeting?.id;
+  const workspaceId = minute.meeting?.workspaceId;
+  if (workspaceId && meetingId) {
+    return `/workspaces/${workspaceId}/meetings/${meetingId}?tab=minutes`;
+  }
+  if (meetingId) {
+    return `/meetings/${meetingId}?tab=minutes`;
+  }
+  return "/workspaces";
+};
 
 export default function DashboardPage() {
   const { tr, isEnglish } = useTranslation();
@@ -47,6 +134,20 @@ export default function DashboardPage() {
   } = useMyWorkspaces();
 
   const {
+    data: allMeetings = [],
+    isLoading: isLoadingMeetings,
+    refetch: refetchMeetings,
+    isFetching: isFetchingMeetings,
+  } = useMeetingRecords();
+
+  const {
+    data: myMinutes = [],
+    isLoading: isLoadingMinutes,
+    refetch: refetchMinutes,
+    isFetching: isFetchingMinutes,
+  } = useMyMeetingMinutes();
+
+  const {
     data: allVoiceSamples = [],
     isLoading: isLoadingVoice,
     refetch: refetchVoice,
@@ -61,18 +162,23 @@ export default function DashboardPage() {
   const {
     notifications,
     unreadCount,
-    total: totalNotifications,
     isLoading: isLoadingNotifications,
     refetch: refetchNotifications,
-  } = useNotifications({ page: 1, limit: 5 });
+  } = useNotifications({ page: 1, limit: 6 });
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [meetingSearch, setMeetingSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<MeetingStatusFilter>("all");
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const isRefreshing = isFetchingMe || isFetchingWorkspaces;
+  const isRefreshing =
+    isFetchingMe || isFetchingWorkspaces || isFetchingMeetings || isFetchingMinutes;
 
   const handleRefreshAll = () => {
     refetchMe();
     refetchWorkspaces();
+    refetchMeetings();
+    refetchMinutes();
     refetchVoice();
     refetchTickets();
     refetchNotifications();
@@ -137,10 +243,79 @@ export default function DashboardPage() {
       });
   }, [allVoiceSamples, currentUser]);
 
-  const roleName =
-    typeof currentUser?.role === "object"
-      ? currentUser.role.name
-      : currentUser?.role || tr("Thành viên", "Member");
+  // Lọc các cuộc họp thuộc workspace của user và sắp xếp mới nhất lên đầu
+  const userMeetings = useMemo(() => {
+    if (!Array.isArray(allMeetings)) return [];
+    const myWorkspaceIds = new Set(myWorkspaces.map((w) => String(w.id)));
+    const filtered =
+      myWorkspaceIds.size > 0
+        ? allMeetings.filter(
+            (m) => !m.workspaceId || myWorkspaceIds.has(String(m.workspaceId))
+          )
+        : allMeetings;
+
+    return [...filtered].sort((a, b) => {
+      const timeA = new Date(a.scheduledStart || a.createdAt || 0).getTime();
+      const timeB = new Date(b.scheduledStart || b.createdAt || 0).getTime();
+      return timeB - timeA;
+    });
+  }, [allMeetings, myWorkspaces]);
+
+  const activeMeetingsCount = useMemo(
+    () => userMeetings.filter((m) => (m.status || "").toLowerCase() === "active").length,
+    [userMeetings]
+  );
+
+  const inactiveMeetingsCount = useMemo(
+    () => userMeetings.filter((m) => (m.status || "").toLowerCase() !== "active").length,
+    [userMeetings]
+  );
+
+  const filteredMeetings = useMemo(() => {
+    const query = meetingSearch.trim().toLowerCase();
+    return userMeetings.filter((meeting) => {
+      const isActive = (meeting.status || "").toLowerCase() === "active";
+      if (statusFilter === "active" && !isActive) return false;
+      if (statusFilter === "inactive" && isActive) return false;
+
+      if (!query) return true;
+      const titleMatch = (meeting.title || "").toLowerCase().includes(query);
+      const workspaceMatch = (meeting.workspace?.name || "").toLowerCase().includes(query);
+      const descMatch = (meeting.description || "").toLowerCase().includes(query);
+      return titleMatch || workspaceMatch || descMatch;
+    });
+  }, [userMeetings, meetingSearch, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredMeetings.length / MEETINGS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedMeetings = useMemo(() => {
+    const start = (safePage - 1) * MEETINGS_PAGE_SIZE;
+    return filteredMeetings.slice(start, start + MEETINGS_PAGE_SIZE);
+  }, [filteredMeetings, safePage]);
+
+  const pendingMinutes = useMemo(
+    () =>
+      Array.isArray(myMinutes)
+        ? myMinutes.filter((m) => isPendingMinuteStatus(m.status))
+        : [],
+    [myMinutes]
+  );
+
+  const approvedMinutes = useMemo(
+    () =>
+      Array.isArray(myMinutes)
+        ? myMinutes.filter((m) => isApprovedMinuteStatus(m.status))
+        : [],
+    [myMinutes]
+  );
+
+  const totalMinutesCount = Array.isArray(myMinutes) ? myMinutes.length : 0;
+  const approvedPercent =
+    totalMinutesCount > 0 ? Math.round((approvedMinutes.length / totalMinutesCount) * 100) : 0;
+
+  const topPendingMinute = pendingMinutes[0];
+
+  const roleName = getRoleDisplayName(currentUser?.role || "customer", isEnglish);
 
   const initials = currentUser?.fullName
     ? currentUser.fullName
@@ -169,19 +344,50 @@ export default function DashboardPage() {
     }
   };
 
+  const formatShortTime = (dateString?: string) => {
+    if (!dateString) return "--:--";
+    try {
+      return new Date(dateString).toLocaleTimeString(isEnglish ? "en-GB" : "vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return "--:--";
+    }
+  };
+
+  const formatShortDate = (dateString?: string) => {
+    if (!dateString) return tr("Chưa rõ", "Unknown");
+    try {
+      return new Date(dateString).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+    } catch {
+      return dateString;
+    }
+  };
+
   const activeWorkspacesCount = myWorkspaces.filter((w) => w.isActive === "active").length;
+  const primaryWorkspace = myWorkspaces[0];
+
+  const handleFilterChange = (nextFilter: MeetingStatusFilter) => {
+    setStatusFilter(nextFilter);
+    setCurrentPage(1);
+  };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto animate-in fade-in duration-300">
-      {/* ================= HERO WELCOME & ACCOUNT HEADER ================= */}
-      <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-gradient-to-r from-card via-card to-primary/5 p-6 sm:p-8 shadow-sm">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6 animate-in fade-in duration-300">
+      {/* ================= HERO WELCOME BANNER ================= */}
+      <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-gradient-to-r from-card via-card to-primary/5 p-6 sm:p-7 shadow-sm">
         <div className="absolute right-0 top-0 -mr-16 -mt-16 size-64 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-            <Avatar className="size-16 sm:size-20 rounded-2xl ring-4 ring-background shadow-md shrink-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <Avatar className="size-16 rounded-2xl ring-4 ring-background shadow-md shrink-0">
               <AvatarImage src="" alt={currentUser?.fullName || "Avatar"} />
-              <AvatarFallback className="bg-primary/10 text-primary text-xl sm:text-2xl font-bold rounded-2xl">
+              <AvatarFallback className="bg-primary/10 text-primary text-xl font-bold rounded-2xl">
                 {initials}
               </AvatarFallback>
             </Avatar>
@@ -189,7 +395,10 @@ export default function DashboardPage() {
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary border border-primary/20">
-                  {tr("Bảng điều khiển cá nhân", "Personal Dashboard")}
+                  <span className="size-1.5 rounded-full bg-primary" />
+                  {primaryWorkspace
+                    ? `${tr("Không gian làm việc", "Workspace")}: ${primaryWorkspace.name}`
+                    : tr("Bảng điều khiển cá nhân", "Personal Dashboard")}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <CheckCircle2 className="size-3" />
@@ -205,10 +414,22 @@ export default function DashboardPage() {
 
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">
                 {tr("Xin chào", "Welcome")},{" "}
-                {currentUser?.fullName || currentUser?.email || tr("Người dùng", "User")}!
+                {currentUser?.fullName || currentUser?.email || tr("Người dùng", "User")}
               </h1>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                {tr("Hệ thống đang theo dõi", "Tracking")}{" "}
+                <span className="font-semibold text-primary">
+                  {userMeetings.length} {tr("cuộc họp", "meetings")}
+                </span>{" "}
+                {tr("và có", "with")}{" "}
+                <span className="font-semibold text-rose-600 dark:text-rose-400">
+                  {pendingMinutes.length} {tr("biên bản", "minutes")}
+                </span>{" "}
+                {tr("đang chờ xem xét phê duyệt.", "pending review & approval.")}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-0.5">
                 {currentUser?.email && (
                   <span className="inline-flex items-center gap-1.5">
                     <Mail className="size-3.5 text-primary" />
@@ -255,477 +476,751 @@ export default function DashboardPage() {
                 <span>{tr("Vào Workspace", "Go to Workspaces")}</span>
               </Link>
             </Button>
+
+            {pendingMinutes.length > 0 && topPendingMinute && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs rounded-xl gap-1.5 border-rose-500/30 hover:bg-rose-500/10"
+              >
+                <Link to={getMinuteMeetingLink(topPendingMinute)}>
+                  <FileCheck2 className="size-3.5 text-rose-500" />
+                  <span>{tr("Xem biên bản cần duyệt", "Review Pending")}</span>
+                  <span className="ml-0.5 inline-flex items-center justify-center size-4 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                    {pendingMinutes.length}
+                  </span>
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* ================= REAL ACCOUNT KPI CARDS ================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Workspaces */}
+      {/* ================= 3 KPI SUMMARY CARDS ================= */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* KPI 1: Tổng số cuộc họp */}
         <Link
           to="/workspaces"
-          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between"
+          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between gap-4"
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="size-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <FolderKanban className="size-5" />
+          <div className="flex items-center justify-between">
+            <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+              <Calendar className="size-5" />
+            </div>
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+              {activeWorkspacesCount} {tr("không gian hoạt động", "active workspaces")}
+            </span>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {tr("TỔNG SỐ CUỘC HỌP", "TOTAL MEETINGS")}
+            </p>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-extrabold text-foreground">
+                {isLoadingMeetings ? "..." : userMeetings.length}
+              </span>
+              <span className="text-xs text-muted-foreground font-medium">
+                {tr("phiên họp", "sessions")}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {activeMeetingsCount} {tr("đang hoạt động", "active")} • {myWorkspaces.length}{" "}
+              {tr("không gian làm việc", "workspaces")}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5 pt-1">
+            <div className="h-1.5 rounded-full bg-primary" />
+            <div className="h-1.5 rounded-full bg-primary/70" />
+            <div className="h-1.5 rounded-full bg-primary/40" />
+            <div className="h-1.5 rounded-full bg-muted" />
+          </div>
+        </Link>
+
+        {/* KPI 2: Biên bản chờ duyệt */}
+        <Link
+          to={topPendingMinute ? getMinuteMeetingLink(topPendingMinute) : "/revisions"}
+          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-rose-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+        >
+          <div className="flex items-center justify-between">
+            <div className="size-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <FileClock className="size-5" />
+            </div>
+            <span
+              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                pendingMinutes.length > 0
+                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+              }`}
+            >
+              {pendingMinutes.length > 0
+                ? tr("Ưu tiên cao", "High Priority")
+                : tr("Đã xử lý hết", "All Clear")}
+            </span>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {tr("BIÊN BẢN CHỜ DUYỆT", "PENDING MINUTES")}
+            </p>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-extrabold text-rose-600 dark:text-rose-400">
+                {isLoadingMinutes ? "..." : String(pendingMinutes.length).padStart(2, "0")}
+              </span>
+              <span className="text-xs text-muted-foreground font-medium">
+                {tr("hồ sơ biên bản", "minutes")}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {tr("Cần kiểm tra nội dung và phê duyệt", "Requires review and approval")}
+            </p>
+          </div>
+
+          <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden pt-0">
+            <div
+              className="h-full rounded-full bg-rose-500 transition-all duration-500"
+              style={{
+                width:
+                  totalMinutesCount > 0
+                    ? `${Math.min(100, Math.round((pendingMinutes.length / totalMinutesCount) * 100))}%`
+                    : "0%",
+              }}
+            />
+          </div>
+        </Link>
+
+        {/* KPI 3: Hoàn tất & Lưu trữ (đã bỏ phần độ chính xác) */}
+        <Link
+          to="/workspaces"
+          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-emerald-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+        >
+          <div className="flex items-center justify-between">
+            <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <FileCheck2 className="size-5" />
             </div>
             <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              {activeWorkspacesCount} {tr("hoạt động", "active")}
+              {tr("Đã lưu trữ", "Archived")}
             </span>
           </div>
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">
-              {tr("Không gian làm việc của tôi", "My Workspaces")}
-            </p>
-            <p className="text-2xl font-extrabold text-foreground mt-0.5">
-              {isLoadingWorkspaces ? "..." : myWorkspaces.length}
-            </p>
-          </div>
-        </Link>
 
-        {/* KPI 2: Voice Profiles */}
-        <Link
-          to="/voice-samples"
-          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="size-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-              <Mic className="size-5" />
-            </div>
-            <span
-              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                myVoiceSamples.length > 0
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-              }`}
-            >
-              {myVoiceSamples.length > 0
-                ? tr("Đã đăng ký mẫu giọng", "Voice registered")
-                : tr("Chưa có mẫu giọng", "No voice sample")}
-            </span>
-          </div>
           <div>
-            <p className="text-xs font-medium text-muted-foreground">
-              {tr("Hồ sơ giọng nói cá nhân", "Personal Voice Profiles")}
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              {tr("HOÀN TẤT & LƯU TRỮ", "COMPLETED & ARCHIVED")}
             </p>
-            <p className="text-2xl font-extrabold text-foreground mt-0.5">
-              {isLoadingVoice ? "..." : myVoiceSamples.length}
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-extrabold text-foreground">
+                {isLoadingMinutes ? "..." : approvedMinutes.length}
+              </span>
+              <span className="text-xs text-muted-foreground font-medium">
+                {tr("biên bản đã duyệt", "approved minutes")}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {tr("Đã lưu trữ & sẵn sàng tra cứu", "Archived & ready for lookup")}
             </p>
           </div>
-        </Link>
 
-        {/* KPI 3: Support Tickets */}
-        <Link
-          to="/tickets"
-          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="size-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Headphones className="size-5" />
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                style={{ width: `${approvedPercent}%` }}
+              />
             </div>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
-              {ticketRooms.filter((t) => t.status === "open" || t.status === "in_progress").length}{" "}
-              {tr("đang mở", "open")}
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              {approvedPercent}%
             </span>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">
-              {tr("Phòng hỗ trợ (Tickets)", "Support Tickets")}
-            </p>
-            <p className="text-2xl font-extrabold text-foreground mt-0.5">
-              {isLoadingTickets ? "..." : ticketRooms.length}
-            </p>
-          </div>
-        </Link>
-
-        {/* KPI 4: Notifications */}
-        <Link
-          to="/notifications"
-          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <Bell className="size-5" />
-            </div>
-            <span
-              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                unreadCount > 0
-                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                  : "bg-muted text-muted-foreground border-border"
-              }`}
-            >
-              {unreadCount} {tr("chưa đọc", "unread")}
-            </span>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">
-              {tr("Thông báo tài khoản", "Account Notifications")}
-            </p>
-            <p className="text-2xl font-extrabold text-foreground mt-0.5">
-              {isLoadingNotifications ? "..." : totalNotifications}
-            </p>
           </div>
         </Link>
       </div>
 
-      {/* ================= MAIN CONTENT: 2 COLUMNS ================= */}
+      {/* ================= MAIN CONTENT: 12-COLUMN GRID ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN (5 Cols): REAL ACCOUNT DETAILS & VOICE PROFILE */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Card 1: Logged-in Account Profile Info */}
-          <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-xs space-y-5">
-            <div className="flex items-center justify-between border-b border-border/60 pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                  <User className="size-4.5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-foreground">
-                    {tr("Thông tin tài khoản đăng nhập", "Logged-in Account Information")}
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground">
-                    {tr("Dữ liệu đồng bộ trực tiếp từ tài khoản của bạn", "Synced directly from your account")}
-                  </p>
-                </div>
-              </div>
-
-              <Link
-                to="/profile"
-                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
-              >
-                {tr("Hồ sơ", "Profile")} <ChevronRight className="size-3.5" />
-              </Link>
-            </div>
-
-            {isLoadingMe && !currentUser ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                {tr("Đang tải thông tin tài khoản...", "Loading account information...")}
-              </div>
-            ) : (
-              <div className="space-y-3.5 text-xs">
-                <div className="flex items-center justify-between py-1.5 border-b border-border/40">
-                  <span className="text-muted-foreground">{tr("Họ và tên", "Full Name")}</span>
-                  <span className="font-semibold text-foreground">
-                    {currentUser?.fullName || tr("Chưa cập nhật", "Not updated")}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between py-1.5 border-b border-border/40">
-                  <span className="text-muted-foreground">{tr("Email đăng nhập", "Login Email")}</span>
-                  <span className="font-semibold text-foreground truncate max-w-[220px]">
-                    {currentUser?.email || "-"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between py-1.5 border-b border-border/40">
-                  <span className="text-muted-foreground">{tr("Số điện thoại", "Phone Number")}</span>
-                  <span className="font-semibold text-foreground">
-                    {currentUser?.phoneNumber || tr("Chưa cập nhật", "Not updated")}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between py-1.5 border-b border-border/40">
-                  <span className="text-muted-foreground">{tr("Vai trò hệ thống", "System Role")}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary font-bold uppercase text-[10px]">
-                    {roleName}
-                  </span>
-                </div>
-
-                <div className="pt-1 space-y-2 text-[11px] text-muted-foreground">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Calendar className="size-3.5" />
-                      {tr("Ngày tạo tài khoản:", "Created at:")}
-                    </span>
-                    <span className="font-medium text-foreground">
-                      {formatDateTime(currentUser?.createdAt)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="size-3.5" />
-                      {tr("Cập nhật gần nhất:", "Last updated:")}
-                    </span>
-                    <span className="font-medium text-foreground">
-                      {formatDateTime(currentUser?.updatedAt)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Card 2: Personal Voice Profile Status */}
+        {/* LEFT COLUMN (8 Cols): MEETINGS TABLE + WORKSPACES & VOICE PROFILES */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Card: Danh sách cuộc họp gần đây (không có nút tải xuống cạnh thanh tìm kiếm, cột Trạng thái) */}
           <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-border/60 pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                  <Mic className="size-4.5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-foreground">
-                    {tr("Hồ sơ giọng nói của bạn", "Your Voice Profile")}
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground">
-                    {tr("Dùng để AI nhận diện tên bạn trong cuộc họp", "Used by AI to identify you in meetings")}
-                  </p>
-                </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-foreground">
+                  {tr("Danh sách cuộc họp gần đây", "Recent Meetings")}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {tr(
+                    "Theo dõi lịch họp, thành phần tham gia và trạng thái phiên họp",
+                    "Track schedules, hosts, secretaries, and meeting status"
+                  )}
+                </p>
               </div>
 
-              <Link
-                to="/voice-samples"
-                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
-              >
-                {tr("Quản lý", "Manage")} <ChevronRight className="size-3.5" />
-              </Link>
+              {/* Thanh tìm kiếm (đã bỏ nút tải xuống bên cạnh) */}
+              <div className="relative w-full sm:w-64">
+                <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={meetingSearch}
+                  onChange={(e) => {
+                    setMeetingSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder={tr("Lọc phiên họp...", "Filter meetings...")}
+                  className="w-full h-9 pl-8 pr-3 rounded-xl border border-border bg-muted/30 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+              </div>
             </div>
 
-            {isLoadingVoice ? (
-              <div className="py-6 text-center text-xs text-muted-foreground">
-                {tr("Đang kiểm tra hồ sơ giọng nói...", "Checking voice profiles...")}
+            {/* Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
+              <button
+                type="button"
+                onClick={() => handleFilterChange("all")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  statusFilter === "all"
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {tr("Tất cả", "All")} ({userMeetings.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => handleFilterChange("active")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  statusFilter === "active"
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {tr("Đang hoạt động", "Active")} ({activeMeetingsCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => handleFilterChange("inactive")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  statusFilter === "inactive"
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {tr("Đã kết thúc", "Ended")} ({inactiveMeetingsCount})
+              </button>
+            </div>
+
+            {/* Meetings Table */}
+            {isLoadingMeetings ? (
+              <div className="py-12 text-center text-xs text-muted-foreground">
+                {tr("Đang tải danh sách cuộc họp...", "Loading meetings...")}
               </div>
-            ) : myVoiceSamples.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border p-5 text-center space-y-2.5 bg-muted/10">
+            ) : paginatedMeetings.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border p-8 text-center space-y-2 bg-muted/10">
                 <p className="text-xs font-semibold text-foreground">
-                  {tr("Tài khoản chưa đăng ký mẫu giọng nói", "No voice sample registered yet")}
+                  {tr("Không tìm thấy cuộc họp phù hợp", "No matching meetings found")}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
                   {tr(
-                    "Hãy tải lên hoặc ghi âm mẫu giọng của bạn để hệ thống tự động nhận diện người nói chính xác.",
-                    "Upload or record your voice sample so the system can accurately identify you in meetings."
+                    "Thử thay đổi bộ lọc hoặc truy cập Không gian làm việc để tạo cuộc họp mới.",
+                    "Try changing your filter or go to a Workspace to create a new meeting."
                   )}
                 </p>
-                <Button asChild size="sm" className="h-8 text-xs rounded-xl gap-1.5 mt-1">
-                  <Link to="/voice-samples/upload">
-                    <Plus className="size-3.5" />
-                    <span>{tr("Đăng ký giọng nói ngay", "Register Voice Now")}</span>
-                  </Link>
-                </Button>
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {myVoiceSamples.slice(0, 3).map((sample) => (
-                  <div
-                    key={sample.id}
-                    className="p-3 rounded-2xl border border-border/70 bg-muted/20 flex items-center justify-between gap-3 text-xs"
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-border/60 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <th className="py-2.5 pr-3">{tr("TÊN CUỘC HỌP", "MEETING")}</th>
+                      <th className="py-2.5 px-3">{tr("THỜI GIAN", "TIME")}</th>
+                      <th className="py-2.5 px-3">{tr("CHỦ TRÌ & THƯ KÝ", "HOST & SECRETARY")}</th>
+                      <th className="py-2.5 pl-3 text-right">{tr("TRẠNG THÁI", "STATUS")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/50 text-xs">
+                    {paginatedMeetings.map((meeting) => {
+                      const isActive = (meeting.status || "").toLowerCase() === "active";
+                      const { host, secretary } = getMeetingParticipantsSummary(meeting, tr);
+                      const targetTime = meeting.scheduledStart || meeting.createdAt;
+
+                      return (
+                        <tr
+                          key={meeting.id}
+                          className="group hover:bg-muted/30 transition-colors"
+                        >
+                          <td className="py-3.5 pr-3 max-w-[260px]">
+                            <Link
+                              to={getMeetingLink(meeting)}
+                              className="font-semibold text-foreground group-hover:text-primary transition-colors line-clamp-1"
+                            >
+                              {meeting.title}
+                            </Link>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              {meeting.workspace?.name && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-semibold">
+                                  {meeting.workspace.name}
+                                </span>
+                              )}
+                              {meeting.description && (
+                                <span className="text-[11px] text-muted-foreground line-clamp-1">
+                                  {meeting.description}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-3 whitespace-nowrap">
+                            <p className="font-semibold text-foreground">
+                              {formatShortTime(targetTime)}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {formatShortDate(targetTime)}
+                            </p>
+                          </td>
+
+                          <td className="py-3.5 px-3 max-w-[180px]">
+                            <p className="font-medium text-foreground truncate">{host}</p>
+                            <p className="text-[11px] text-muted-foreground truncate">
+                              {tr("Thư ký", "Secretary")}: {secretary}
+                            </p>
+                          </td>
+
+                          <td className="py-3.5 pl-3 text-right whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                                isActive
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  : "bg-muted text-muted-foreground border-border"
+                              }`}
+                            >
+                              <span
+                                className={`size-1.5 rounded-full ${
+                                  isActive ? "bg-emerald-500" : "bg-muted-foreground"
+                                }`}
+                              />
+                              {isActive
+                                ? tr("Đang hoạt động", "Active")
+                                : tr("Đã kết thúc", "Ended")}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Pagination Footer */}
+            {filteredMeetings.length > 0 && (
+              <div className="flex items-center justify-between pt-2 border-t border-border/60 text-xs text-muted-foreground">
+                <span>
+                  {tr("Hiển thị", "Showing")}{" "}
+                  <strong className="text-foreground">
+                    {(safePage - 1) * MEETINGS_PAGE_SIZE + 1}-
+                    {Math.min(safePage * MEETINGS_PAGE_SIZE, filteredMeetings.length)}
+                  </strong>{" "}
+                  {tr("trong số", "of")}{" "}
+                  <strong className="text-foreground">{filteredMeetings.length}</strong>{" "}
+                  {tr("cuộc họp", "meetings")}
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-7 rounded-lg"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   >
-                    <div className="min-w-0">
-                      <p className="font-semibold text-foreground truncate">
-                        {sample.storageObject?.originalFileName || `Voice Profile #${String(sample.id).slice(0, 8)}`}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        {sample.durationSeconds ? `${sample.durationSeconds}s • ` : ""}
-                        {formatDateTime(sample.createdAt)}
-                      </p>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-                      {sample.sampleStatus || tr("Hoàn tất", "Completed")}
-                    </span>
-                  </div>
-                ))}
+                    <ChevronLeft className="size-3.5" />
+                  </Button>
+                  <span className="px-2 text-xs font-semibold text-foreground">
+                    {safePage} / {totalPages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-7 rounded-lg"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    <ChevronRight className="size-3.5" />
+                  </Button>
+                </div>
               </div>
             )}
           </div>
-        </div>
 
-        {/* RIGHT COLUMN (7 Cols): ASSIGNED WORKSPACES & RECENT NOTIFICATIONS */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Card 3: My Assigned Workspaces */}
-          <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-border/60 pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                  <FolderKanban className="size-4.5" />
+          {/* Sub-grid: Workspaces & Personal Voice Samples */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Workspaces Card */}
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                    <FolderKanban className="size-4" />
+                  </div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    {tr("Không gian làm việc", "Your Workspaces")}
+                  </h3>
                 </div>
-                <div>
-                  <h2 className="text-sm font-bold text-foreground">
-                    {tr("Không gian làm việc của tài khoản", "Your Assigned Workspaces")}
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground">
-                    {tr(
-                      "Danh sách các Workspace mà tài khoản của bạn đang tham gia",
-                      "Workspaces your account is currently a member of"
-                    )}
+                <Link
+                  to="/workspaces"
+                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
+                >
+                  {tr("Xem tất cả", "View all")} <ChevronRight className="size-3.5" />
+                </Link>
+              </div>
+
+              {isLoadingWorkspaces ? (
+                <div className="py-6 text-center text-xs text-muted-foreground">
+                  {tr("Đang tải...", "Loading...")}
+                </div>
+              ) : myWorkspaces.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border p-5 text-center space-y-2 bg-muted/10">
+                  <p className="text-xs font-semibold text-foreground">
+                    {tr("Chưa tham gia Workspace nào", "No Workspace joined yet")}
                   </p>
+                  <Button asChild size="sm" className="h-8 text-xs rounded-xl gap-1.5">
+                    <Link to="/workspaces">
+                      <Plus className="size-3.5" />
+                      <span>{tr("Đi tới Workspace", "Go to Workspaces")}</span>
+                    </Link>
+                  </Button>
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {myWorkspaces.slice(0, 4).map((ws) => {
+                    const myMemberRecord = ws.workspaceUsers?.find(
+                      (u) =>
+                        (currentUser?.id && String(u.userId) === String(currentUser.id)) ||
+                        (currentUser?.email &&
+                          u.user?.email?.toLowerCase() === currentUser.email.toLowerCase())
+                    );
+                    const wsRole =
+                      myMemberRecord?.workspaceRole ||
+                      (myMemberRecord as { role?: string } | undefined)?.role;
+                    const isManagerInWs =
+                      wsRole?.toLowerCase() === "mana" ||
+                      wsRole?.toLowerCase() === "manager" ||
+                      wsRole?.toLowerCase() === "admin";
 
-              <Link
-                to="/workspaces"
-                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
-              >
-                {tr("Xem tất cả", "View all")} <ChevronRight className="size-3.5" />
-              </Link>
-            </div>
-
-            {isLoadingWorkspaces ? (
-              <div className="py-10 text-center text-xs text-muted-foreground">
-                {tr("Đang tải danh sách Workspace...", "Loading Workspaces...")}
-              </div>
-            ) : myWorkspaces.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border p-8 text-center space-y-2.5 bg-muted/10">
-                <p className="text-xs font-semibold text-foreground">
-                  {tr(
-                    "Tài khoản của bạn chưa tham gia Không gian làm việc nào",
-                    "Your account has not joined any Workspace yet"
-                  )}
-                </p>
-                <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
-                  {tr(
-                    "Bạn có thể tạo mới Không gian làm việc hoặc liên hệ Quản lý để được thêm vào Workspace.",
-                    "You can create a new Workspace or ask a Manager to add your account."
-                  )}
-                </p>
-                <Button asChild size="sm" className="h-8 text-xs rounded-xl gap-1.5 mt-1">
-                  <Link to="/workspaces">
-                    <Plus className="size-3.5" />
-                    <span>{tr("Đi tới trang Workspace", "Go to Workspaces")}</span>
-                  </Link>
-                </Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {myWorkspaces.slice(0, 6).map((ws) => {
-                  const myMemberRecord = ws.workspaceUsers?.find(
-                    (u) =>
-                      (currentUser?.id && String(u.userId) === String(currentUser.id)) ||
-                      (currentUser?.email &&
-                        u.user?.email?.toLowerCase() === currentUser.email.toLowerCase())
-                  );
-                  const wsRole = myMemberRecord?.workspaceRole || (myMemberRecord as any)?.role;
-                  const isManagerInWs =
-                    wsRole?.toLowerCase() === "mana" ||
-                    wsRole?.toLowerCase() === "manager" ||
-                    wsRole?.toLowerCase() === "admin";
-
-                  return (
-                    <Link
-                      key={ws.id}
-                      to={`/workspaces/${ws.id}`}
-                      className="group p-4 rounded-2xl border border-border/80 bg-muted/15 hover:bg-muted/40 hover:border-primary/40 transition-all flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
-                            {ws.name}
-                          </h3>
-                          <span
-                            className={`size-2 rounded-full shrink-0 ${
-                              ws.isActive === "active" ? "bg-emerald-500" : "bg-muted-foreground"
-                            }`}
-                          />
-                        </div>
-                        {ws.description && (
-                          <p className="text-[11px] text-muted-foreground line-clamp-1">
-                            {ws.description}
+                    return (
+                      <Link
+                        key={ws.id}
+                        to={`/workspaces/${ws.id}`}
+                        className="group p-3 rounded-2xl border border-border/70 bg-muted/15 hover:bg-muted/40 hover:border-primary/40 transition-all flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`size-2 rounded-full shrink-0 ${
+                                ws.isActive === "active"
+                                  ? "bg-emerald-500"
+                                  : "bg-muted-foreground"
+                              }`}
+                            />
+                            <p className="text-xs font-bold text-foreground group-hover:text-primary truncate">
+                              {ws.name}
+                            </p>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 pl-4">
+                            {ws.workspaceUsers?.length || 0} {tr("thành viên", "members")}
                           </p>
-                        )}
-                      </div>
+                        </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-border/50 text-[10px] text-muted-foreground">
-                        <span>
-                          {ws.workspaceUsers?.length || 0} {tr("thành viên", "members")}
-                        </span>
-                        {wsRole ? (
+                        {wsRole && (
                           <span
-                            className={`px-2 py-0.5 rounded-full font-bold ${
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                               isManagerInWs
                                 ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
                                 : "bg-muted text-muted-foreground"
                             }`}
                           >
-                            {isManagerInWs
-                              ? tr("Quản lý (Manager)", "Manager")
-                              : tr("Thành viên", "Member")}
-                          </span>
-                        ) : (
-                          <span>
-                            {ws.createdAt
-                              ? new Date(ws.createdAt).toLocaleDateString(
-                                  isEnglish ? "en-GB" : "vi-VN"
-                                )
-                              : ""}
+                            {isManagerInWs ? tr("Quản lý", "Manager") : tr("Thành viên", "Member")}
                           </span>
                         )}
-                      </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Personal Voice Profile Card */}
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                    <Mic className="size-4" />
+                  </div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    {tr("Hồ sơ giọng nói của bạn", "Your Voice Profile")}
+                  </h3>
+                </div>
+                <Link
+                  to="/voice-samples"
+                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
+                >
+                  {tr("Quản lý", "Manage")} <ChevronRight className="size-3.5" />
+                </Link>
+              </div>
+
+              {isLoadingVoice ? (
+                <div className="py-6 text-center text-xs text-muted-foreground">
+                  {tr("Đang kiểm tra hồ sơ giọng nói...", "Checking voice profiles...")}
+                </div>
+              ) : myVoiceSamples.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border p-5 text-center space-y-2 bg-muted/10">
+                  <p className="text-xs font-semibold text-foreground">
+                    {tr("Chưa đăng ký mẫu giọng nói", "No voice sample registered")}
+                  </p>
+                  <Button asChild size="sm" className="h-8 text-xs rounded-xl gap-1.5">
+                    <Link to="/voice-samples/upload">
+                      <Plus className="size-3.5" />
+                      <span>{tr("Đăng ký giọng nói", "Register Voice")}</span>
                     </Link>
-                  );
-                })}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {myVoiceSamples.slice(0, 3).map((sample) => (
+                    <div
+                      key={sample.id}
+                      className="p-3 rounded-2xl border border-border/70 bg-muted/15 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-foreground truncate">
+                          {sample.storageObject?.originalFileName ||
+                            `Voice Profile #${String(sample.id).slice(0, 8)}`}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {sample.durationSeconds ? `${sample.durationSeconds}s • ` : ""}
+                          {formatShortDate(sample.createdAt)}
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                        {sample.sampleStatus || tr("Hoàn tất", "Completed")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN (4 Cols): CẦN BẠN PHÊ DUYỆT GẤP + HOẠT ĐỘNG GẦN ĐÂY + TÀI KHOẢN */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* Card: Cần bạn phê duyệt gấp (đã bỏ phần hạn) */}
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-rose-500" />
+                <h2 className="text-sm font-bold text-foreground">
+                  {tr("Cần bạn phê duyệt gấp", "Needs Your Approval")}
+                </h2>
+              </div>
+              {pendingMinutes.length > 0 && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                  {pendingMinutes.length} {tr("chờ duyệt", "pending")}
+                </span>
+              )}
+            </div>
+
+            {isLoadingMinutes ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                {tr("Đang tải biên bản...", "Loading minutes...")}
+              </div>
+            ) : !topPendingMinute ? (
+              <div className="rounded-2xl border border-dashed border-border p-6 text-center space-y-2 bg-muted/10">
+                <CheckCircle2 className="size-7 text-emerald-500 mx-auto" />
+                <p className="text-xs font-semibold text-foreground">
+                  {tr("Không có biên bản nào cần duyệt", "No pending minutes")}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {tr(
+                    "Tất cả biên bản cuộc họp của bạn đã được xử lý.",
+                    "All of your meeting minutes have been processed."
+                  )}
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-border/80 bg-muted/15 p-4 space-y-3.5">
+                <div className="text-center border-b border-border/60 pb-3 space-y-1">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                    {tr("BIÊN BẢN CUỘC HỌP", "MEETING MINUTES")}
+                  </p>
+                  <h3 className="text-sm font-bold text-foreground line-clamp-2">
+                    {topPendingMinute.title ||
+                      topPendingMinute.meeting?.title ||
+                      tr("Biên bản cuộc họp", "Meeting Minutes")}
+                  </h3>
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{tr("Phiên bản:", "Version:")}</span>
+                    <span className="font-semibold text-foreground">
+                      v{topPendingMinute.version || 1}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{tr("Ngày tạo:", "Generated:")}</span>
+                    <span className="font-semibold text-foreground">
+                      {formatShortDate(topPendingMinute.generatedAt)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">
+                      {tr("Đầu việc ghi nhận:", "Action items:")}
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {topPendingMinute.actionItems?.length || 0} {tr("mục", "items")}
+                    </span>
+                  </div>
+                </div>
+
+                {topPendingMinute.summary && (
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-1">
+                    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+                      {tr("Tóm tắt nội dung:", "Summary:")}
+                    </p>
+                    <p className="text-xs text-foreground/90 italic line-clamp-4 leading-relaxed">
+                      {topPendingMinute.summary}
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <Button asChild size="sm" className="flex-1 h-9 text-xs rounded-xl gap-1.5">
+                    <Link to={getMinuteMeetingLink(topPendingMinute)}>
+                      <FileCheck2 className="size-3.5" />
+                      <span>{tr("Xem & Phê duyệt", "Review & Approve")}</span>
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs rounded-xl px-3"
+                  >
+                    <Link to="/revisions">{tr("Yêu cầu sửa", "Revisions")}</Link>
+                  </Button>
+                </div>
               </div>
             )}
           </div>
 
-          {/* Card 4: Recent Real Notifications of Account */}
-          <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-border/60 pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <Bell className="size-4.5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-foreground">
-                    {tr("Thông báo gần đây của tài khoản", "Recent Account Notifications")}
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground">
-                    {tr(
-                      "Cập nhật mới nhất liên quan đến cuộc họp, biên bản và hỗ trợ của bạn",
-                      "Latest updates related to your meetings, minutes, and support"
-                    )}
-                  </p>
-                </div>
+          {/* Card: Hoạt động gần đây (từ thông báo thực tế) */}
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <Clock className="size-4 text-muted-foreground" />
+                <h2 className="text-sm font-bold text-foreground">
+                  {tr("Hoạt động gần đây", "Recent Activity")}
+                </h2>
+                {unreadCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
+                    {unreadCount}
+                  </span>
+                )}
               </div>
 
               <Link
                 to="/notifications"
                 className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
               >
-                {tr("Xem tất cả", "View all")} <ChevronRight className="size-3.5" />
+                {tr("Xem tất cả", "View all")} <ArrowUpRight className="size-3.5" />
               </Link>
             </div>
 
             {isLoadingNotifications ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                {tr("Đang tải thông báo...", "Loading notifications...")}
+              <div className="py-6 text-center text-xs text-muted-foreground">
+                {tr("Đang tải hoạt động...", "Loading activity...")}
               </div>
             ) : notifications.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground bg-muted/10">
-                {tr(
-                  "Hiện tại tài khoản của bạn chưa có thông báo mới nào.",
-                  "Your account currently has no notifications."
-                )}
+              <div className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground bg-muted/10">
+                {tr("Chưa có hoạt động gần đây nào.", "No recent activity yet.")}
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {notifications.slice(0, 5).map((item) => (
                   <div
                     key={item.id}
-                    className={`p-3 rounded-2xl border text-xs flex items-start justify-between gap-3 ${
-                      !item.isRead
-                        ? "bg-primary/5 border-primary/20"
-                        : "bg-muted/15 border-border/70"
-                    }`}
+                    className="flex items-start gap-2.5 text-xs pb-3 border-b border-border/40 last:border-b-0 last:pb-0"
                   >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center gap-2">
-                        {!item.isRead && (
-                          <span className="size-2 rounded-full bg-primary shrink-0" />
-                        )}
-                        <p className="font-semibold text-foreground truncate">{item.title}</p>
-                      </div>
+                    <span
+                      className={`mt-1.5 size-2 rounded-full shrink-0 ${
+                        !item.isRead ? "bg-primary" : "bg-muted-foreground/40"
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="font-semibold text-foreground line-clamp-1">{item.title}</p>
                       <p className="text-[11px] text-muted-foreground line-clamp-2">
                         {item.message}
                       </p>
+                      <p className="text-[10px] text-muted-foreground/80 pt-0.5">
+                        {formatDateTime(item.createdAt)}
+                      </p>
                     </div>
-                    <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                      {item.createdAt
-                        ? new Date(item.createdAt).toLocaleDateString(
-                            isEnglish ? "en-GB" : "vi-VN"
-                          )
-                        : ""}
-                    </span>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* Card: Thông tin tài khoản & Hỗ trợ nhanh */}
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <User className="size-4 text-primary" />
+                <h2 className="text-sm font-bold text-foreground">
+                  {tr("Tài khoản & Hỗ trợ", "Account & Support")}
+                </h2>
+              </div>
+              <Link
+                to="/profile"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
+              >
+                {tr("Chi tiết", "Details")} <ChevronRight className="size-3.5" />
+              </Link>
+            </div>
+
+            {isLoadingMe && !currentUser ? (
+              <div className="py-4 text-center text-xs text-muted-foreground">
+                {tr("Đang tải...", "Loading...")}
+              </div>
+            ) : (
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{tr("Tạo tài khoản:", "Created:")}</span>
+                  <span className="font-medium text-foreground">
+                    {formatShortDate(currentUser?.createdAt)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{tr("Phòng hỗ trợ:", "Tickets:")}</span>
+                  <Link
+                    to="/tickets"
+                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                  >
+                    <Headphones className="size-3.5" />
+                    {isLoadingTickets ? "..." : ticketRooms.length} {tr("phòng", "rooms")}
+                  </Link>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{tr("Thông báo:", "Notifications:")}</span>
+                  <Link
+                    to="/notifications"
+                    className="inline-flex items-center gap-1 font-semibold text-foreground hover:text-primary"
+                  >
+                    <Bell className="size-3.5 text-primary" />
+                    {unreadCount} {tr("chưa đọc", "unread")}
+                  </Link>
+                </div>
               </div>
             )}
           </div>
@@ -741,4 +1236,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

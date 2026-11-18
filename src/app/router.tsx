@@ -21,8 +21,11 @@ import AdminUsersPage from "@/features/admin/pages/AdminUsersPage";
 import AdminRolesPage from "@/features/admin/pages/AdminRolesPage";
 import AdminLogsPage from "@/features/admin/pages/AdminLogsPage";
 import AdminSettingsPage from "@/features/admin/pages/AdminSettingsPage";
+import AdminRequestsPage from "@/features/admin/pages/AdminRequestsPage";
 import ManageWorkspaceList from "@/features/workspaces/pages/ManageWorkspaceList";
+import InvitedMeetingsPage from "@/features/workspaces/pages/InvitedMeetingsPage";
 import WorkspaceDetail from "@/features/workspaces/pages/WorkspaceDetail";
+import TranscriptSearchPage from "@/features/workspaces/pages/TranscriptSearchPage";
 import { MeetingDetailPage } from "@/features/meeting-records";
 import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
 import { RequestRevisionsPage } from "@/features/request-revisions";
@@ -76,12 +79,21 @@ export const router = createBrowserRouter([
         element: <DashboardPage />,
       },
       {
+        path: "search",
+        element: <TranscriptSearchPage />,
+      },
+      {
         path: "workspaces",
         children: [
           { index: true, element: <ManageWorkspaceList /> },
+          { path: "transcripts/search", element: <TranscriptSearchPage /> },
           { path: ":id", element: <WorkspaceDetail /> },
           { path: ":workspaceId/meetings/:meetingId", element: <MeetingDetailPage /> },
         ],
+      },
+      {
+        path: "invited-meetings",
+        element: <InvitedMeetingsPage />,
       },
       {
         path: "meetings",
@@ -161,10 +173,6 @@ export const router = createBrowserRouter([
       { path: "logs", element: <AdminLogsPage /> },
       { path: "settings", element: <AdminSettingsPage /> },
       {
-        path: "revisions",
-        element: <RequestRevisionsPage />,
-      },
-      {
         path: "notifications",
         element: <NotificationsPage />,
       },
@@ -180,9 +188,14 @@ export const router = createBrowserRouter([
         element: <Navigate to="/admin/tickets" replace />,
       },
       {
+        path: "search",
+        element: <TranscriptSearchPage />,
+      },
+      {
         path: "workspaces",
         children: [
           { index: true, element: <ManageWorkspaceList /> },
+          { path: "transcripts/search", element: <TranscriptSearchPage /> },
           { path: ":id", element: <WorkspaceDetail /> },
           { path: ":workspaceId/meetings/:meetingId", element: <MeetingDetailPage /> },
         ],
@@ -196,6 +209,7 @@ export const router = createBrowserRouter([
       { path: "voice-models", element: <ManageVoiceSampleList /> },
       { path: "voice-models/upload", element: <ManageVoiceSampleUpload /> },
       { path: "audio-pipeline", element: <ManageAudioUploadList /> },
+      { path: "revisions", element: <AdminRequestsPage /> },
     ],
   },
 

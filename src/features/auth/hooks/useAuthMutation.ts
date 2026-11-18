@@ -20,6 +20,18 @@ import type { AxiosError } from "axios";
 import { QUERY_KEYS } from "@/shared/constants";
 import type { UserRole } from "@/shared/types";
 import { isSystemAdmin, hasAdminAccess } from "@/shared/utils/role";
+import { useLanguageStore } from "@/shared/i18n";
+
+const tr = (viText: string, enText: string): string =>
+  useLanguageStore.getState().language === "en" ? enText : viText;
+
+const isAccountLockedError = (status?: number, message?: string): boolean => {
+  if (status === 423) return true;
+  if (!message) return false;
+  return /\b(locked|lockout)\b|bị khóa|đã khóa|tạm khóa|gỡ khóa|too many.*attempt|max.*attempt/i.test(
+    message
+  );
+};
 
 const ROLE_CLAIM_KEY =
   "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
@@ -71,11 +83,13 @@ export const useRegisterMutation = (options?: {
     onSuccess: (data: unknown) => {
       const message =
         (data as { message?: string })?.message ||
-        "Đăng ký tài khoản thành công!";
+        tr("Đăng ký tài khoản thành công!", "Account registered successfully!");
       toast.success(message, {
         id: "register-success",
-        description:
+        description: tr(
           "Hệ thống đã gửi mã OTP xác thực về email của bạn. Vui lòng nhập mã để kích hoạt tài khoản.",
+          "The system has sent an OTP verification code to your email. Please enter it to activate your account."
+        ),
         duration: 6000,
       });
       if (options?.onSuccess) {
@@ -100,7 +114,7 @@ export const useRegisterMutation = (options?: {
         firstValidationMessage ||
         error.response?.data?.message ||
         error.response?.data?.title ||
-        "Đăng ký thất bại, vui lòng thử lại";
+        tr("Đăng ký thất bại, vui lòng thử lại", "Registration failed, please try again");
 
       toast.error(errorMessage, { id: "register-error" });
       options?.onError?.(error);
@@ -108,7 +122,10 @@ export const useRegisterMutation = (options?: {
   });
 };
 
-export const useLoginMutation = () => {
+export const useLoginMutation = (options?: {
+  onAccountLocked?: (email: string, message: string) => void;
+  onLoginSuccess?: (email: string) => void;
+}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -117,12 +134,27 @@ export const useLoginMutation = () => {
     (location.state as { from?: { pathname: string } })?.from?.pathname ||
     "/dashboard";
 
-  return useMutation<AuthResponse, AxiosError<{ errors?: Record<string, string[]>; title?: string; message?: string }>, LoginRequest>({
+  return useMutation<
+    AuthResponse,
+    AxiosError<{
+      errors?: Record<string, string[]>;
+      title?: string;
+      message?: string;
+      detail?: string;
+    }>,
+    LoginRequest
+  >({
     mutationFn: (data) => authService.login(data),
-    onSuccess: async (response) => {
+    onSuccess: async (response, variables) => {
+      options?.onLoginSuccess?.(variables.email);
       const token = response.access_token || response.accessToken;
       if (!token) {
-        toast.error("Không nhận được token xác thực từ máy chủ");
+        toast.error(
+          tr(
+            "Không nhận được token xác thực từ máy chủ",
+            "Did not receive authentication token from server"
+          )
+        );
         return;
       }
       const refreshToken = response.refresh_token || response.refreshToken;
@@ -157,22 +189,29 @@ export const useLoginMutation = () => {
       let fetchedUser: CurrentUser | null = null;
       try {
         fetchedUser = await authService.getMe();
-        if (fetchedUser) {
-          setUser(fetchedUser);
-          if (fetchedUser.role) {
+        if (fetchedUser || response.user) {
+          const mergedUser = {
+            ...(response.user || {}),
+            ...(fetchedUser || {}),
+          } as CurrentUser;
+          setUser(mergedUser);
+          if (mergedUser.role) {
             const roleName =
-              typeof fetchedUser.role === "object"
-                ? fetchedUser.role.name
-                : fetchedUser.role;
+              typeof mergedUser.role === "object"
+                ? mergedUser.role.name
+                : mergedUser.role;
             if (roleName) role = roleName;
           }
         }
       } catch (err) {
+        if (response.user) {
+          setUser(response.user as CurrentUser);
+        }
         console.warn("Could not fetch user profile immediately on login:", err);
       }
 
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUTH_ME });
-      toast.success("Đăng nhập thành công");
+      toast.success(tr("Đăng nhập thành công", "Signed in successfully"));
 
       const isAdmin =
         isSystemAdmin(role) ||
@@ -186,17 +225,38 @@ export const useLoginMutation = () => {
         navigate(from, { replace: true });
       }
     },
-    onError: (error) => {
-      const validationErrors = error.response?.data?.errors;
+    onError: (error, variables) => {
+      const responseData = error.response?.data;
+      const validationErrors = responseData?.errors;
       const firstValidationMessage = validationErrors
         ? Object.values(validationErrors).flat()[0]
         : undefined;
 
-      toast.error(
+      const rawMessage =
         firstValidationMessage ||
-          error.response?.data?.message ||
-          error.response?.data?.title ||
-          "Đăng nhập thất bại, vui lòng kiểm tra email và mật khẩu",
+        responseData?.message ||
+        responseData?.detail ||
+        responseData?.title;
+
+      const status = error.response?.status;
+
+      if (isAccountLockedError(status, rawMessage)) {
+        const lockedMessage = tr(
+          rawMessage ||
+            "Tài khoản của bạn đã bị khóa do nhập sai mật khẩu quá 5 lần. Vui lòng liên hệ Admin để gỡ khóa.",
+          "Your account has been locked due to more than 5 failed password attempts. Please contact an Admin to unlock it."
+        );
+        options?.onAccountLocked?.(variables.email, lockedMessage);
+        toast.error(lockedMessage, { id: "login-locked-error", duration: 6000 });
+        return;
+      }
+
+      toast.error(
+        rawMessage ||
+          tr(
+            "Đăng nhập thất bại, vui lòng kiểm tra email và mật khẩu",
+            "Sign in failed, please check your email and password"
+          )
       );
     },
   });
@@ -206,8 +266,11 @@ export const useResendOtpMutation = () => {
   return useMutation({
     mutationFn: (data: ResendOtpRequest) => authService.resendOtp(data),
     onSuccess: () => {
-      toast.success("Gửi lại mã OTP thành công!", {
-        description: "Vui lòng kiểm tra hộp thư email của bạn để lấy mã OTP.",
+      toast.success(tr("Gửi lại mã OTP thành công!", "OTP code resent successfully!"), {
+        description: tr(
+          "Vui lòng kiểm tra hộp thư email của bạn để lấy mã OTP.",
+          "Please check your email inbox for the OTP code."
+        ),
       });
     },
     onError: (
@@ -226,7 +289,10 @@ export const useResendOtpMutation = () => {
         firstValidationMessage ||
           error.response?.data?.message ||
           error.response?.data?.title ||
-          "Gửi lại mã OTP thất bại, vui lòng thử lại sau",
+          tr(
+            "Gửi lại mã OTP thất bại, vui lòng thử lại sau",
+            "Failed to resend OTP code, please try again later"
+          ),
       );
     },
   });
@@ -298,7 +364,7 @@ export const useLogoutMutation = () => {
         }
       }
       navigate("/login");
-      toast.info("Đăng xuất thành công");
+      toast.info(tr("Đăng xuất thành công", "Signed out successfully"));
     },
 
     onError: () => {
@@ -326,10 +392,16 @@ export const useVerifyEmailMutation = (options?: {
     onSuccess: (data: unknown) => {
       const message =
         (data as { message?: string })?.message ||
-        "Xác thực email thành công! Tài khoản của bạn đã được kích hoạt.";
+        tr(
+          "Xác thực email thành công! Tài khoản của bạn đã được kích hoạt.",
+          "Email verified successfully! Your account has been activated."
+        );
       toast.success(message, {
         id: "verify-success",
-        description: "Hãy đăng nhập để tiếp tục sử dụng hệ thống.",
+        description: tr(
+          "Hãy đăng nhập để tiếp tục sử dụng hệ thống.",
+          "Please sign in to continue using the system."
+        ),
       });
       if (options?.onSuccess) {
         options.onSuccess();
@@ -353,7 +425,10 @@ export const useVerifyEmailMutation = (options?: {
         firstValidationMessage ||
         error.response?.data?.message ||
         error.response?.data?.title ||
-        "Xác thực email thất bại, vui lòng kiểm tra lại mã OTP";
+        tr(
+          "Xác thực email thất bại, vui lòng kiểm tra lại mã OTP",
+          "Email verification failed, please check your OTP code"
+        );
 
       toast.error(errorMessage, { id: "verify-error" });
     },
@@ -373,10 +448,16 @@ export const useForgotPasswordMutation = (options?: {
   return useMutation({
     mutationFn: (data: ForgotPasswordRequest) => authService.forgotPassword(data),
     onSuccess: (data) => {
-      toast.success("Đã gửi yêu cầu đặt lại mật khẩu!", {
-        id: "forgot-success",
-        description: "Vui lòng kiểm tra email của bạn để lấy mã OTP đặt lại mật khẩu.",
-      });
+      toast.success(
+        tr("Đã gửi yêu cầu đặt lại mật khẩu!", "Password reset request sent!"),
+        {
+          id: "forgot-success",
+          description: tr(
+            "Vui lòng kiểm tra email của bạn để lấy mã OTP đặt lại mật khẩu.",
+            "Please check your email for the OTP code to reset your password."
+          ),
+        }
+      );
       options?.onSuccess?.(data);
     },
     onError: (
@@ -395,7 +476,10 @@ export const useForgotPasswordMutation = (options?: {
         firstValidationMessage ||
         error.response?.data?.message ||
         error.response?.data?.title ||
-        "Gửi yêu cầu thất bại, vui lòng kiểm tra lại email";
+        tr(
+          "Gửi yêu cầu thất bại, vui lòng kiểm tra lại email",
+          "Failed to send request, please check your email"
+        );
 
       toast.error(errorMessage, { id: "forgot-error" });
       options?.onError?.(error);
@@ -420,10 +504,13 @@ export const useResetPasswordMutation = (options?: {
     onSuccess: (data: unknown) => {
       const message =
         (data as { message?: string })?.message ||
-        "Đặt lại mật khẩu thành công!";
+        tr("Đặt lại mật khẩu thành công!", "Password reset successfully!");
       toast.success(message, {
         id: "reset-success",
-        description: "Vui lòng đăng nhập với mật khẩu mới của bạn.",
+        description: tr(
+          "Vui lòng đăng nhập với mật khẩu mới của bạn.",
+          "Please sign in with your new password."
+        ),
       });
       options?.onSuccess?.(data);
       if (!options?.onSuccess) {
@@ -446,7 +533,7 @@ export const useResetPasswordMutation = (options?: {
         firstValidationMessage ||
         error.response?.data?.message ||
         error.response?.data?.title ||
-        "Đặt lại mật khẩu thất bại, vui lòng thử lại";
+        tr("Đặt lại mật khẩu thất bại, vui lòng thử lại", "Password reset failed, please try again");
 
       toast.error(errorMessage, { id: "reset-error" });
       options?.onError?.(error);
@@ -469,7 +556,7 @@ export const useChangePasswordMutation = (options?: {
     onSuccess: (data: unknown) => {
       const message =
         (data as { message?: string })?.message ||
-        "Đổi mật khẩu thành công!";
+        tr("Đổi mật khẩu thành công!", "Password changed successfully!");
       toast.success(message, { id: "change-success" });
       options?.onSuccess?.(data);
     },
@@ -489,7 +576,10 @@ export const useChangePasswordMutation = (options?: {
         firstValidationMessage ||
         error.response?.data?.message ||
         error.response?.data?.title ||
-        "Đổi mật khẩu thất bại, vui lòng kiểm tra lại mật khẩu cũ";
+        tr(
+          "Đổi mật khẩu thất bại, vui lòng kiểm tra lại mật khẩu cũ",
+          "Failed to change password, please check your current password"
+        );
 
       toast.error(errorMessage, { id: "change-error" });
       options?.onError?.(error);

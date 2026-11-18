@@ -9,76 +9,92 @@ import {
   FileText,
   Mic2,
   ShieldCheck,
-  Sparkles,
   Upload,
   Users,
-  WandSparkles,
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/store";
-
-const features = [
-  {
-    icon: AudioLines,
-    title: "Speech to Text",
-    description:
-      "Chuyển đổi nội dung cuộc họp tiếng Việt thành transcript có timestamp.",
-  },
-  {
-    icon: Users,
-    title: "Speaker Identification",
-    description:
-      "Phân đoạn hội thoại và xác định người nói dựa trên hồ sơ giọng nói.",
-  },
-  {
-    icon: WandSparkles,
-    title: "AI Meeting Analysis",
-    description:
-      "Phân tích chủ đề, quyết định, công việc cần thực hiện và deadline.",
-  },
-  {
-    icon: FileText,
-    title: "Meeting Minutes",
-    description:
-      "Tự động tạo bản nháp biên bản cuộc họp có cấu trúc để review và phê duyệt.",
-  },
-];
-
-const workflow = [
-  {
-    number: "01",
-    icon: Upload,
-    title: "Tải lên Audio",
-    description:
-      "Meeting Manager tải file ghi âm cuộc họp đã được thu trước lên hệ thống.",
-  },
-  {
-    number: "02",
-    icon: Mic2,
-    title: "AI Processing",
-    description:
-      "AI thực hiện diarization, nhận diện người nói và chuyển giọng nói thành văn bản.",
-  },
-  {
-    number: "03",
-    icon: Bot,
-    title: "Phân tích nội dung",
-    description:
-      "Hệ thống xác định chủ đề, nội dung chính, quyết định, action items và deadline.",
-  },
-  {
-    number: "04",
-    icon: FileText,
-    title: "Tạo biên bản",
-    description:
-      "AI tạo bản nháp biên bản để Meeting Manager kiểm tra, chỉnh sửa và phê duyệt.",
-  },
-];
+import { useTranslation } from "@/shared/i18n";
 
 export default function HomePage() {
+  const { tr } = useTranslation();
   const access_token = useAuthStore((state) => state.access_token);
   const targetRoute = access_token ? "/meetings" : "/login";
+
+  const features = [
+    {
+      icon: AudioLines,
+      title: tr("Chuyển giọng nói thành văn bản", "Speech to Text"),
+      description: tr(
+        "Chuyển đổi nội dung cuộc họp tiếng Việt thành bản ghi có dấu thời gian.",
+        "Convert meeting audio into timestamped transcripts."
+      ),
+    },
+    {
+      icon: Users,
+      title: tr("Nhận diện người nói", "Speaker Identification"),
+      description: tr(
+        "Phân đoạn hội thoại và xác định người nói dựa trên hồ sơ giọng nói.",
+        "Segment conversations and identify speakers from voice profiles."
+      ),
+    },
+    {
+      icon: Bot,
+      title: tr("Phân tích cuộc họp bằng AI", "AI Meeting Analysis"),
+      description: tr(
+        "Phân tích chủ đề, quyết định, công việc cần thực hiện và hạn chót.",
+        "Analyze topics, key decisions, action items, and deadlines."
+      ),
+    },
+    {
+      icon: FileText,
+      title: tr("Biên bản cuộc họp", "Meeting Minutes"),
+      description: tr(
+        "Tự động tạo bản nháp biên bản cuộc họp có cấu trúc để rà soát và phê duyệt.",
+        "Automatically draft structured meeting minutes for review and approval."
+      ),
+    },
+  ];
+
+  const workflow = [
+    {
+      number: "01",
+      icon: Upload,
+      title: tr("Tải lên tệp ghi âm", "Upload Audio"),
+      description: tr(
+        "Thư ký tải tệp ghi âm cuộc họp đã thu trước lên hệ thống.",
+        "The Secretary uploads the pre-recorded meeting audio file to the system."
+      ),
+    },
+    {
+      number: "02",
+      icon: Mic2,
+      title: tr("Xử lý AI", "AI Processing"),
+      description: tr(
+        "AI thực hiện phân tách đoạn nói, nhận diện người nói và chuyển giọng nói thành văn bản.",
+        "AI performs diarization, speaker identification, and speech-to-text transcription."
+      ),
+    },
+    {
+      number: "03",
+      icon: Bot,
+      title: tr("Phân tích nội dung", "Content Analysis"),
+      description: tr(
+        "Hệ thống xác định chủ đề, nội dung chính, quyết định, công việc cần làm và hạn chót.",
+        "The system extracts topics, key points, decisions, action items, and deadlines."
+      ),
+    },
+    {
+      number: "04",
+      icon: FileText,
+      title: tr("Tạo biên bản", "Generate Minutes"),
+      description: tr(
+        "AI tạo bản nháp biên bản để Người chủ trì kiểm tra, chỉnh sửa và phê duyệt.",
+        "AI drafts the meeting minutes for the Host to review, edit, and approve."
+      ),
+    },
+  ];
 
   return (
     <div className="relative min-h-screen w-full bg-background">
@@ -164,24 +180,24 @@ export default function HomePage() {
       className="
         text-5xl
         font-black
-        leading-[1.08]
-        tracking-[-0.045em]
+        leading-[1.22]
+        tracking-[-0.03em]
 
         sm:text-6xl
-        sm:leading-[1.06]
+        sm:leading-[1.2]
 
         lg:text-7xl
 
-        xl:text-[88px]
-        xl:leading-[1.02]
+        xl:text-[84px]
+        xl:leading-[1.18]
       "
     >
       <span className="block">
-        CUỘC HỌP
+        {tr("CUỘC HỌP", "SMARTER")}
       </span>
 
       <span className="mt-2 block text-primary sm:mt-3">
-        THÔNG MINH HƠN.
+        {tr("THÔNG MINH HƠN.", "MEETINGS.")}
       </span>
     </h1>
 
@@ -196,8 +212,10 @@ export default function HomePage() {
         sm:leading-8
       "
     >
-      ICAMS chuyển đổi nội dung cuộc họp thành transcript có nhận diện
-      người nói, phân tích nội dung và tự động tạo biên bản có cấu trúc.
+      {tr(
+        "ICAMS chuyển đổi nội dung cuộc họp thành bản ghi có nhận diện người nói, phân tích nội dung và tự động tạo biên bản có cấu trúc.",
+        "ICAMS turns meeting audio into speaker-attributed transcripts, analyzes key points, and automatically generates structured meeting minutes."
+      )}
     </p>
   </div>
 
@@ -214,24 +232,8 @@ export default function HomePage() {
       "
     >
       <Link to={targetRoute}>
-        Bắt đầu cuộc họp
+        {tr("Bắt đầu", "Get Started")}
         <ArrowRight className="ml-2 size-4" />
-      </Link>
-    </Button>
-
-    <Button
-      asChild
-      variant="outline"
-      size="lg"
-      className="
-        h-14
-        rounded-xl
-        px-8
-        font-bold
-      "
-    >
-      <Link to={targetRoute}>
-        Xem cuộc họp
       </Link>
     </Button>
   </div>
@@ -260,7 +262,7 @@ export default function HomePage() {
           text-muted-foreground
         "
       >
-        Powered
+        {tr("Hỗ trợ AI", "Powered")}
       </p>
     </div>
 
@@ -280,7 +282,7 @@ export default function HomePage() {
           text-muted-foreground
         "
       >
-        Vietnamese
+        {tr("Tiếng Việt", "Vietnamese")}
       </p>
     </div>
 
@@ -300,7 +302,7 @@ export default function HomePage() {
           text-muted-foreground
         "
       >
-        Export
+        {tr("Xuất file", "Export")}
       </p>
     </div>
   </div>
@@ -320,14 +322,14 @@ export default function HomePage() {
                     </div>
 
                     <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
-                      AI Processing
+                      {tr("Xử lý AI", "AI Processing")}
                     </div>
 
                     <Badge
                       variant="secondary"
                       className="text-[9px] uppercase"
                     >
-                      Processing
+                      {tr("Đang xử lý", "Processing")}
                     </Badge>
                   </div>
 
@@ -345,7 +347,7 @@ export default function HomePage() {
                               Weekly_Meeting.wav
                             </p>
                             <p className="text-[10px] text-muted-foreground">
-                              32:18 • Vietnamese
+                              {tr("32:18 • Tiếng Việt", "32:18 • Vietnamese")}
                             </p>
                           </div>
                         </div>
@@ -376,7 +378,7 @@ export default function HomePage() {
                     {/* Transcript */}
                     <div className="space-y-5">
                       <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
-                        Live Transcript Preview
+                        {tr("Xem trước bản ghi trực tiếp", "Live Transcript Preview")}
                       </p>
 
                       <TranscriptRow
@@ -401,16 +403,15 @@ export default function HomePage() {
                     {/* AI Result */}
                     <div className="border rounded-2xl p-5 bg-primary/[0.03]">
                       <div className="flex items-center gap-2 mb-4">
-                        <Sparkles className="size-4 text-primary" />
                         <p className="text-xs font-black uppercase tracking-wider">
-                          AI Analysis
+                          {tr("Phân tích AI", "AI Analysis")}
                         </p>
                       </div>
 
                       <div className="grid grid-cols-3 gap-3">
-                        <AnalysisItem value="3" label="Speakers" />
-                        <AnalysisItem value="4" label="Decisions" />
-                        <AnalysisItem value="6" label="Actions" />
+                        <AnalysisItem value="3" label={tr("Người nói", "Speakers")} />
+                        <AnalysisItem value="4" label={tr("Quyết định", "Decisions")} />
+                        <AnalysisItem value="6" label={tr("Việc cần làm", "Actions")} />
                       </div>
                     </div>
                   </div>
@@ -427,19 +428,21 @@ export default function HomePage() {
               variant="outline"
               className="mb-5 rounded-full uppercase text-[9px] tracking-[0.2em]"
             >
-              Core Features
+              {tr("Tính năng cốt lõi", "Core Features")}
             </Badge>
 
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-              <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight">
-                TỪ AUDIO ĐẾN
+              <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15]">
+                {tr("TỪ AUDIO ĐẾN", "FROM AUDIO TO")}
                 <br />
-                <span className="text-primary">BIÊN BẢN CUỘC HỌP.</span>
+                <span className="text-primary">{tr("BIÊN BẢN CUỘC HỌP.", "MEETING MINUTES.")}</span>
               </h2>
 
               <p className="max-w-md text-muted-foreground">
-                Một quy trình AI tích hợp giúp giảm công việc ghi chép thủ công
-                và hỗ trợ quản lý nội dung cuộc họp hiệu quả hơn.
+                {tr(
+                  "Một quy trình AI tích hợp giúp giảm công việc ghi chép thủ công và hỗ trợ quản lý nội dung cuộc họp hiệu quả hơn.",
+                  "An integrated AI workflow that reduces manual note-taking and helps manage meeting content more effectively."
+                )}
               </p>
             </div>
           </div>
@@ -481,19 +484,20 @@ export default function HomePage() {
                   variant="outline"
                   className="border-background/20 text-background rounded-full"
                 >
-                  Workflow
+                  {tr("Quy trình hoạt động", "Workflow")}
                 </Badge>
 
-                <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight">
-                  HOW ICAMS
+                <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15]">
+                  {tr("ICAMS HOẠT ĐỘNG", "HOW ICAMS")}
                   <br />
-                  <span className="opacity-40">WORKS.</span>
+                  <span className="opacity-40">{tr("NHƯ THẾ NÀO.", "WORKS.")}</span>
                 </h2>
 
                 <p className="text-background/60 max-w-md leading-relaxed">
-                  Upload một file ghi âm và để hệ thống AI xử lý phần còn lại.
-                  Meeting Manager vẫn là người kiểm tra và phê duyệt biên bản
-                  cuối cùng.
+                  {tr(
+                    "Tải lên một tệp ghi âm và để hệ thống AI xử lý phần còn lại. Người chủ trì vẫn là người kiểm tra và phê duyệt biên bản cuối cùng.",
+                    "Upload an audio recording and let the AI handle the rest. The Meeting Host reviews and approves the final minutes."
+                  )}
                 </p>
               </div>
 
@@ -540,24 +544,25 @@ export default function HomePage() {
                   <ShieldCheck className="size-7 text-primary" />
                 </div>
 
-                <h2 className="text-3xl sm:text-4xl font-black tracking-tight mb-5">
-                  DỮ LIỆU CUỘC HỌP
+                <h2 className="text-3xl sm:text-4xl font-black tracking-tight mb-5 leading-[1.2]">
+                  {tr("DỮ LIỆU CUỘC HỌP", "MEETING DATA")}
                   <br />
-                  ĐƯỢC KIỂM SOÁT.
+                  {tr("ĐƯỢC KIỂM SOÁT.", "UNDER CONTROL.")}
                 </h2>
 
                 <p className="text-muted-foreground max-w-xl leading-relaxed">
-                  ICAMS sử dụng xác thực, phân quyền theo vai trò và kiểm soát
-                  truy cập đối với audio, transcript, voice sample và biên bản
-                  cuộc họp.
+                  {tr(
+                    "ICAMS sử dụng xác thực, phân quyền theo vai trò và kiểm soát truy cập đối với tệp ghi âm, bản ghi hội thoại, mẫu giọng nói và biên bản cuộc họp.",
+                    "ICAMS enforces authentication, role-based permissions, and access control for audio files, transcripts, voice profiles, and meeting minutes."
+                  )}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <SecurityItem title="JWT" subtitle="Authentication" />
-                <SecurityItem title="RBAC" subtitle="Authorization" />
-                <SecurityItem title="Logs" subtitle="Audit Trail" />
-                <SecurityItem title="Secure" subtitle="Voice Data" />
+                <SecurityItem title="JWT" subtitle={tr("Xác thực", "Authentication")} />
+                <SecurityItem title="RBAC" subtitle={tr("Phân quyền", "Authorization")} />
+                <SecurityItem title={tr("Nhật ký", "Logs")} subtitle={tr("Theo dõi truy cập", "Audit Trail")} />
+                <SecurityItem title={tr("Bảo mật", "Secure")} subtitle={tr("Dữ liệu giọng nói", "Voice Data")} />
               </div>
             </div>
           </div>
@@ -641,11 +646,11 @@ export default function HomePage() {
         "
       >
         <span className="block">
-          SẴN SÀNG CHO
+          {tr("SẴN SÀNG CHO", "READY FOR YOUR")}
         </span>
 
         <span className="mt-3 block">
-          CUỘC HỌP TIẾP THEO?
+          {tr("CUỘC HỌP TIẾP THEO?", "NEXT MEETING?")}
         </span>
       </h2>
 
@@ -671,7 +676,7 @@ export default function HomePage() {
         "
       >
         <Link to={targetRoute}>
-          Bắt đầu ngay
+          {tr("Bắt đầu ngay", "Get Started Now")}
 
           <ArrowRight
             className="

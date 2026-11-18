@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Plus, Search, Calendar, Filter } from "lucide-react";
+import { Plus, Search, RefreshCw, SlidersHorizontal, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useVoiceSamples, useMyVoiceProfiles } from "../hooks/useVoiceSamples";
 import { VoiceSampleTable } from "../components/VoiceSampleTable";
@@ -16,7 +16,7 @@ import { isCustomer, hasAdminAccess } from "@/shared/utils/role";
 import { VoiceSampleDetailModal } from "../components/VoiceSampleDetailModal";
 
 export default function ManageVoiceSampleList() {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith("/admin");
   const uploadLink = isAdmin ? "/admin/voice-models/upload" : "/voice-samples/upload";
@@ -38,9 +38,31 @@ export default function ManageVoiceSampleList() {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const hasActiveFilter = Boolean(searchTerm.trim()) || statusFilter !== "ALL";
+
   // Lấy Profile từ cả hai nguồn: GET /profiles/my-profile (chứa voiceProfiles của Customer) và GET /profiles
-  const { data: myProfiles, isLoading: isLoadingMy, error: errorMy } = useMyVoiceProfiles();
-  const { data: allSamples, isLoading: isLoadingAll, error: errorAll } = useVoiceSamples();
+  const {
+    data: myProfiles,
+    isLoading: isLoadingMy,
+    error: errorMy,
+    refetch: refetchMy,
+    isFetching: isFetchingMy,
+  } = useMyVoiceProfiles();
+  const {
+    data: allSamples,
+    isLoading: isLoadingAll,
+    error: errorAll,
+    refetch: refetchAll,
+    isFetching: isFetchingAll,
+  } = useVoiceSamples(
+    isAdmin && !hasActiveFilter ? { page: currentPage, limit: pageSize } : undefined
+  );
+
+  const isRefreshing = isFetchingMy || isFetchingAll;
+  const handleRefresh = () => {
+    refetchMy();
+    refetchAll();
+  };
 
   // Hợp nhất dữ liệu để hiển thị đầy đủ tất cả hồ sơ: hồ sơ cũ, hồ sơ mới tạo và hồ sơ đã xóa
   const combinedSamples = useMemo(() => {
@@ -74,10 +96,10 @@ export default function ManageVoiceSampleList() {
   const filteredSamples = useMemo(() => {
     if (!samples) return [];
 
-    // Không hiển thị các voice profile có trạng thái "Deleted" trên giao diện
-    let result = samples.filter(
-      (s) => s.sampleStatus?.toLowerCase() !== "deleted"
-    );
+    // Với Customer chỉ hiển thị các mẫu giọng chưa bị xóa; với Admin giữ nguyên đủ bản ghi theo trang từ server
+    let result = isCustomerUser
+      ? samples.filter((s) => s.sampleStatus?.toLowerCase() !== "deleted")
+      : [...samples];
 
     // Đối với giao diện Customer (hoặc tài khoản không phải Admin):
     // Lọc profile thuộc về chính người dùng hiện tại
@@ -165,15 +187,13 @@ export default function ManageVoiceSampleList() {
       );
     }
 
-    // Search term filter
+    // Search term filter (user or file name only, no email)
     if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
+      const term = searchTerm.trim().toLowerCase();
       result = result.filter((s) => {
         const name = (s.user?.fullName || s.speaker?.fullName || "").toLowerCase();
-        const email = (s.user?.email || s.speaker?.email || "").toLowerCase();
         const fileName = (s.storageObject?.originalFileName || "").toLowerCase();
-        const idStr = String(s.id);
-        return name.includes(term) || email.includes(term) || fileName.includes(term) || idStr.includes(term);
+        return name.includes(term) || fileName.includes(term);
       });
     }
 
@@ -187,176 +207,246 @@ export default function ManageVoiceSampleList() {
     return result;
   }, [samples, isCustomerUser, currentUser, myProfiles, statusFilter, searchTerm, sortOrder]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredSamples.length / pageSize));
-  const paginatedSamples = filteredSamples.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  );
+  const rawMeta = isAdmin && !hasActiveFilter ? allSamples?.meta : undefined;
+  const totalItems = rawMeta?.total ?? filteredSamples.length;
+  const totalPages =
+    rawMeta?.totalPages ?? Math.max(1, Math.ceil(filteredSamples.length / pageSize));
+  const hasPrevPage = Boolean(rawMeta?.hasPrevPage ?? currentPage > 1);
+  const hasNextPage = Boolean(rawMeta?.hasNextPage ?? currentPage < totalPages);
+  const paginatedSamples =
+    isAdmin && !hasActiveFilter
+      ? filteredSamples
+      : filteredSamples.slice(
+          (currentPage - 1) * pageSize,
+          currentPage * pageSize
+        );
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8">
-      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t("voiceProfiles.title")}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              {t("voiceProfiles.title")}
+            </h1>
+            {!isPageLoading && (
+              <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary border border-primary/20">
+                {totalItems} {tr("hồ sơ", "profiles")}
+              </span>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground mt-1">
             {isCustomerUser ? t("voiceProfiles.customerSubtitle") : t("voiceProfiles.subtitle")}
           </p>
         </div>
-        <Button asChild className="gap-2">
-          <Link to={uploadLink}>
-            <Plus className="h-4 w-4" />
-            {t("voiceProfiles.uploadNew")}
-          </Link>
-        </Button>
+
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="text-xs h-9 gap-1.5"
+            title={tr("Làm mới danh sách", "Refresh list")}
+          >
+            <RefreshCw
+              className={`size-3.5 ${isRefreshing ? "animate-spin text-primary" : "text-muted-foreground"}`}
+            />
+            <span className="hidden sm:inline">{tr("Làm mới", "Refresh")}</span>
+          </Button>
+          {!isAdmin && !isSystemAdminUser && (
+            <Button asChild size="sm" className="h-9 text-xs gap-1.5 shadow-sm">
+              <Link to={uploadLink}>
+                <Plus className="size-3.5" />
+                {t("voiceProfiles.uploadNew")}
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <div className="bg-card/90 backdrop-blur-md rounded-2xl border border-border/80 shadow-sm flex-1 min-w-0 w-full overflow-hidden flex flex-col">
-          {/* Header/Filters inside the table card */}
-          <div className="p-5 flex flex-col sm:flex-row gap-4 items-center justify-between">
-            <div className="relative w-full max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <input 
-                type="text" 
-                placeholder={t("common.searchPlaceholder")}
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full h-11 pl-9 pr-4 rounded-full border border-input bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-            </div>
-            <div className="flex gap-3 w-full sm:w-auto">
-              <div className="relative hidden sm:block">
-                <select 
-                  value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="h-11 pl-4 pr-8 rounded-full border border-input bg-transparent text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-ring font-medium cursor-pointer"
-                >
-                  <option value="ALL">{t("common.allStatuses")}</option>
-                  <option value="COMPLETED">{t("common.completed")}</option>
-                  <option value="PENDING">{t("common.pending")}</option>
-                </select>
-              </div>
-              <div className="relative hidden sm:block">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                <select 
-                  value={sortOrder}
-                  onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
-                  className="h-11 pl-9 pr-8 rounded-full border border-input bg-transparent text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-ring font-medium cursor-pointer"
-                >
-                  <option value="newest">{t("common.newest")}</option>
-                  <option value="oldest">{t("common.oldest")}</option>
-                </select>
-              </div>
-              <Button 
-                variant="outline" 
-                size="icon" 
-                className="h-11 w-11 rounded-full shrink-0"
-                onClick={() => {
-                  setSearchTerm("");
-                  setStatusFilter("ALL");
-                  setSortOrder("newest");
-                }}
-                title={t("common.resetFilter")}
-              >
-                <Filter className="size-4" />
-              </Button>
-            </div>
+      {/* Filter & Search Bar */}
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder={tr(
+              "Tìm theo tên người dùng hoặc tên tệp...",
+              "Search by user or file name..."
+            )}
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-8 text-xs outline-none focus:border-primary focus:bg-background focus:ring-1 focus:ring-ring"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm("");
+                setCurrentPage(1);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label={tr("Xóa tìm kiếm", "Clear search")}
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <SlidersHorizontal className="size-3.5" />
+            <span>{tr("Bộ lọc:", "Filter:")}</span>
           </div>
 
-          <div className="overflow-x-auto">
-            {isPageLoading ? (
-              <LoadingSpinner className="py-20" size="lg" />
-            ) : error ? (
-              <ErrorState 
-                title={t("voiceProfiles.loadError")}
-                description={t("voiceProfiles.loadErrorDesc")}
-              />
-            ) : !samples || samples.length === 0 ? (
-              <EmptyState
-                title={isCustomerUser ? t("voiceProfiles.customerEmptyTitle") : t("voiceProfiles.emptyTitle")}
-                description={isCustomerUser ? t("voiceProfiles.customerEmptyDesc") : t("voiceProfiles.emptyDesc")}
-              />
-            ) : filteredSamples.length === 0 ? (
-              searchTerm.trim() || statusFilter !== "ALL" ? (
-                <div className="text-center py-16 text-muted-foreground text-sm">
-                  {t("common.noResultsFound")}
-                </div>
-              ) : (
-                <div className="text-center py-16 px-4">
-                  <div className="mx-auto max-w-md space-y-3">
-                    <p className="text-base font-semibold text-foreground">
-                      {isCustomerUser ? t("voiceProfiles.customerEmptyTitle") : t("voiceProfiles.emptyTitle")}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {isCustomerUser ? t("voiceProfiles.customerEmptyDesc") : t("voiceProfiles.emptyDesc")}
-                    </p>
-                    <div className="pt-2">
-                      <Button asChild size="sm">
-                        <Link to={uploadLink}>
-                          <Plus className="mr-1.5 h-4 w-4" />
-                          {t("voiceProfiles.uploadNew")}
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )
-            ) : (
-              <VoiceSampleTable 
-                samples={paginatedSamples} 
-                onRowClick={(id) => setSelectedSampleId(id)}
-              />
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
+          >
+            <option value="ALL">{t("common.allStatuses")}</option>
+            <option value="COMPLETED">{t("common.completed")}</option>
+            <option value="PENDING">{t("common.pending")}</option>
+            {isAdmin && (
+              <option value="DELETED">{tr("Đã xóa", "Deleted")}</option>
             )}
-          </div>
-          
-          {/* Pagination */}
-          <div className="p-4 border-t border-border flex items-center justify-between text-sm text-muted-foreground">
-            <div>
-              {t("common.showing")} {filteredSamples.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} – {Math.min(currentPage * pageSize, filteredSamples.length)} {t("common.of")} {filteredSamples.length} {t("common.results")}
+          </select>
+
+          <select
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+            className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
+          >
+            <option value="newest">{t("common.newest")}</option>
+            <option value="oldest">{t("common.oldest")}</option>
+          </select>
+
+          {(searchTerm || statusFilter !== "ALL" || sortOrder !== "newest") && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchTerm("");
+                setStatusFilter("ALL");
+                setSortOrder("newest");
+                setCurrentPage(1);
+              }}
+              className="text-xs h-9 text-muted-foreground hover:text-foreground"
+            >
+              {tr("Đặt lại", "Reset")}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Content Area */}
+      {isPageLoading ? (
+        <div className="rounded-2xl border border-border bg-card p-12 text-center shadow-sm">
+          <LoadingSpinner />
+          <p className="mt-3 text-xs text-muted-foreground">
+            {tr("Đang tải danh sách hồ sơ giọng nói...", "Loading voice profiles...")}
+          </p>
+        </div>
+      ) : error ? (
+        <ErrorState
+          title={t("voiceProfiles.loadError")}
+          description={t("voiceProfiles.loadErrorDesc")}
+        />
+      ) : !samples || samples.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
+          <EmptyState
+            title={isCustomerUser ? t("voiceProfiles.customerEmptyTitle") : t("voiceProfiles.emptyTitle")}
+            description={isCustomerUser ? t("voiceProfiles.customerEmptyDesc") : t("voiceProfiles.emptyDesc")}
+          />
+        </div>
+      ) : filteredSamples.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-card p-12 text-center shadow-sm">
+          {searchTerm.trim() || statusFilter !== "ALL" ? (
+            <p className="text-sm text-muted-foreground">{t("common.noResultsFound")}</p>
+          ) : (
+            <div className="mx-auto max-w-md space-y-3">
+              <p className="text-base font-semibold text-foreground">
+                {isCustomerUser ? t("voiceProfiles.customerEmptyTitle") : t("voiceProfiles.emptyTitle")}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {isCustomerUser ? t("voiceProfiles.customerEmptyDesc") : t("voiceProfiles.emptyDesc")}
+              </p>
+              {!isAdmin && !isSystemAdminUser && (
+                <div className="pt-2">
+                  <Button asChild size="sm">
+                    <Link to={uploadLink}>
+                      <Plus className="mr-1.5 h-4 w-4" />
+                      {t("voiceProfiles.uploadNew")}
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <VoiceSampleTable
+              samples={paginatedSamples}
+              onRowClick={(id) => setSelectedSampleId(id)}
+            />
+          </div>
+
+          {/* Pagination */}
+          <div className="px-4 py-3 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+            <div>
+              {t("common.showing")}{" "}
+              <strong className="text-foreground">
+                {totalItems > 0 ? (currentPage - 1) * pageSize + 1 : 0}–
+                {Math.min(currentPage * pageSize, totalItems)}
+              </strong>{" "}
+              {t("common.of")}{" "}
+              <strong className="text-foreground">{totalItems}</strong>{" "}
+              {t("common.results")}
+            </div>
+
             <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1">
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  className="size-8" 
-                  disabled={currentPage <= 1}
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-lg"
+                  disabled={!hasPrevPage}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 >
-                   <span className="sr-only">Previous</span>
-                   &lt;
+                  <ChevronLeft className="size-3.5" />
                 </Button>
                 <span className="px-2 text-xs font-semibold text-foreground">
                   {currentPage} / {totalPages}
                 </span>
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  className="size-8" 
-                  disabled={currentPage >= totalPages}
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-lg"
+                  disabled={!hasNextPage}
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 >
-                   <span className="sr-only">Next</span>
-                   &gt;
+                  <ChevronRight className="size-3.5" />
                 </Button>
               </div>
-              <div className="flex items-center gap-2 hidden sm:flex">
-                <span>{t("common.showing")}</span>
-                <select 
+
+              <div className="hidden sm:flex items-center gap-2">
+                <select
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="h-8 pl-2 pr-6 rounded-md border border-input bg-transparent text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-ring"
+                  className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs outline-none focus:border-primary"
                 >
                   <option value={10}>10 / {t("common.rowsPerPage")}</option>
                   <option value={20}>20 / {t("common.rowsPerPage")}</option>
@@ -366,14 +456,15 @@ export default function ManageVoiceSampleList() {
             </div>
           </div>
         </div>
-        
-        {selectedSampleId && (
-          <VoiceSampleDetailModal 
-            id={selectedSampleId} 
-            onClose={() => setSelectedSampleId(null)} 
-          />
-        )}
-      </div>
+      )}
+
+      {selectedSampleId && (
+        <VoiceSampleDetailModal
+          id={selectedSampleId}
+          onClose={() => setSelectedSampleId(null)}
+          isAdminView={isAdmin || isSystemAdminUser}
+        />
+      )}
     </div>
   );
 }

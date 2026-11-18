@@ -2,12 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/shared/constants";
 import { audioUploadService } from "../services";
-import type { UploadAudioMeetingDto, AudioUpload } from "../types";
+import type {
+  UploadAudioMeetingDto,
+  AudioUpload,
+  GetAudioUploadsParams,
+} from "../types";
 
-export function useAudioUploads() {
+export function useAudioUploads(params?: GetAudioUploadsParams) {
   return useQuery({
-    queryKey: QUERY_KEYS.AUDIO_UPLOADS,
-    queryFn: () => audioUploadService.getAll(),
+    queryKey: params ? [...QUERY_KEYS.AUDIO_UPLOADS, params] : QUERY_KEYS.AUDIO_UPLOADS,
+    queryFn: () => audioUploadService.getAll(params),
   });
 }
 

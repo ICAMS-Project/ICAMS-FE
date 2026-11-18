@@ -9,6 +9,7 @@ interface MeetingWorkflowStepperProps {
   onStepChange?: (step: WorkflowStep) => void;
   isAudioUploaded?: boolean;
   isAiComplete?: boolean;
+  isMinutesComplete?: boolean;
 }
 
 export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
@@ -16,6 +17,7 @@ export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
   onStepChange,
   isAudioUploaded = false,
   isAiComplete = false,
+  isMinutesComplete = false,
 }) => {
   const { tr } = useTranslation();
   const steps = [
@@ -31,9 +33,11 @@ export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
           const isCurrent = currentStep === step.number;
           // Step 1 is ONLY done if an audio file was actually uploaded!
           // Step 2 is ONLY done if AI analysis has completed!
+          // Step 3 is ONLY done if minutes, audio, and content are all present!
           const isDone =
             (step.number === 1 && isAudioUploaded) ||
-            (step.number === 2 && isAiComplete);
+            (step.number === 2 && isAiComplete) ||
+            (step.number === 3 && isMinutesComplete);
 
           return (
             <React.Fragment key={step.number}>

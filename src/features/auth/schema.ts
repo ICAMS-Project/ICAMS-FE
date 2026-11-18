@@ -11,6 +11,7 @@ export const registerSchema = z
     email: z
       .string()
       .trim()
+      .toLowerCase()
       .min(1, { message: "Email là bắt buộc" })
       .email({ message: "Email không đúng định dạng" }),
 
@@ -46,6 +47,7 @@ export const loginSchema = z.object({
   email: z
     .string()
     .trim()
+    .toLowerCase()
     .min(1, { message: "Email là bắt buộc" })
     .email({ message: "Email không đúng định dạng" }),
   password: z.string().min(1, { message: "Mật khẩu là bắt buộc" }),
@@ -85,6 +87,7 @@ export const resetPasswordSchema = z
     email: z
       .string()
       .trim()
+      .toLowerCase()
       .min(1, { message: "Email là bắt buộc" })
       .email({ message: "Email không đúng định dạng" }),
     otp: z
@@ -155,7 +158,8 @@ export const updateProfileSchema = z.object({
     .string()
     .trim()
     .min(1, { message: "Họ và tên là bắt buộc" })
-    .min(2, { message: "Họ và tên phải có ít nhất 2 ký tự" }),
+    .min(2, { message: "Họ và tên phải có ít nhất 2 ký tự" })
+    .max(50, { message: "Họ và tên không được vượt quá 50 ký tự" }),
   email: z
     .string()
     .trim()
@@ -163,11 +167,17 @@ export const updateProfileSchema = z.object({
     .email({ message: "Email không đúng định dạng" }),
   phoneNumber: z
     .string()
+    .trim()
     .optional()
     .refine(
-      (val) => !val || val.trim() === "" || /^[0-9+\s\-()]{8,15}$/.test(val.trim()),
+      (val) => {
+        if (!val) return true;
+        if (!/^[0-9+\s\-().]+$/.test(val)) return false;
+        const normalized = val.replace(/[\s\-().]/g, "");
+        return /^(0\d{9,10}|\+[1-9]\d{7,14})$/.test(normalized);
+      },
       {
-        message: "Số điện thoại không hợp lệ (8-15 ký tự số)",
+        message: "Số điện thoại không hợp lệ (VD: 0987654321 hoặc +84987654321)",
       }
     ),
 });
@@ -183,4 +193,37 @@ export type ResetPasswordSchemaType = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordFormInput = z.input<typeof changePasswordSchema>;
 export type ChangePasswordSchemaType = z.infer<typeof changePasswordSchema>;
 export type UpdateProfileSchemaType = z.infer<typeof updateProfileSchema>;
+
+const AUTH_ERROR_TRANSLATIONS: Record<string, string> = {
+  "Họ và tên là bắt buộc": "Full name is required",
+  "Họ và tên phải có ít nhất 2 ký tự": "Full name must be at least 2 characters",
+  "Họ và tên không được vượt quá 50 ký tự": "Full name must not exceed 50 characters",
+  "Email là bắt buộc": "Email is required",
+  "Email không đúng định dạng": "Invalid email format",
+  "Mật khẩu là bắt buộc": "Password is required",
+  "Mật khẩu mới là bắt buộc": "New password is required",
+  "Mật khẩu hiện tại là bắt buộc": "Current password is required",
+  "Mật khẩu tối thiểu 8 ký tự": "Password must be at least 8 characters",
+  "Phải có ít nhất 1 chữ hoa": "Must contain at least 1 uppercase letter",
+  "Phải có ít nhất 1 số": "Must contain at least 1 number",
+  "Phải có ít nhất 1 ký tự đặc biệt (!@#$%^&*)":
+    "Must contain at least 1 special character (!@#$%^&*)",
+  "Vui lòng xác nhận mật khẩu": "Please confirm your password",
+  "Vui lòng xác nhận mật khẩu mới": "Please confirm your new password",
+  "Nhập lại mật khẩu không khớp": "Passwords do not match",
+  "Nhập lại mật khẩu mới không khớp": "New passwords do not match",
+  "Mã OTP là bắt buộc": "OTP code is required",
+  "Số điện thoại không hợp lệ (VD: 0987654321 hoặc +84987654321)":
+    "Invalid phone number (e.g. 0987654321 or +84987654321)",
+};
+
+export function translateAuthError(
+  message: string | undefined,
+  tr: (vi: string, en: string) => string,
+): string | undefined {
+  if (!message) return undefined;
+  const enMsg = AUTH_ERROR_TRANSLATIONS[message];
+  return enMsg ? tr(message, enMsg) : message;
+}
+
 

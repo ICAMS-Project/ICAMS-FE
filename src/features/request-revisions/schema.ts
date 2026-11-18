@@ -35,9 +35,13 @@ export const updateRequestRevisionSchema = z.object({
     .max(3000, "Nội dung không được vượt quá 3000 ký tự")
     .optional(),
   meetingRecordId: z.string().optional(),
+  meetingId: z.string().optional(),
   managerId: z.string().optional(),
   secretaryId: z.string().optional(),
   status: requestRevisionStatusEnum.optional(),
+  emails: z
+    .array(z.string().trim().email("Email không đúng định dạng"))
+    .optional(),
 });
 
 export type UpdateRequestRevisionFormData = z.infer<
@@ -46,6 +50,9 @@ export type UpdateRequestRevisionFormData = z.infer<
 
 export const updateRevisionStatusSchema = z.object({
   status: requestRevisionStatusEnum,
+  emails: z
+    .array(z.string().trim().email("Email không đúng định dạng"))
+    .optional(),
 });
 
 export type UpdateRevisionStatusFormData = z.infer<

@@ -2,8 +2,11 @@ import { Mic } from "lucide-react";
 import { LoginForm } from "../components/LoginForm";
 import { AuthVisualCard } from "../components/AuthVisualCard";
 import { AuthBackground } from "../components/AuthBackground";
+import { useTranslation } from "@/shared/i18n";
 
 export default function LoginPage() {
+  const { tr } = useTranslation();
+
   return (
     <div
       className="
@@ -105,17 +108,19 @@ export default function LoginPage() {
                   xl:text-[36px]
                 "
               >
-                Mọi cuộc họp,
+                {tr("Mọi cuộc họp,", "Every meeting,")}
                 <br />
                 <span className="text-primary">
-                  luôn trong tầm tay.
+                  {tr("luôn trong tầm tay.", "always within reach.")}
                 </span>
               </h1>
             </div>
 
             <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Chuyển đổi âm thanh thành biên bản có cấu trúc, phân công công việc
-              tự động và theo dõi tiến độ một cách liền mạch.
+              {tr(
+                "Chuyển đổi âm thanh thành biên bản có cấu trúc, phân công công việc tự động và theo dõi tiến độ một cách liền mạch.",
+                "Transform audio into structured meeting minutes, automate task assignments, and track progress seamlessly."
+              )}
             </p>
           </div>
 
@@ -141,10 +146,13 @@ export default function LoginPage() {
           <div className="mx-auto w-full max-w-[360px]">
             <div className="mb-8">
               <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-                Chào mừng trở lại
+                {tr("Chào mừng trở lại", "Welcome back")}
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Đăng nhập để tiếp tục làm việc với ICAMS
+                {tr(
+                  "Đăng nhập để tiếp tục làm việc với ICAMS",
+                  "Sign in to continue working with ICAMS"
+                )}
               </p>
             </div>
 

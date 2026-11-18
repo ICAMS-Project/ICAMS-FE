@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { loginSchema, type LoginSchemaType } from "../schema";
+import { loginSchema, translateAuthError, type LoginSchemaType } from "../schema";
 import { useForm } from "react-hook-form";
 import {
   useLoginMutation,
@@ -11,7 +11,7 @@ import { Label } from "@/shared/components/ui/label";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
 import { Link } from "react-router-dom";
-import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Loader2, Lock, ShieldCheck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,9 +21,16 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
+import { useTranslation } from "@/shared/i18n";
 
 export function LoginForm() {
-  const loginMutation = useLoginMutation();
+  const { tr } = useTranslation();
+  const [lockedAlert, setLockedAlert] = useState<{ email: string; message: string } | null>(null);
+  const loginMutation = useLoginMutation({
+    onAccountLocked: (email, message) =>
+      setLockedAlert({ email: email.trim().toLowerCase(), message }),
+    onLoginSuccess: () => setLockedAlert(null),
+  });
   const resendOtpMutation = useResendOtpMutation();
   const verifyEmailMutation = useVerifyEmailMutation();
 
@@ -55,14 +62,14 @@ export function LoginForm() {
 
   const onSubmit = async (data: LoginSchemaType) => {
     loginMutation.mutate({
-      email: data.email.trim(),
+      email: data.email.trim().toLowerCase(),
       password: data.password,
     });
   };
 
   const handleOpenVerifyDialog = () => {
     if (currentEmail) {
-      setVerifyEmail(currentEmail);
+      setVerifyEmail(currentEmail.trim().toLowerCase());
     }
     setVerifyOtp("");
     setIsVerifyDialogOpen(true);
@@ -72,7 +79,7 @@ export function LoginForm() {
     e.preventDefault();
     if (!verifyEmail.trim() || !verifyOtp.trim()) return;
     verifyEmailMutation.mutate(
-      { email: verifyEmail.trim(), otp: verifyOtp.trim() },
+      { email: verifyEmail.trim().toLowerCase(), otp: verifyOtp.trim() },
       {
         onSuccess: () => {
           setIsVerifyDialogOpen(false);
@@ -83,7 +90,7 @@ export function LoginForm() {
 
   const handleResendOtp = () => {
     if (!verifyEmail.trim()) return;
-    resendOtpMutation.mutate({ email: verifyEmail.trim() });
+    resendOtpMutation.mutate({ email: verifyEmail.trim().toLowerCase() });
   };
 
   return (
@@ -96,18 +103,24 @@ export function LoginForm() {
             id="email"
             type="email"
             placeholder="example@gmail.com"
-            {...register("email")}
+            {...register("email", {
+              onChange: (e) => {
+                e.target.value = e.target.value.toLowerCase();
+              },
+            })}
             className={errors.email ? "border-destructive" : ""}
             autoComplete="email"
           />
           {errors.email && (
-            <p className="text-xs text-destructive">{errors.email.message}</p>
+            <p className="text-xs text-destructive">
+              {translateAuthError(errors.email.message, tr)}
+            </p>
           )}
         </div>
 
         {/* PASSWORD */}
         <div className="space-y-2">
-          <Label htmlFor="password">Mật khẩu</Label>
+          <Label htmlFor="password">{tr("Mật khẩu", "Password")}</Label>
           <div className="relative">
             <Input
               id="password"
@@ -127,7 +140,9 @@ export function LoginForm() {
             </button>
           </div>
           {errors.password && (
-            <p className="text-xs text-destructive">{errors.password.message}</p>
+            <p className="text-xs text-destructive">
+              {translateAuthError(errors.password.message, tr)}
+            </p>
           )}
         </div>
 
@@ -138,7 +153,7 @@ export function LoginForm() {
             onClick={() => setIsForgotDialogOpen(true)}
             className="text-primary hover:underline font-medium"
           >
-            Quên mật khẩu?
+            {tr("Quên mật khẩu?", "Forgot password?")}
           </button>
 
           <button
@@ -146,9 +161,21 @@ export function LoginForm() {
             onClick={handleOpenVerifyDialog}
             className="text-muted-foreground hover:text-primary hover:underline transition-colors"
           >
-            Chưa xác thực email / OTP?
+            {tr("Chưa xác thực email / OTP?", "Unverified email / OTP?")}
           </button>
         </div>
+
+        {/* ACCOUNT LOCKED ALERT */}
+        {lockedAlert &&
+          lockedAlert.email === (currentEmail || "").trim().toLowerCase() && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+            >
+              <Lock className="mt-0.5 size-4 shrink-0" />
+              <span>{lockedAlert.message}</span>
+            </div>
+          )}
 
         {/* SUBMIT BUTTON */}
         <Button
@@ -159,21 +186,23 @@ export function LoginForm() {
           {loginMutation.isPending || isSubmitting ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Đang đăng nhập...
+              {tr("Đang đăng nhập...", "Signing in...")}
             </>
           ) : (
-            "Đăng nhập"
+            tr("Đăng nhập", "Sign in")
           )}
         </Button>
 
         {/* SIGN UP REDIRECT */}
         <div className="text-center text-sm">
-          <span className="text-muted-foreground">Chưa có tài khoản? </span>
+          <span className="text-muted-foreground">
+            {tr("Chưa có tài khoản? ", "Don't have an account? ")}
+          </span>
           <Link
             to="/register"
             className="text-primary hover:underline font-medium"
           >
-            Đăng ký ngay
+            {tr("Đăng ký ngay", "Sign up now")}
           </Link>
         </div>
       </form>
@@ -185,16 +214,21 @@ export function LoginForm() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <ShieldCheck className="size-5 text-primary" />
-                Xác thực tài khoản bằng OTP
+                {tr("Xác thực tài khoản bằng OTP", "Verify Account via OTP")}
               </DialogTitle>
               <DialogDescription>
-                Nhập email và mã OTP được gửi về hộp thư để kích hoạt tài khoản của bạn.
+                {tr(
+                  "Nhập email và mã OTP được gửi về hộp thư để kích hoạt tài khoản của bạn.",
+                  "Enter your email and the OTP code sent to your inbox to activate your account."
+                )}
               </DialogDescription>
             </DialogHeader>
 
             <div className="py-4 space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="verify-email">Email tài khoản</Label>
+                <Label htmlFor="verify-email">
+                  {tr("Email tài khoản", "Account Email")}
+                </Label>
                 <Input
                   id="verify-email"
                   type="email"
@@ -207,14 +241,16 @@ export function LoginForm() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="verify-otp">Mã OTP</Label>
+                  <Label htmlFor="verify-otp">{tr("Mã OTP", "OTP Code")}</Label>
                   <button
                     type="button"
                     onClick={handleResendOtp}
                     disabled={resendOtpMutation.isPending || !verifyEmail.trim()}
                     className="text-xs text-primary hover:underline font-medium disabled:opacity-50"
                   >
-                    {resendOtpMutation.isPending ? "Đang gửi..." : "Gửi lại OTP"}
+                    {resendOtpMutation.isPending
+                      ? tr("Đang gửi...", "Sending...")
+                      : tr("Gửi lại OTP", "Resend OTP")}
                   </button>
                 </div>
                 <Input
@@ -235,7 +271,7 @@ export function LoginForm() {
                 onClick={() => setIsVerifyDialogOpen(false)}
                 disabled={verifyEmailMutation.isPending}
               >
-                Đóng
+                {tr("Đóng", "Close")}
               </Button>
               <Button
                 type="submit"
@@ -248,10 +284,10 @@ export function LoginForm() {
                 {verifyEmailMutation.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Đang kích hoạt...
+                    {tr("Đang kích hoạt...", "Activating...")}
                   </>
                 ) : (
-                  "Kích hoạt tài khoản"
+                  tr("Kích hoạt tài khoản", "Activate Account")
                 )}
               </Button>
             </DialogFooter>
@@ -265,10 +301,13 @@ export function LoginForm() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <KeyRound className="size-5 text-primary" />
-              Khôi phục mật khẩu
+              {tr("Khôi phục mật khẩu", "Password Recovery")}
             </DialogTitle>
             <DialogDescription>
-              Nhập email tài khoản để nhận mã OTP xác thực và đặt lại mật khẩu mới.
+              {tr(
+                "Nhập email tài khoản để nhận mã OTP xác thực và đặt lại mật khẩu mới.",
+                "Enter your account email to receive an OTP verification code and reset your password."
+              )}
             </DialogDescription>
           </DialogHeader>
 

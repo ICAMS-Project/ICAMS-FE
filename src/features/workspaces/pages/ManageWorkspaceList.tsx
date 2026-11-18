@@ -8,8 +8,10 @@ import { CreateWorkspaceModal } from "../components/CreateWorkspaceModal";
 import { EditWorkspaceModal } from "../components/EditWorkspaceModal";
 import { DeleteWorkspaceModal } from "../components/DeleteWorkspaceModal";
 import { AssignUserModal } from "../components/AssignUserModal";
-import type { Workspace } from "../types";
+import type { Workspace, WorkspacePaginationMeta } from "../types";
 import { useTranslation } from "@/shared/i18n";
+import { Pagination } from "@/shared/components/common/Pagination";
+import type { PaginationMeta } from "@/shared/types";
 
 export default function ManageWorkspaceList() {
   const location = useLocation();
@@ -17,10 +19,13 @@ export default function ManageWorkspaceList() {
   const isAdminPath = location.pathname.startsWith("/admin");
   const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 20;
+
   // Khi ở trang người dùng (/workspaces), gọi API GET /workspaces/my-workspaces để chỉ lấy workspace mà tài khoản này được gán vào
-  // Khi ở trang quản trị hệ thống (/admin/workspaces), gọi API GET /workspaces để lấy tất cả workspace
+  // Khi ở trang quản trị hệ thống (/admin/workspaces), gọi API GET /workspaces (phân trang 20/page) để lấy danh sách workspace
   const myWorkspacesQuery = useMyWorkspaces();
-  const allWorkspacesQuery = useWorkspaces();
+  const allWorkspacesQuery = useWorkspaces({ page: currentPage, limit: pageSize });
   const activeQuery = isAdminPath ? allWorkspacesQuery : myWorkspacesQuery;
   const { isLoading, refetch, isFetching } = activeQuery;
   const rawWorkspaces = activeQuery.data;
@@ -29,6 +34,8 @@ export default function ManageWorkspaceList() {
     : Array.isArray((rawWorkspaces as unknown as { data?: unknown })?.data)
     ? ((rawWorkspaces as unknown as { data: Workspace[] }).data)
     : [];
+
+  const rawMeta = (rawWorkspaces as { meta?: WorkspacePaginationMeta } | undefined)?.meta;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -75,8 +82,45 @@ export default function ManageWorkspaceList() {
       });
   }, [workspaces, searchTerm, statusFilter, sortBy]);
 
+  const paginationMeta: PaginationMeta = useMemo(() => {
+    if (rawMeta) {
+      const totalItems = rawMeta.total ?? workspaces.length;
+      const itemsPerPage = rawMeta.limit ?? pageSize;
+      const totalPages =
+        rawMeta.totalPages ?? Math.max(1, Math.ceil(totalItems / itemsPerPage));
+      const page = rawMeta.page ?? currentPage;
+      return {
+        totalItems,
+        totalPages,
+        itemsPerPage,
+        currentPage: page,
+        hasNextPage: Boolean(rawMeta.hasNextPage ?? page < totalPages),
+        hasPreviousPage: Boolean(rawMeta.hasPrevPage ?? page > 1),
+      };
+    }
+
+    const totalItems = filteredWorkspaces.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    return {
+      totalItems,
+      totalPages,
+      itemsPerPage: pageSize,
+      currentPage,
+      hasNextPage: currentPage < totalPages,
+      hasPreviousPage: currentPage > 1,
+    };
+  }, [rawMeta, workspaces.length, filteredWorkspaces.length, currentPage, pageSize]);
+
+  const displayedWorkspaces = useMemo(() => {
+    if (rawMeta) {
+      return filteredWorkspaces;
+    }
+    const startIdx = (currentPage - 1) * pageSize;
+    return filteredWorkspaces.slice(startIdx, startIdx + pageSize);
+  }, [rawMeta, filteredWorkspaces, currentPage, pageSize]);
+
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -127,7 +171,9 @@ export default function ManageWorkspaceList() {
           <span className="text-[11px] font-medium text-muted-foreground">
             {tr("Tổng Workspace", "Total Workspaces")}
           </span>
-          <p className="text-xl font-extrabold text-foreground mt-0.5">{workspaces.length}</p>
+          <p className="text-xl font-extrabold text-foreground mt-0.5">
+            {rawMeta?.total ?? workspaces.length}
+          </p>
         </div>
         <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
           <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
@@ -213,18 +259,49 @@ export default function ManageWorkspaceList() {
             </div>
           ))}
         </div>
-      ) : filteredWorkspaces.length > 0 ? (
-        <div className="flex flex-wrap gap-6 sm:gap-8 pt-2">
-          {filteredWorkspaces.map((ws) => (
-            <WorkspaceCard
-              key={ws.id}
-              workspace={ws}
-              basePath={basePath}
-              onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
-              onEdit={(target) => setSelectedWorkspaceForEdit(target)}
-              onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
+      ) : displayedWorkspaces.length > 0 ? (
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-6 sm:gap-8 pt-2">
+            {displayedWorkspaces.map((ws) => (
+              <WorkspaceCard
+                key={ws.id}
+                workspace={ws}
+                basePath={basePath}
+                onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
+                onEdit={(target) => setSelectedWorkspaceForEdit(target)}
+                onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
+              />
+            ))}
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card/80 backdrop-blur-sm px-6 py-4 shadow-2xs">
+            <div className="text-xs text-muted-foreground">
+              {tr("Hiển thị", "Showing")}{" "}
+              <strong className="text-foreground">
+                {paginationMeta.totalItems === 0
+                  ? 0
+                  : (paginationMeta.currentPage - 1) * paginationMeta.itemsPerPage + 1}
+              </strong>{" "}
+              -{" "}
+              <strong className="text-foreground">
+                {Math.min(
+                  paginationMeta.currentPage * paginationMeta.itemsPerPage,
+                  paginationMeta.totalItems
+                )}
+              </strong>{" "}
+              {tr("trong tổng số", "of")}{" "}
+              <strong className="text-foreground">
+                {paginationMeta.totalItems}
+              </strong>{" "}
+              Workspace
+            </div>
+
+            <Pagination
+              meta={paginationMeta}
+              onPageChange={(page) => setCurrentPage(page)}
             />
-          ))}
+          </div>
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center p-12 text-center border border-dashed border-border rounded-3xl bg-muted/10">

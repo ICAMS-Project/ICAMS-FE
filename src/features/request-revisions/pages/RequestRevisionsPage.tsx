@@ -15,6 +15,9 @@ import {
 } from "../components";
 import { useRequestRevisions } from "../hooks";
 import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
+import { useAuthStore } from "@/features/auth/store";
+import { hasAdminAccess } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 
 export default function RequestRevisionsPage() {
@@ -23,6 +26,13 @@ export default function RequestRevisionsPage() {
   const [meetingFilter, setMeetingFilter] = useState<string | undefined>(undefined);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
+  const { data: meUser } = useGetMeQuery();
+  const storeUser = useAuthStore((s) => s.user);
+  const storeRole = useAuthStore((s) => s.role);
+  const currentUser = meUser || storeUser;
+  const userRole = currentUser?.role || storeRole;
+  const isAdmin = hasAdminAccess(userRole, currentUser?.roles);
+
   const { data: revisions = [], isLoading, refetch } = useRequestRevisions({
     status: statusFilter,
     meetingRecordId: meetingFilter,
@@ -30,24 +40,60 @@ export default function RequestRevisionsPage() {
 
   const { data: allMeetings = [] } = useMeetingRecords();
 
+  // Customer chỉ thấy những yêu cầu mà bản thân là người liên quan (sender hoặc reviewer)
+  const visibleRevisions = useMemo(() => {
+    if (isAdmin) return revisions;
+    const myId = currentUser?.id ? String(currentUser.id).trim() : "";
+    const myEmail = (currentUser?.email || "").trim().toLowerCase();
+    if (!myId && !myEmail) return [];
+
+    return revisions.filter((rev) => {
+      const relatedIds = [
+        rev.senderId,
+        rev.reviewerId,
+        rev.secretaryId,
+        rev.managerId,
+        rev.sender?.id,
+        rev.reviewer?.id,
+        rev.secretary?.id,
+        rev.manager?.id,
+      ]
+        .filter(Boolean)
+        .map((id) => String(id).trim());
+
+      if (myId && relatedIds.includes(myId)) return true;
+
+      const relatedEmails = [
+        rev.sender?.email,
+        rev.reviewer?.email,
+        rev.secretary?.email,
+        rev.manager?.email,
+      ]
+        .filter(Boolean)
+        .map((email) => String(email).trim().toLowerCase());
+
+      return Boolean(myEmail && relatedEmails.includes(myEmail));
+    });
+  }, [revisions, isAdmin, currentUser]);
+
   // Statistics
   const stats = useMemo(() => {
-    const total = revisions.length;
-    const pending = revisions.filter((r) => r.status === "pending").length;
-    const inProgress = revisions.filter(
+    const total = visibleRevisions.length;
+    const pending = visibleRevisions.filter((r) => r.status === "pending").length;
+    const inProgress = visibleRevisions.filter(
       (r) => r.status === "in_progress" || r.status === "no" || r.status === "rejected"
     ).length;
-    const completed = revisions.filter(
+    const completed = visibleRevisions.filter(
       (r) =>
         r.status === "completed" ||
         r.status === "approved" ||
         r.status === "yes"
     ).length;
     return { total, pending, inProgress, completed };
-  }, [revisions]);
+  }, [visibleRevisions]);
 
   return (
-    <div className="flex-1 space-y-6 p-6 lg:p-8 max-w-7xl mx-auto">
+    <div className="w-full flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-5">
         <div className="space-y-1">
@@ -177,7 +223,7 @@ export default function RequestRevisionsPage() {
 
       {/* Main Table */}
       <RevisionListTable
-        revisions={revisions}
+        revisions={visibleRevisions}
         isLoading={isLoading}
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}

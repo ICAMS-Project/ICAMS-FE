@@ -32,6 +32,14 @@ export function useMeetingRecordUsers(id?: string) {
   });
 }
 
+export function useMeetingRecordEmails(meetingRecordId?: string) {
+  return useQuery({
+    queryKey: QUERY_KEYS.MEETING_RECORD_EMAILS(meetingRecordId || ""),
+    queryFn: () => meetingRecordService.getMeetingEmails(meetingRecordId || ""),
+    enabled: !!meetingRecordId,
+  });
+}
+
 export function useWorkspaceMeetingRecords(workspaceId?: string) {
   return useQuery({
     queryKey: workspaceId

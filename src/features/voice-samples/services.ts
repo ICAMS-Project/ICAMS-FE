@@ -3,18 +3,146 @@ import { API_ENDPOINTS } from "@/shared/constants";
 import type {
   VoiceSample,
   VoiceSampleListResponse,
+  VoiceSamplePaginationMeta,
+  GetVoiceSamplesParams,
   UploadVoiceSampleDto,
   CreateProfileDto,
   UpdateProfileDto,
 } from "./types";
 
+const extractVoiceSampleListAndMeta = (
+  response: unknown,
+  fallbackPage: number,
+  fallbackLimit: number
+): { items: VoiceSample[]; meta?: VoiceSamplePaginationMeta } => {
+  const resObj = response as {
+    data?: VoiceSample[];
+    meta?: Partial<VoiceSamplePaginationMeta>;
+  };
+  const items: VoiceSample[] = Array.isArray(response)
+    ? (response as VoiceSample[])
+    : Array.isArray(resObj?.data)
+      ? resObj.data
+      : [];
+
+  const rawMeta = resObj?.meta;
+  if (!rawMeta) {
+    return { items };
+  }
+
+  const total = Number(rawMeta.total ?? items.length);
+  const page = Number(rawMeta.page ?? fallbackPage);
+  const limit = Number(rawMeta.limit ?? fallbackLimit);
+  const totalPages = Number(
+    rawMeta.totalPages ?? Math.max(1, Math.ceil(total / Math.max(1, limit)))
+  );
+
+  return {
+    items,
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages,
+      hasNextPage: Boolean(rawMeta.hasNextPage ?? page < totalPages),
+      hasPrevPage: Boolean(rawMeta.hasPrevPage ?? page > 1),
+    },
+  };
+};
+
 export const voiceSampleService = {
-  // Lấy danh sách Profile / Voice Sample - GET /profiles
-  async getAll(): Promise<VoiceSampleListResponse> {
-    const response = await apiClient.get<VoiceSampleListResponse>(
-      API_ENDPOINTS.VOICE_SAMPLES.BASE
+  // Lấy danh sách Profile / Voice Sample - GET /profiles (hỗ trợ phân trang page, limit)
+  async getAll(params?: GetVoiceSamplesParams): Promise<VoiceSampleListResponse> {
+    if (params?.page !== undefined || params?.limit !== undefined) {
+      const reqPage = params.page ?? 1;
+      const reqLimit = params.limit ?? 10;
+      const response = await apiClient.get<VoiceSampleListResponse>(
+        API_ENDPOINTS.VOICE_SAMPLES.BASE,
+        { params: { page: reqPage, limit: reqLimit } }
+      );
+      const { items, meta } = extractVoiceSampleListAndMeta(
+        response,
+        reqPage,
+        reqLimit
+      );
+      const result = [...items] as VoiceSampleListResponse;
+      if (meta) {
+        result.meta = meta;
+      }
+      return result;
+    }
+
+    const firstPage = await apiClient.get<VoiceSampleListResponse>(
+      API_ENDPOINTS.VOICE_SAMPLES.BASE,
+      { params: { page: 1, limit: 100 } }
     );
-    return response as unknown as VoiceSampleListResponse;
+    const firstPageObj = firstPage as unknown as {
+      data?: VoiceSample[];
+      meta?: { totalPages?: number; limit?: number };
+    };
+    const firstList: VoiceSample[] = Array.isArray(firstPage)
+      ? (firstPage as unknown as VoiceSample[])
+      : Array.isArray(firstPageObj?.data)
+      ? firstPageObj.data
+      : [];
+
+    const meta = firstPageObj?.meta;
+    const totalPages = Number(meta?.totalPages || 1);
+
+    if (totalPages > 1) {
+      const pagePromises: Promise<VoiceSample[]>[] = [];
+      for (let page = 2; page <= totalPages; page++) {
+        pagePromises.push(
+          apiClient
+            .get<VoiceSampleListResponse>(API_ENDPOINTS.VOICE_SAMPLES.BASE, {
+              params: { page, limit: Number(meta?.limit || 100) },
+            })
+            .then((res) => {
+              const resObj = res as unknown as { data?: VoiceSample[] };
+              return Array.isArray(res)
+                ? (res as unknown as VoiceSample[])
+                : Array.isArray(resObj?.data)
+                ? resObj.data
+                : [];
+            })
+            .catch(() => [])
+        );
+      }
+
+      const otherPages = await Promise.all(pagePromises);
+      const map = new Map<string, VoiceSample>();
+      for (const item of firstList) {
+        if (item && item.id !== undefined && item.id !== null) {
+          map.set(String(item.id), item);
+        }
+      }
+      for (const pageItems of otherPages) {
+        for (const item of pageItems) {
+          if (item && item.id !== undefined && item.id !== null) {
+            map.set(String(item.id), item);
+          }
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    return firstList;
+  },
+
+  // Lấy danh sách Profile theo userId - GET /profiles?userId=...
+  async getByUserId(userId: string): Promise<VoiceSample[]> {
+    try {
+      const response = await apiClient.get<VoiceSampleListResponse>(
+        API_ENDPOINTS.VOICE_SAMPLES.BASE,
+        { params: { userId, page: 1, limit: 100 } }
+      );
+      if (Array.isArray(response)) return response as unknown as VoiceSample[];
+      const resObj = response as unknown as { data?: VoiceSample[] };
+      if (Array.isArray(resObj?.data)) return resObj.data;
+      return [];
+    } catch {
+      return [];
+    }
   },
 
   // Lấy Profile của người dùng hiện tại (kèm liên kết storage và link tải trực tiếp) - GET /profiles/my-profile
@@ -87,7 +215,18 @@ export const voiceSampleService = {
         if (obj.defaultVoiceProfile && typeof obj.defaultVoiceProfile === "object") {
           return obj.defaultVoiceProfile as unknown as VoiceSample;
         }
-        if ("id" in response) {
+        // Nếu phản hồi là đối tượng User nhưng defaultVoiceProfile là null, kiểm tra danh sách voiceProfiles đi kèm
+        if ("defaultVoiceProfile" in obj) {
+          const list = Array.isArray(obj.voiceProfiles)
+            ? (obj.voiceProfiles as VoiceSample[])
+            : Array.isArray(obj.profiles)
+            ? (obj.profiles as VoiceSample[])
+            : [];
+          const active = list.filter((p) => p && p.sampleStatus?.toLowerCase() !== "deleted");
+          return active.find((p) => p.isDefault) || active[0] || null;
+        }
+        // Chỉ trả về trực tiếp nếu thực sự là đối tượng VoiceSample (có sampleStatus, storageObjectId hoặc embedding)
+        if ("sampleStatus" in obj || "storageObjectId" in obj || "embedding" in obj) {
           return response as unknown as VoiceSample;
         }
       }

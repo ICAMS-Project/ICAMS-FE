@@ -20,7 +20,6 @@ import {
   X,
   Save,
   FileEdit,
-  Clock,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
@@ -50,13 +49,15 @@ import {
   useUpdateMeetingMinute,
 } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
 import type { UpdateMeetingMinuteDto } from "@/features/meeting-minutes/types";
-import {
-  MeetingRevisionsCard,
-  CreateRevisionModal,
-} from "@/features/request-revisions";
+import { MeetingRevisionsCard } from "@/features/request-revisions";
 import { useAuthStore } from "@/features/auth/store";
 import { useMeetingRecordUsers } from "@/features/meeting-records/hooks";
-import { isSecretary, isManager, isSystemAdmin } from "@/shared/utils/role";
+import {
+  isSecretary,
+  isManager,
+  isSystemAdmin,
+  getMeetingRoleDisplayName,
+} from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import { exportMeetingMinutesToPdf } from "../../utils/exportPdf";
 
@@ -101,6 +102,40 @@ const splitPoints = (text?: unknown): string[] => {
   return sentences.length > 0 ? sentences : [cleaned];
 };
 
+function HighlightedUtteranceText({
+  text,
+  keyword,
+}: {
+  text: string;
+  keyword: string;
+}) {
+  const cleanQuery = keyword.trim();
+  if (!cleanQuery || !text) {
+    return <>{text}</>;
+  }
+
+  const escaped = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`(${escaped})`, "gi");
+  const parts = text.split(regex);
+
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.toLowerCase() === cleanQuery.toLowerCase() ? (
+          <mark
+            key={index}
+            className="rounded-md bg-amber-300/45 dark:bg-amber-400/25 px-1.5 py-0.5 font-semibold text-foreground ring-1 ring-amber-400/50"
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={index}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
 const parseMinuteData = (
   currentMinute: unknown,
   participants: ParticipantItem[],
@@ -142,12 +177,13 @@ const parseMinuteData = (
     });
   }
 
-  const isApproved = m.status === "approved" || m.status === "completed" || Boolean(m.isApproved);
+  const isApproved =
+    String(m.status || "").toLowerCase() === "approved" || Boolean(m.isApproved);
   const approvedBy =
     typeof m.approvedBy === "string" && m.approvedBy
       ? m.approvedBy
       : isApproved
-      ? _tr("Quản lý cuộc họp (Manager)", "Meeting Manager")
+      ? _tr("Người chủ trì", "Host")
       : undefined;
   const approvedAt = m.approvedAt
     ? new Date(String(m.approvedAt)).toLocaleString("vi-VN")
@@ -207,7 +243,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const currentUserMeetingMember = React.useMemo(() => {
     if (!currentUserId || !meetingUsersData?.meetingUsers) return null;
     return meetingUsersData.meetingUsers.find(
-      (m: any) => String(m.userId) === String(currentUserId)
+      (m) => String(m.userId) === String(currentUserId)
     );
   }, [currentUserId, meetingUsersData]);
 
@@ -221,17 +257,17 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
   const meetingManagers = React.useMemo(() => {
     const members = meetingUsersData?.meetingUsers || [];
-    const mgrList = members.filter((m: any) => isManager(m.meetingRole));
+    const mgrList = members.filter((m) => isManager(m.meetingRole));
     if (mgrList.length > 0) {
-      return mgrList.map((s: any) => ({
+      return mgrList.map((s) => ({
         id: String(s.userId || s.user?.id),
         fullName: s.user?.fullName,
         email: s.user?.email,
       }));
     }
-    const nonSecList = members.filter((m: any) => !isSecretary(m.meetingRole));
+    const nonSecList = members.filter((m) => !isSecretary(m.meetingRole));
     if (nonSecList.length > 0) {
-      return nonSecList.map((m: any) => ({
+      return nonSecList.map((m) => ({
         id: String(m.userId || m.user?.id),
         fullName: m.user?.fullName,
         email: m.user?.email,
@@ -325,14 +361,16 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     return "minutes";
   });
 
-  React.useEffect(() => {
-    const tabParam = searchParams.get("tab");
+  const tabParam = searchParams.get("tab");
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
     if (tabParam === "transcripts" || tabParam === "audio_transcript") {
       setActiveTab("audio_transcript");
     } else if (tabParam === "minutes" || tabParam === "revisions") {
       setActiveTab("minutes");
     }
-  }, [searchParams]);
+  }
 
   // Dedicated audio player for playing only the specific clicked utterance/segment
   const snippetAudioRef = React.useRef<HTMLAudioElement | null>(null);
@@ -566,9 +604,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   });
 
   const refetchAllMinutesRef = React.useRef(refetchAllMinutes);
-  refetchAllMinutesRef.current = refetchAllMinutes;
   const refetchMyMinutesRef = React.useRef(refetchMyMinutes);
-  refetchMyMinutesRef.current = refetchMyMinutes;
+  React.useEffect(() => {
+    refetchAllMinutesRef.current = refetchAllMinutes;
+    refetchMyMinutesRef.current = refetchMyMinutes;
+  }, [refetchAllMinutes, refetchMyMinutes]);
 
   const handleGenerateMinutesInStep3 = async () => {
     const uploadIdToUse = effectiveAudioUploadId;
@@ -653,20 +693,43 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
   const isLoadingMinutes = isLoadingAllMinutes && isLoadingMyMinutes;
 
-  React.useEffect(() => {
+  const isLoadingAnyMinute = isLoadingMinutes || isLoadingDetailMinute;
+  const [prevMinuteSync, setPrevMinuteSync] = useState<{
+    currentMinute: unknown;
+    isLoading: boolean;
+    participants: ParticipantItem[];
+  }>({
+    currentMinute: undefined,
+    isLoading: true,
+    participants: [],
+  });
+  if (
+    currentMinute !== prevMinuteSync.currentMinute ||
+    isLoadingAnyMinute !== prevMinuteSync.isLoading ||
+    participants !== prevMinuteSync.participants
+  ) {
+    setPrevMinuteSync({
+      currentMinute,
+      isLoading: isLoadingAnyMinute,
+      participants,
+    });
     if (currentMinute) {
       setMinutes(parseMinuteData(currentMinute, participants, tr));
-    } else if (!isLoadingMinutes && !isLoadingDetailMinute) {
+    } else if (!isLoadingAnyMinute) {
       setMinutes(parseMinuteData(null, participants, tr));
     }
-  }, [currentMinute, isLoadingMinutes, isLoadingDetailMinute, participants, tr]);
+  }
 
   const hasFoundMinute = Boolean(currentMinute) || currentMeetingMinutes.length > 0;
 
   // Dừng polling ngay lập tức khi đã nhận được biên bản từ DB
+  const wasPollingRef = React.useRef(isPollingForMinutes);
+  if (hasFoundMinute && isPollingForMinutes) {
+    setIsPollingForMinutes(false);
+  }
   React.useEffect(() => {
-    if (hasFoundMinute && isPollingForMinutes) {
-      setIsPollingForMinutes(false);
+    if (hasFoundMinute && wasPollingRef.current) {
+      wasPollingRef.current = false;
       const newParams = new URLSearchParams(searchParams);
       if (newParams.has("generating")) {
         newParams.delete("generating");
@@ -675,6 +738,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       toast.success(
         tr("Đã nhận diện biên bản cuộc họp từ hệ thống AI!", "Meeting minutes loaded from AI system!")
       );
+    } else if (isPollingForMinutes) {
+      wasPollingRef.current = true;
     }
   }, [hasFoundMinute, isPollingForMinutes, searchParams, setSearchParams, tr]);
 
@@ -705,7 +770,15 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const duration = 2892; // ~48 mins
   const [volume, setVolume] = useState(80);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [transcriptSearch, setTranscriptSearch] = useState("");
+  const urlTranscriptQuery = searchParams.get("q") || searchParams.get("keyword") || "";
+  const [transcriptSearch, setTranscriptSearch] = useState(urlTranscriptQuery);
+  const [prevUrlTranscriptQuery, setPrevUrlTranscriptQuery] = useState(urlTranscriptQuery);
+  if (urlTranscriptQuery !== prevUrlTranscriptQuery) {
+    setPrevUrlTranscriptQuery(urlTranscriptQuery);
+    if (urlTranscriptQuery) {
+      setTranscriptSearch(urlTranscriptQuery);
+    }
+  }
   const [editingUtteranceId, setEditingUtteranceId] = useState<string | null>(null);
   const [editingUtteranceText, setEditingUtteranceText] = useState<string>("");
   const [localTranscriptOverrides, setLocalTranscriptOverrides] = useState<Record<string, string>>({});
@@ -748,10 +821,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       setEditingUtteranceId(null);
       setEditingUtteranceText("");
       toast.success("Cập nhật nội dung transcript thành công!");
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } } };
       console.error("Lỗi cập nhật transcript:", err);
       toast.error(
-        err?.response?.data?.message ||
+        error?.response?.data?.message ||
           "Không thể cập nhật nội dung transcript. Vui lòng thử lại!"
       );
     }
@@ -825,7 +899,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         personResponsible: act.assigneeName,
         deadline: act.dueDate,
         status: act.completed ? "completed" : "pending",
-      })) as any;
+      })) as UpdateMeetingMinuteDto["actionItems"];
     }
 
     try {
@@ -834,9 +908,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         data: payload,
       });
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const error = err as { response?: { status?: number } };
       // If 400 Bad Request happens because actionItems is not in backend DTO, retry with Swagger Image 3 schema
-      if (err?.response?.status === 400 && payload.actionItems) {
+      if (error?.response?.status === 400 && payload.actionItems) {
         try {
           const fallbackPayload = { ...payload };
           delete fallbackPayload.actionItems;
@@ -865,7 +940,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         setMinutes((prev) => ({
           ...prev,
           isApproved: true,
-          approvedBy: "Quản lý cuộc họp (Manager)",
+          approvedBy: tr("Người chủ trì", "Host"),
           approvedAt: new Date().toLocaleString("vi-VN"),
         }));
         toast.success("Phê duyệt biên bản cuộc họp thành công!");
@@ -874,12 +949,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       console.error("Lỗi phê duyệt:", err);
       toast.error("Không thể phê duyệt biên bản cuộc họp!");
     }
-  };
-
-  const [isRevisionModalOpen, setIsRevisionModalOpen] = useState(false);
-
-  const handleRequestRevision = () => {
-    setIsRevisionModalOpen(true);
   };
 
   // PDF Export State & Handler
@@ -903,9 +972,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         secretaryName: secretaryPerson?.name,
       });
       toast.success("Đã xuất và tải tệp PDF biên bản cuộc họp thành công!");
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const error = err as { message?: string };
       console.error("Lỗi xuất PDF:", err);
-      toast.error(`Có lỗi xảy ra khi tạo tệp PDF: ${err?.message || "Vui lòng thử lại!"}`);
+      toast.error(`Có lỗi xảy ra khi tạo tệp PDF: ${error?.message || "Vui lòng thử lại!"}`);
     } finally {
       setIsExportingPdf(false);
     }
@@ -1441,7 +1511,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       }
 
       // Check if participant has registered voice profile sample
-      const hasVoiceSample = voiceSamples?.some((s: any) => {
+      const hasVoiceSample = voiceSamples?.some((s) => {
         if (s.sampleStatus?.toLowerCase() === "deleted") return false;
         const sUserId = s.userId ? String(s.userId).trim() : "";
         const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
@@ -2357,146 +2427,106 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
               {minutes.isApproved ? (
                 /* Approved State */
-                <div className="space-y-4 animate-in fade-in">
-                  <div className="p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl space-y-2">
-                    <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-400 font-bold text-xs">
-                      <CheckCircle2 className="size-4 shrink-0" />
-                      <span>{tr("ĐÃ ĐƯỢC PHÊ DUYỆT CHÍNH THỨC", "OFFICIALLY APPROVED")}</span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      {tr("Phê duyệt bởi:", "Approved by:")}{" "}
-                      <strong className="text-foreground">
-                        {minutes.approvedBy}
-                      </strong>
-                    </p>
-                    <p className="text-[10px] font-mono text-muted-foreground">
-                      {tr("Thời gian:", "Time:")} {minutes.approvedAt}
-                    </p>
+                <div className="p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl space-y-2 animate-in fade-in">
+                  <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-400 font-bold text-xs">
+                    <CheckCircle2 className="size-4 shrink-0" />
+                    <span>{tr("ĐÃ ĐƯỢC PHÊ DUYỆT CHÍNH THỨC", "OFFICIALLY APPROVED")}</span>
                   </div>
-
-                  <div className="space-y-2 pt-1">
-                    <Button
-                      type="button"
-                      disabled={isExportingPdf}
-                      onClick={handleExportPdf}
-                      className="w-full h-10 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 text-white font-semibold text-xs rounded-xl shadow-xs gap-2 cursor-pointer"
-                    >
-                      {isExportingPdf ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <FileDown className="size-3.5" />
-                      )}
-                      <span>{isExportingPdf ? tr("Đang tạo tệp PDF...", "Generating PDF...") : tr("Xuất Tệp PDF Biên Bản", "Export Minutes as PDF")}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        toast.success(tr("Đã gửi email biên bản đến tất cả thành viên!", "Minutes emailed to all participants!"))
-                      }
-                      className="w-full h-10 text-xs font-semibold rounded-xl gap-2 cursor-pointer"
-                    >
-                      <Mail className="size-3.5 text-blue-600" />
-                      <span>{tr("Gửi Email Cho Thành Viên", "Email to Participants")}</span>
-                    </Button>
-                  </div>
-                </div>
-              ) : isUserManager ? (
-                /* Pending Approval State: ONLY for Manager role */
-                <div className="p-4 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900 rounded-2xl space-y-3">
-                  <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-bold text-xs">
-                    <AlertCircle className="size-4 shrink-0 text-blue-600" />
-                    <span>{tr("CHỜ QUẢN LÝ PHÊ DUYỆT", "PENDING MANAGER APPROVAL")}</span>
-                  </div>
-
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    {tr(
-                      "Vui lòng rà soát nội dung trước khi bấm phê duyệt để xuất bản tệp PDF và gửi email cho người tham gia.",
-                      "Please review the content before approving to publish the PDF and email participants."
-                    )}
+                  <p className="text-[11px] text-muted-foreground">
+                    {tr("Phê duyệt bởi:", "Approved by:")}{" "}
+                    <strong className="text-foreground">
+                      {minutes.approvedBy}
+                    </strong>
                   </p>
-
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center gap-2.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleRequestRevision}
-                        className="flex-1 h-9 text-xs font-semibold rounded-xl bg-card hover:bg-muted/40 cursor-pointer"
-                      >
-                        {tr("Yêu cầu sửa đổi", "Request Revision")}
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={handleApprove}
-                        className="flex-1 h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer"
-                      >
-                        {tr("Phê duyệt", "Approve")}
-                      </Button>
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleSaveAllMinutes}
-                      disabled={updateMinuteMutation.isPending}
-                      className="w-full h-9 text-xs font-semibold rounded-xl bg-card hover:bg-muted/40 cursor-pointer gap-1.5 border-dashed border-blue-300 dark:border-blue-800 text-blue-600 dark:text-blue-400"
-                    >
-                      {updateMinuteMutation.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Save className="size-3.5" />
-                      )}
-                      <span>{tr("Lưu Thay Đổi Biên Bản", "Save Minutes Changes")}</span>
-                    </Button>
-                  </div>
-                </div>
-              ) : isUserSecretary ? (
-                /* Secretary view: ONLY editing & save changes, NO approval buttons */
-                <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900 rounded-2xl space-y-3">
-                  <div className="flex items-center gap-2 text-purple-800 dark:text-purple-300 font-bold text-xs">
-                    <FileText className="size-4 shrink-0 text-purple-600" />
-                    <span>{tr("ĐANG CHỈNH SỬA BẢN THẢO", "EDITING DRAFT")}</span>
-                  </div>
-
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    {tr(
-                      "Thư ký là người trực tiếp biên soạn & hiệu chỉnh biên bản. Sau khi hoàn tất cập nhật các mục, hãy bấm lưu để chuyển Quản lý thẩm định và phê duyệt.",
-                      "The Secretary drafts and edits the meeting minutes. After updating the sections, click save so the Manager can review and approve."
-                    )}
+                  <p className="text-[10px] font-mono text-muted-foreground">
+                    {tr("Thời gian:", "Time:")} {minutes.approvedAt}
                   </p>
-
-                  <div className="space-y-2 pt-1">
-                    <Button
-                      type="button"
-                      onClick={handleSaveAllMinutes}
-                      disabled={updateMinuteMutation.isPending}
-                      className="w-full h-9.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs gap-1.5 cursor-pointer"
-                    >
-                      {updateMinuteMutation.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Save className="size-3.5" />
-                      )}
-                      <span>{tr("Lưu Thay Đổi Biên Bản", "Save Minutes Changes")}</span>
-                    </Button>
-                  </div>
                 </div>
               ) : (
-                /* Participant view: Read-only status */
-                <div className="p-4 bg-muted/40 border border-border/80 rounded-2xl space-y-2">
-                  <div className="flex items-center gap-2 text-muted-foreground font-bold text-xs">
-                    <Clock className="size-4 shrink-0" />
-                    <span>{tr("CHỜ QUẢN LÝ PHÊ DUYỆT", "PENDING MANAGER APPROVAL")}</span>
+                /* Not Yet Officially Approved State */
+                <div className="space-y-3 animate-in fade-in">
+                  <div className="p-4 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800 rounded-2xl space-y-2">
+                    <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-xs">
+                      <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <span>{tr("CHƯA ĐƯỢC PHÊ DUYỆT CHÍNH THỨC", "NOT OFFICIALLY APPROVED")}</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      {isUserManager
+                        ? tr(
+                            "Vui lòng rà soát nội dung trước khi bấm phê duyệt để xuất bản tệp PDF và gửi email cho người tham gia.",
+                            "Please review the content before approving to publish the PDF and email participants."
+                          )
+                        : isUserSecretary
+                        ? tr(
+                            "Thư ký là người trực tiếp biên soạn & hiệu chỉnh biên bản. Sau khi hoàn tất cập nhật các mục, hãy bấm lưu để chuyển Quản lý thẩm định và phê duyệt.",
+                            "The Secretary drafts and edits the meeting minutes. After updating the sections, click save so the Manager can review and approve."
+                          )
+                        : tr(
+                            "Biên bản cuộc họp đang trong quá trình hoàn thiện và chờ Quản lý phê duyệt chính thức.",
+                            "Meeting minutes are being finalized and awaiting official Manager approval."
+                          )}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    {tr(
-                      "Biên bản cuộc họp đang trong quá trình hoàn thiện bởi Thư ký và chờ Quản lý phê duyệt chính thức.",
-                      "Meeting minutes are being finalized by the Secretary and awaiting official Manager approval."
-                    )}
-                  </p>
+
+                  {isUserManager && (
+                    <Button
+                      type="button"
+                      onClick={handleApprove}
+                      className="w-full h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer"
+                    >
+                      {tr("Phê duyệt", "Approve")}
+                    </Button>
+                  )}
                 </div>
               )}
+
+              {/* Export PDF & Email buttons: only enabled when officially approved */}
+              <div className="space-y-2 pt-1">
+                <Button
+                  type="button"
+                  disabled={!minutes.isApproved || isExportingPdf}
+                  onClick={handleExportPdf}
+                  title={
+                    !minutes.isApproved
+                      ? tr("Cần phê duyệt chính thức trước khi xuất PDF", "Official approval required before exporting PDF")
+                      : undefined
+                  }
+                  className="w-full h-10 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 text-white font-semibold text-xs rounded-xl shadow-xs gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isExportingPdf ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <FileDown className="size-3.5" />
+                  )}
+                  <span>
+                    {isExportingPdf
+                      ? tr("Đang tạo tệp PDF...", "Generating PDF...")
+                      : tr("Xuất Tệp PDF Biên Bản", "Export Minutes as PDF")}
+                  </span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!minutes.isApproved}
+                  onClick={() =>
+                    toast.success(
+                      tr(
+                        "Đã gửi email biên bản đến tất cả thành viên!",
+                        "Minutes emailed to all participants!"
+                      )
+                    )
+                  }
+                  title={
+                    !minutes.isApproved
+                      ? tr("Cần phê duyệt chính thức trước khi gửi email", "Official approval required before sending email")
+                      : undefined
+                  }
+                  className="w-full h-10 text-xs font-semibold rounded-xl gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Mail className="size-3.5 text-blue-600" />
+                  <span>{tr("Gửi Email Cho Thành Viên", "Email to Participants")}</span>
+                </Button>
+              </div>
 
               {/* Meeting Revisions Card */}
               {meetingId && (
@@ -2510,7 +2540,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       setMinutes((prev) => ({
                         ...prev,
                         isApproved: true,
-                        approvedBy: tr("Quản lý cuộc họp (Manager)", "Meeting Manager"),
+                        approvedBy: tr("Người chủ trì", "Host"),
                         approvedAt: new Date().toLocaleString("vi-VN"),
                       }));
                       await saveMinuteToBackend(undefined, "approved");
@@ -2711,7 +2741,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                 : "text-foreground"
                             }`}
                           >
-                            {utt.speaker}
+                            <HighlightedUtteranceText text={utt.speaker} keyword={transcriptSearch} />
                           </span>
                           {utt.confidencePercent && (
                             <span
@@ -2853,7 +2883,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               : undefined
                           }
                         >
-                          {utt.text}
+                          <HighlightedUtteranceText text={utt.text} keyword={transcriptSearch} />
                         </p>
                       )}
                     </div>
@@ -2919,8 +2949,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     <p className="text-xs font-bold text-foreground truncate" title={card.name}>
                       {card.name}
                     </p>
-                    <p className="text-[11px] text-muted-foreground truncate" title={card.role}>
-                      {card.role}
+                    <p
+                      className="text-[11px] text-muted-foreground truncate"
+                      title={getMeetingRoleDisplayName(card.role)}
+                    >
+                      {getMeetingRoleDisplayName(card.role)}
                     </p>
                   </div>
                 </div>
@@ -2982,13 +3015,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         </div>
       )}
 
-      {/* Create Revision Modal */}
-      <CreateRevisionModal
-        open={isRevisionModalOpen}
-        onOpenChange={setIsRevisionModalOpen}
-        meetingRecordId={meetingId}
-        meetingTitle={meetingTitle}
-      />
     </div>
   );
 };

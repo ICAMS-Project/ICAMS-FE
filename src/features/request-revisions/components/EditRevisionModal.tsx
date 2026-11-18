@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   FileEdit,
   Loader2,
   AlertCircle,
   Save,
+  XCircle,
 } from "lucide-react";
 import {
   Dialog,
@@ -16,13 +17,14 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { useUpdateRequestRevision } from "../hooks";
 import { useTranslation } from "@/shared/i18n";
-import type { RequestRevision, RequestRevisionStatus } from "../types";
+import type { RequestRevision } from "../types";
 
 export interface EditRevisionModalProps {
   revision: RequestRevision | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: (updated: RequestRevision) => void;
+  mode?: "edit" | "reject";
 }
 
 export function EditRevisionModal({
@@ -30,19 +32,26 @@ export function EditRevisionModal({
   open,
   onOpenChange,
   onSuccess,
+  mode = "edit",
 }: EditRevisionModalProps) {
+  const isRejectMode = mode === "reject";
   const { tr } = useTranslation();
   const [content, setContent] = useState<string>("");
-  const [status, setStatus] = useState<RequestRevisionStatus>("pending");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (revision && open) {
-      setContent(revision.content || "");
-      setStatus(revision.status || "pending");
+  const [prevRevision, setPrevRevision] = useState<RequestRevision | null>(null);
+  const [prevOpen, setPrevOpen] = useState(false);
+
+  if (open && (revision !== prevRevision || !prevOpen)) {
+    setPrevRevision(revision);
+    setPrevOpen(true);
+    if (revision) {
+      setContent("");
       setErrorMsg(null);
     }
-  }, [revision, open]);
+  } else if (!open && prevOpen) {
+    setPrevOpen(false);
+  }
 
   const updateMutation = useUpdateRequestRevision({
     onSuccess: (updated) => {
@@ -57,12 +66,17 @@ export function EditRevisionModal({
 
     if (!revision?.id) return;
 
+    if (isRejectMode && !content.trim()) {
+      setErrorMsg(tr("Vui lòng nhập lý do từ chối.", "Please enter a rejection reason."));
+      return;
+    }
+
     updateMutation.mutate({
       id: revision.id,
       data: {
         content: content.trim(),
-        status,
         meetingRecordId: revision.meetingRecordId,
+        ...(isRejectMode ? { status: "no" } : {}),
       },
     });
   };
@@ -72,18 +86,33 @@ export function EditRevisionModal({
       <DialogContent className="sm:max-w-lg bg-card border-border shadow-xl">
         <DialogHeader>
           <div className="flex items-center gap-2.5 text-primary">
-            <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <FileEdit className="size-5 text-primary" />
+            <div
+              className={`size-9 rounded-xl flex items-center justify-center ${
+                isRejectMode ? "bg-rose-500/10" : "bg-primary/10"
+              }`}
+            >
+              {isRejectMode ? (
+                <XCircle className="size-5 text-rose-600" />
+              ) : (
+                <FileEdit className="size-5 text-primary" />
+              )}
             </div>
             <div>
               <DialogTitle className="text-base font-bold text-foreground">
-                {tr("Cập nhật yêu cầu chỉnh sửa", "Update Revision Request")}
+                {isRejectMode
+                  ? tr("Từ chối yêu cầu chỉnh sửa", "Reject Revision Request")
+                  : tr("Cập nhật yêu cầu chỉnh sửa", "Update Revision Request")}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                {tr(
-                  "Điều chỉnh trạng thái tiến độ hoặc bổ sung nội dung yêu cầu sửa đổi.",
-                  "Update the progress status or add revision request details."
-                )}
+                {isRejectMode
+                  ? tr(
+                      "Nhập lý do từ chối hoặc nội dung phản hồi cho yêu cầu này.",
+                      "Enter the rejection reason or feedback for this request."
+                    )
+                  : tr(
+                      "Nhập nội dung mới cho yêu cầu chỉnh sửa biên bản.",
+                      "Enter the updated content for this revision request."
+                    )}
               </DialogDescription>
             </div>
           </div>
@@ -97,26 +126,14 @@ export function EditRevisionModal({
             </div>
           )}
 
-          {/* Status Select */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              {tr("Trạng thái xử lý *", "Processing Status *")}
-            </label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as RequestRevisionStatus)}
-              className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="pending">{tr("Chờ xử lý (Pending)", "Pending")}</option>
-              <option value="yes">{tr("Hoàn thành (yes)", "Completed (yes)")}</option>
-              <option value="no">{tr("Từ chối (no)", "Rejected (no)")}</option>
-            </select>
-          </div>
-
           {/* Revision Content */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>{tr("Nội dung yêu cầu chỉnh sửa *", "Revision Request Content *")}</span>
+              <span>
+                {isRejectMode
+                  ? tr("Lý do từ chối / Nội dung *", "Rejection Reason / Content *")
+                  : tr("Nội dung yêu cầu chỉnh sửa *", "Revision Request Content *")}
+              </span>
               <span className="text-[11px] text-muted-foreground font-normal">
                 {content.length}/3000 {tr("ký tự", "chars")}
               </span>
@@ -125,7 +142,11 @@ export function EditRevisionModal({
               rows={4}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder={tr("Nhập nội dung yêu cầu...", "Enter request details...")}
+              placeholder={
+                isRejectMode
+                  ? tr("Nhập lý do từ chối...", "Enter rejection reason...")
+                  : tr("Nhập nội dung yêu cầu...", "Enter request details...")
+              }
               className="w-full resize-none rounded-xl border border-input bg-background px-3 py-2.5 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring leading-relaxed"
             />
           </div>
@@ -143,13 +164,23 @@ export function EditRevisionModal({
             <Button
               type="submit"
               size="sm"
+              variant={isRejectMode ? "destructive" : "default"}
               disabled={updateMutation.isPending}
-              className="h-9 text-xs gap-1.5 font-semibold"
+              className="h-9 text-xs gap-1.5 font-semibold cursor-pointer"
             >
               {updateMutation.isPending ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
-                  <span>{tr("Đang lưu...", "Saving...")}</span>
+                  <span>
+                    {isRejectMode
+                      ? tr("Đang từ chối...", "Rejecting...")
+                      : tr("Đang lưu...", "Saving...")}
+                  </span>
+                </>
+              ) : isRejectMode ? (
+                <>
+                  <XCircle className="size-3.5" />
+                  <span>{tr("Từ chối", "Reject")}</span>
                 </>
               ) : (
                 <>

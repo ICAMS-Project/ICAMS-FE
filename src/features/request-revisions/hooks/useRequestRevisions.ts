@@ -38,10 +38,11 @@ export function useCreateRequestRevision(options?: {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.REQUEST_REVISIONS });
       options?.onSuccess?.(created);
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Gửi yêu cầu chỉnh sửa thất bại, vui lòng thử lại.";
       toast.error(message);
     },
@@ -122,10 +123,11 @@ export function useUpdateRequestRevision(options?: {
       });
       options?.onSuccess?.(updated);
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Cập nhật yêu cầu thất bại, vui lòng thử lại.";
       toast.error(message);
     },
@@ -147,10 +149,11 @@ export function useDeleteRequestRevision(options?: {
       });
       options?.onSuccess?.();
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         "Xóa yêu cầu chỉnh sửa thất bại, vui lòng thử lại.";
       toast.error(message);
     },

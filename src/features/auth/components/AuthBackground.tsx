@@ -4,7 +4,6 @@ import {
   Video,
   FileSpreadsheet,
   FileText,
-  Sparkles,
   Headphones,
   CheckCircle2,
   Calendar,
@@ -17,10 +16,12 @@ import {
   FolderSync,
 } from "lucide-react";
 import type { ElementType } from "react";
+import { useTranslation } from "@/shared/i18n";
 
 interface FallingTag {
   id: number;
-  label: string;
+  labelVi: string;
+  labelEn: string;
   icon: ElementType;
   colorClasses: string;
   left: string;
@@ -38,7 +39,8 @@ const FALLING_TAGS: FallingTag[] = [
   // Cột bên trái (0% - 30%)
   {
     id: 1,
-    label: "M4A",
+    labelVi: "M4A",
+    labelEn: "M4A",
     icon: FileAudio,
     colorClasses:
       "bg-amber-100/85 text-amber-900 border-amber-300/70 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700/60 shadow-amber-500/5",
@@ -53,7 +55,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 2,
-    label: "Voice memo",
+    labelVi: "Bản ghi giọng nói",
+    labelEn: "Voice memo",
     icon: Mic,
     colorClasses:
       "bg-orange-100/85 text-orange-900 border-orange-300/70 dark:bg-orange-950/50 dark:text-orange-200 dark:border-orange-700/60 shadow-orange-500/5",
@@ -67,7 +70,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 3,
-    label: "WAV 48kHz",
+    labelVi: "WAV 48kHz",
+    labelEn: "WAV 48kHz",
     icon: AudioLines,
     colorClasses:
       "bg-cyan-100/85 text-cyan-900 border-cyan-300/70 dark:bg-cyan-950/50 dark:text-cyan-200 dark:border-cyan-700/60 shadow-cyan-500/5",
@@ -82,7 +86,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 4,
-    label: "Biên bản họp",
+    labelVi: "Biên bản họp",
+    labelEn: "Meeting Minutes",
     icon: FileText,
     colorClasses:
       "bg-emerald-100/85 text-emerald-900 border-emerald-300/70 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-700/60 shadow-emerald-500/5",
@@ -96,7 +101,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 5,
-    label: "MP3 Audio",
+    labelVi: "MP3 Audio",
+    labelEn: "MP3 Audio",
     icon: Headphones,
     colorClasses:
       "bg-rose-100/85 text-rose-900 border-rose-300/70 dark:bg-rose-950/50 dark:text-rose-200 dark:border-rose-700/60 shadow-rose-500/5",
@@ -111,8 +117,9 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 6,
-    label: "AI Summary",
-    icon: Sparkles,
+    labelVi: "Tóm tắt AI",
+    labelEn: "AI Summary",
+    icon: FileText,
     colorClasses:
       "bg-purple-100/85 text-purple-900 border-purple-300/70 dark:bg-purple-950/50 dark:text-purple-200 dark:border-purple-700/60 shadow-purple-500/5",
     left: "29%",
@@ -127,7 +134,8 @@ const FALLING_TAGS: FallingTag[] = [
   // Khu vực giữa (33% - 66%): Lướt sau card với hiệu ứng mờ kính
   {
     id: 7,
-    label: "Transcript",
+    labelVi: "Bản ghi Transcript",
+    labelEn: "Transcript",
     icon: Calendar,
     colorClasses:
       "bg-sky-100/80 text-sky-900 border-sky-300/70 dark:bg-sky-950/45 dark:text-sky-200 dark:border-sky-700/60 shadow-sky-500/5",
@@ -142,7 +150,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 8,
-    label: "MOV Video",
+    labelVi: "MOV Video",
+    labelEn: "MOV Video",
     icon: Video,
     colorClasses:
       "bg-violet-100/80 text-violet-900 border-violet-300/70 dark:bg-violet-950/45 dark:text-violet-200 dark:border-violet-700/60 shadow-violet-500/5",
@@ -157,7 +166,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 9,
-    label: "Action Items",
+    labelVi: "Hạng mục công việc",
+    labelEn: "Action Items",
     icon: CheckCircle2,
     colorClasses:
       "bg-emerald-100/80 text-emerald-900 border-emerald-300/70 dark:bg-emerald-950/45 dark:text-emerald-200 dark:border-emerald-700/60 shadow-emerald-500/5",
@@ -171,7 +181,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 10,
-    label: "Speaker ID",
+    labelVi: "Nhận diện giọng nói",
+    labelEn: "Speaker ID",
     icon: Users,
     colorClasses:
       "bg-blue-100/80 text-blue-900 border-blue-300/70 dark:bg-blue-950/45 dark:text-blue-200 dark:border-blue-700/60 shadow-blue-500/5",
@@ -186,7 +197,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 11,
-    label: "Key Points",
+    labelVi: "Điểm chính",
+    labelEn: "Key Points",
     icon: Star,
     colorClasses:
       "bg-amber-100/80 text-amber-900 border-amber-300/70 dark:bg-amber-950/45 dark:text-amber-200 dark:border-amber-700/60 shadow-amber-500/5",
@@ -202,7 +214,8 @@ const FALLING_TAGS: FallingTag[] = [
   // Cột bên phải (67% - 98%)
   {
     id: 12,
-    label: "Transcript.txt",
+    labelVi: "Transcript.txt",
+    labelEn: "Transcript.txt",
     icon: FileText,
     colorClasses:
       "bg-slate-100/85 text-slate-800 border-slate-300/70 dark:bg-slate-900/55 dark:text-slate-200 dark:border-slate-700/60 shadow-slate-500/5",
@@ -217,7 +230,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 13,
-    label: "Notes",
+    labelVi: "Ghi chú",
+    labelEn: "Notes",
     icon: FileText,
     colorClasses:
       "bg-green-100/85 text-green-900 border-green-300/70 dark:bg-green-950/50 dark:text-green-200 dark:border-green-700/60 shadow-green-500/5",
@@ -231,7 +245,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 14,
-    label: "PDF Export",
+    labelVi: "Xuất PDF",
+    labelEn: "PDF Export",
     icon: FileSpreadsheet,
     colorClasses:
       "bg-teal-100/85 text-teal-900 border-teal-300/70 dark:bg-teal-950/50 dark:text-teal-200 dark:border-teal-700/60 shadow-teal-500/5",
@@ -246,7 +261,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 15,
-    label: "Video meeting",
+    labelVi: "Họp trực tuyến",
+    labelEn: "Video meeting",
     icon: Video,
     colorClasses:
       "bg-pink-100/85 text-pink-900 border-pink-300/70 dark:bg-pink-950/50 dark:text-pink-200 dark:border-pink-700/60 shadow-pink-500/5",
@@ -260,7 +276,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 16,
-    label: "Sync 45m",
+    labelVi: "Đồng bộ 45p",
+    labelEn: "Sync 45m",
     icon: Clock,
     colorClasses:
       "bg-indigo-100/85 text-indigo-900 border-indigo-300/70 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-700/60 shadow-indigo-500/5",
@@ -275,7 +292,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 17,
-    label: "Screenshot",
+    labelVi: "Ảnh chụp màn hình",
+    labelEn: "Screenshot",
     icon: ImageIcon,
     colorClasses:
       "bg-yellow-100/85 text-yellow-900 border-yellow-300/70 dark:bg-yellow-950/50 dark:text-yellow-200 dark:border-yellow-700/60 shadow-yellow-500/5",
@@ -292,7 +310,8 @@ const FALLING_TAGS: FallingTag[] = [
   // Thêm lớp tag thứ 2 để luồng rơi phong phú và liên tục hơn
   {
     id: 18,
-    label: "Audio Live",
+    labelVi: "Âm thanh trực tiếp",
+    labelEn: "Audio Live",
     icon: Radio,
     colorClasses:
       "bg-red-100/80 text-red-900 border-red-300/70 dark:bg-red-950/45 dark:text-red-200 dark:border-red-700/60 shadow-red-500/5",
@@ -307,7 +326,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 19,
-    label: "Cloud Sync",
+    labelVi: "Đồng bộ đám mây",
+    labelEn: "Cloud Sync",
     icon: FolderSync,
     colorClasses:
       "bg-blue-100/80 text-blue-900 border-blue-300/70 dark:bg-blue-950/45 dark:text-blue-200 dark:border-blue-700/60 shadow-blue-500/5",
@@ -321,7 +341,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 20,
-    label: "Q&A Session",
+    labelVi: "Phiên hỏi đáp",
+    labelEn: "Q&A Session",
     icon: Users,
     colorClasses:
       "bg-emerald-100/80 text-emerald-900 border-emerald-300/70 dark:bg-emerald-950/45 dark:text-emerald-200 dark:border-emerald-700/60 shadow-emerald-500/5",
@@ -336,7 +357,8 @@ const FALLING_TAGS: FallingTag[] = [
   },
   {
     id: 21,
-    label: "FLAC Lossless",
+    labelVi: "FLAC Lossless",
+    labelEn: "FLAC Lossless",
     icon: AudioLines,
     colorClasses:
       "bg-cyan-100/80 text-cyan-900 border-cyan-300/70 dark:bg-cyan-950/45 dark:text-cyan-200 dark:border-cyan-700/60 shadow-cyan-500/5",
@@ -351,6 +373,8 @@ const FALLING_TAGS: FallingTag[] = [
 ];
 
 export function AuthBackground() {
+  const { tr } = useTranslation();
+
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
       <style>{`
@@ -514,7 +538,9 @@ export function AuthBackground() {
               }
             >
               <Icon className="size-3.5 shrink-0 opacity-80" />
-              <span className="whitespace-nowrap tracking-tight">{tag.label}</span>
+              <span className="whitespace-nowrap tracking-tight">
+                {tr(tag.labelVi, tag.labelEn)}
+              </span>
             </div>
           );
         })}

@@ -192,7 +192,7 @@ export default function ManageUserList() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -207,7 +207,7 @@ export default function ManageUserList() {
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            {tr("Quản lý danh sách tài khoản, phân quyền System Admin và giám sát hoạt động.", "Manage user accounts, System Admin permissions, and monitor activity.")}
+            {tr("Quản lý danh sách tài khoản, phân quyền Quản trị viên và giám sát hoạt động.", "Manage user accounts, Admin permissions, and monitor activity.")}
           </p>
         </div>
 
@@ -259,8 +259,8 @@ export default function ManageUserList() {
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
           >
             <option value="ALL">{tr("Tất cả vai trò", "All Roles")}</option>
-            <option value="ADMIN">System Admin</option>
-            <option value="USER">{tr("User thường", "Regular User")}</option>
+            <option value="ADMIN">{tr("Quản trị viên", "Admin")}</option>
+            <option value="USER">{tr("Khách hàng", "Customer")}</option>
           </select>
 
           <select

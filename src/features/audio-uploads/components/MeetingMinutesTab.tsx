@@ -3,7 +3,7 @@ import { Button } from "@/shared/components/ui/button";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { ErrorState } from "@/shared/components/common/ErrorState";
 import { 
-  FileText, Loader2, Sparkles, Check, Info, Shield, Plus, X, 
+  FileText, Loader2, Check, Info, Shield, Plus, X, 
   PenLine, CheckSquare, Square
 } from "lucide-react";
 import type { AudioUpload } from "@/features/audio-uploads/types";
@@ -56,7 +56,7 @@ export function MeetingMinutesTab({ upload, isCompleted }: MeetingMinutesTabProp
             {generateMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <Sparkles className="size-4" />
+              <FileText className="size-4" />
             )}
             Tạo Biên Bản Mới
           </Button>

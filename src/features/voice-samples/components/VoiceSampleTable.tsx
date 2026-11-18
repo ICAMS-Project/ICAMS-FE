@@ -1,4 +1,4 @@
-import { MoreHorizontal, FileAudio, Clock, Activity, Check } from "lucide-react";
+import { MoreHorizontal, FileAudio, Clock, Check } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import {
@@ -103,15 +103,15 @@ export function VoiceSampleTable({
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5">
                     <Badge 
                       variant="secondary"
-                      className={`gap-1.5 font-medium rounded-md px-2.5 py-1 shadow-none border ${
+                      className={`gap-1.5 font-semibold rounded-full px-2.5 py-0.5 text-[11px] shadow-none border ${
                         isCompleted 
-                          ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' 
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' 
                           : isDeleted
                             ? 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-500/20'
-                            : 'bg-blue-500/10 text-blue-600 border-blue-500/20'
+                            : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
                       }`}
                     >
-                      <Activity className="size-3" />
+                      <span className="size-1.5 rounded-full bg-current" />
                       {isCompleted
                         ? t("common.completed")
                         : sample.sampleStatus?.toLowerCase() === "pending"
@@ -126,7 +126,7 @@ export function VoiceSampleTable({
                   <div className="flex items-center justify-end gap-2">
                     {/* Nút Chọn 1 profile duy nhất để sử dụng (isDefault: true) qua API ở Ảnh 4 */}
                     {isDefault && !isDeleted ? (
-                      <span className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-lg border border-primary/20">
+                      <span className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
                         <Check className="size-3.5 text-primary" />
                         {tr("Đang sử dụng", "In use")}
                       </span>
@@ -135,7 +135,7 @@ export function VoiceSampleTable({
                         size="sm"
                         variant="outline"
                         disabled={setDefaultMutation.isPending}
-                        className="h-8 text-xs font-semibold rounded-xl border-border/80 hover:bg-primary hover:text-white transition-all cursor-pointer shadow-2xs"
+                        className="h-8 px-3.5 text-xs font-semibold rounded-full border-border/80 hover:bg-primary hover:text-white transition-all cursor-pointer shadow-2xs"
                         onClick={(e) => {
                           e.stopPropagation();
                           setDefaultMutation.mutate(sample.id);

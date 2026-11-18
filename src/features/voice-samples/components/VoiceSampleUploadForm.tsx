@@ -9,7 +9,6 @@ import {
   User as UserIcon,
   X,
   Loader2,
-  Sparkles,
   ShieldCheck,
   Volume2,
   Mic,
@@ -588,7 +587,7 @@ export function VoiceSampleUploadForm({
                 {/* Suggested Reading Text Box */}
                 <div className="mt-5 w-full max-w-lg p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/25 border border-blue-200/70 dark:border-blue-900/40 text-left">
                   <p className="text-xs font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1.5 mb-1.5">
-                    <Sparkles className="size-3.5 text-blue-600 dark:text-blue-400" />
+                    <Mic className="size-3.5 text-blue-600 dark:text-blue-400" />
                     {t("voiceProfiles.readingGuide")}
                   </p>
                   <p className="text-xs text-foreground/90 italic leading-relaxed">
@@ -743,7 +742,7 @@ export function VoiceSampleUploadForm({
       {/* ================= TIPS / QUALITY GUIDANCE CARD ================= */}
       <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 flex items-start gap-3 shadow-2xs">
         <div className="size-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-          <Sparkles className="size-4" />
+          <Volume2 className="size-4" />
         </div>
         <div className="space-y-1 text-xs">
           <p className="font-semibold text-foreground">

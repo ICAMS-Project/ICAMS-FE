@@ -2,16 +2,37 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/shared/constants";
 import { workspaceService } from "../services";
+import { searchWorkspaceTranscriptsSchema } from "../schema";
 import type {
   CreateWorkspaceDto,
   UpdateWorkspaceDto,
   AssignUserToWorkspaceDto,
+  GetWorkspacesParams,
+  SearchWorkspaceTranscriptsParams,
 } from "../types";
 
-export function useWorkspaces() {
+export function useSearchWorkspaceTranscripts(
+  params: SearchWorkspaceTranscriptsParams,
+  options?: { enabled?: boolean }
+) {
+  const validation = searchWorkspaceTranscriptsSchema.safeParse(params);
+  const hasValidQuery = validation.success;
   return useQuery({
-    queryKey: QUERY_KEYS.WORKSPACES,
-    queryFn: () => workspaceService.getAll(),
+    queryKey: QUERY_KEYS.WORKSPACE_TRANSCRIPTS_SEARCH(params),
+    queryFn: () => workspaceService.searchTranscripts(params),
+    enabled:
+      options?.enabled !== undefined
+        ? options.enabled && hasValidQuery
+        : hasValidQuery,
+  });
+}
+
+export const useSearchTranscripts = useSearchWorkspaceTranscripts;
+
+export function useWorkspaces(params?: GetWorkspacesParams) {
+  return useQuery({
+    queryKey: params ? [...QUERY_KEYS.WORKSPACES, params] : QUERY_KEYS.WORKSPACES,
+    queryFn: () => workspaceService.getAll(params),
   });
 }
 

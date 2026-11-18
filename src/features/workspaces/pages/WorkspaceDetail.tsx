@@ -97,7 +97,7 @@ export default function WorkspaceDetail() {
   const workspaceCode = `WS-${workspace.name.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 7) || "ORG"}`;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Top Back Link */}
       <div>
         <Link

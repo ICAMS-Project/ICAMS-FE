@@ -331,8 +331,8 @@ export function AssignUserModal({
               {...register("role")}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
             >
-              <option value="member">{tr("Thành viên (Member)", "Member")}</option>
-              <option value="Mana">{tr("Quản lí (Manager)", "Manager")}</option>
+              <option value="member">{tr("Thành viên", "Member")}</option>
+              <option value="Mana">{tr("Quản lý", "Manager")}</option>
             </select>
           </div>
 

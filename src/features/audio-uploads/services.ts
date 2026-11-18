@@ -5,21 +5,57 @@ import { API_ENDPOINTS } from "@/shared/constants";
 import type {
   AudioUpload,
   AudioUploadListResponse,
+  AudioUploadPaginationMeta,
+  GetAudioUploadsParams,
   UploadAudioMeetingDto,
   UploadAudioProgressEvent,
 } from "./types";
 
 export const audioUploadService = {
-  async getAll(params?: { meetingId?: string; id?: string }): Promise<AudioUploadListResponse> {
+  async getAll(params?: GetAudioUploadsParams): Promise<AudioUploadListResponse> {
+    const requestParams =
+      params && (params.page !== undefined || params.limit !== undefined || params.meetingId || params.id)
+        ? params
+        : { page: 1, limit: 100 };
+
     const response = await apiClient.get<AudioUploadListResponse>(
       API_ENDPOINTS.AUDIO_UPLOADS.BASE,
-      { params }
+      { params: requestParams }
     );
+    const resObj = response as unknown as {
+      data?: AudioUpload[];
+      items?: AudioUpload[];
+      meta?: Partial<AudioUploadPaginationMeta>;
+    };
     const rawList: AudioUpload[] = Array.isArray(response)
       ? response
-      : response && typeof response === "object" && Array.isArray((response as unknown as { items?: AudioUpload[] }).items)
-      ? (response as unknown as { items: AudioUpload[] }).items
-      : [];
+      : Array.isArray(resObj?.data)
+        ? resObj.data
+        : Array.isArray(resObj?.items)
+          ? resObj.items
+          : [];
+
+    const rawMeta = resObj?.meta;
+    const attachMeta = (list: AudioUpload[]): AudioUploadListResponse => {
+      const result = [...list] as AudioUploadListResponse;
+      if (rawMeta) {
+        const total = Number(rawMeta.total ?? result.length);
+        const page = Number(rawMeta.page ?? requestParams.page ?? 1);
+        const limit = Number(rawMeta.limit ?? requestParams.limit ?? 10);
+        const totalPages = Number(
+          rawMeta.totalPages ?? Math.max(1, Math.ceil(total / Math.max(1, limit)))
+        );
+        result.meta = {
+          total,
+          page,
+          limit,
+          totalPages,
+          hasNextPage: Boolean(rawMeta.hasNextPage ?? page < totalPages),
+          hasPrevPage: Boolean(rawMeta.hasPrevPage ?? page > 1),
+        };
+      }
+      return result;
+    };
 
     if (params?.meetingId) {
       const targetMeetingId = String(params.meetingId).trim().toLowerCase();
@@ -41,17 +77,23 @@ export const audioUploadService = {
         return uMeetingId === targetMeetingId;
       });
       // Sort newest upload first by uploadedAt / createdAt
-      return [...filtered].sort((a, b) => {
-        const aRec = a as unknown as Record<string, unknown>;
-        const bRec = b as unknown as Record<string, unknown>;
-        const tA = new Date(String(a.uploadedAt || aRec.createdAt || aRec.uploaded_at || 0)).getTime();
-        const tB = new Date(String(b.uploadedAt || bRec.createdAt || bRec.uploaded_at || 0)).getTime();
-        if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tB - tA;
-        return 0;
-      });
+      return attachMeta(
+        [...filtered].sort((a, b) => {
+          const aRec = a as unknown as Record<string, unknown>;
+          const bRec = b as unknown as Record<string, unknown>;
+          const tA = new Date(
+            String(a.uploadedAt || aRec.createdAt || aRec.uploaded_at || 0)
+          ).getTime();
+          const tB = new Date(
+            String(b.uploadedAt || bRec.createdAt || bRec.uploaded_at || 0)
+          ).getTime();
+          if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tB - tA;
+          return 0;
+        })
+      );
     }
 
-    return rawList;
+    return attachMeta(rawList);
   },
 
   async getById(id: string | number): Promise<AudioUpload> {
@@ -237,7 +279,7 @@ export const audioUploadService = {
           }
 
           if (!completedResult) {
-            let resData: unknown = null;
+            let resData: unknown;
             try {
               resData = JSON.parse(xhr.responseText);
             } catch {

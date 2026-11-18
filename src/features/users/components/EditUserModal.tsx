@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -9,19 +9,45 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
-import { Edit3, Loader2, User as UserIcon, Mail, Phone, Shield, Lock } from "lucide-react";
+import { Edit3, Loader2, User as UserIcon, Mail, Phone, Shield } from "lucide-react";
 import { updateUserSchema, type UpdateUserFormData } from "../schema";
 import { useUpdateUser } from "../hooks";
-import type { EditUserModalProps } from "../types";
+import { useRoles } from "@/features/roles/hooks";
+import type { EditUserModalProps, User } from "../types";
 import { getRoleDisplayName } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
+
+const resolveUserRoleId = (
+  user: User,
+  roles: Array<{ id: string | number; name?: string }>
+): string => {
+  if (typeof user.role === "object" && user.role && "id" in user.role) {
+    return String((user.role as { id: string | number }).id);
+  }
+  const userWithRoleId = user as User & { roleId?: string | number };
+  if (userWithRoleId.roleId) {
+    return String(userWithRoleId.roleId);
+  }
+  if (typeof user.role === "string" && user.role.trim()) {
+    const normalized = user.role.trim().toLowerCase();
+    const matched = roles.find((r) => (r.name || "").trim().toLowerCase() === normalized);
+    if (matched) return String(matched.id);
+  }
+  return "";
+};
 
 export function EditUserModal({
   user,
   open,
   onOpenChange,
 }: EditUserModalProps) {
-  const { tr } = useTranslation();
+  const { tr, isEnglish } = useTranslation();
+  const { data: rolesData, isLoading: isLoadingRoles } = useRoles();
+  const roles = useMemo(
+    () => (Array.isArray(rolesData) ? rolesData.filter(Boolean) : []),
+    [rolesData]
+  );
+
   const {
     register,
     handleSubmit,
@@ -39,19 +65,14 @@ export function EditUserModal({
 
   useEffect(() => {
     if (user && open) {
-      const currentRoleId =
-        typeof user.role === "object" && user.role && "id" in user.role
-          ? String((user.role as { id: string }).id)
-          : "";
-
       reset({
         fullName: user.fullName || "",
         email: user.email || "",
         phoneNumber: user.phoneNumber || user.phone || "",
-        roleId: currentRoleId,
+        roleId: resolveUserRoleId(user, roles),
       });
     }
-  }, [user, open, reset]);
+  }, [user, open, roles, reset]);
 
   const updateMutation = useUpdateUser({
     onSuccess: () => {
@@ -61,13 +82,13 @@ export function EditUserModal({
 
   const onSubmit = (data: UpdateUserFormData) => {
     if (!user) return;
-    // API PATCH /users/{id} không hỗ trợ update role, chỉ cập nhật thông tin cá nhân
     updateMutation.mutate({
       id: user.id,
       data: {
         fullName: data.fullName,
         email: data.email,
         phoneNumber: data.phoneNumber?.trim() || undefined,
+        ...(data.roleId ? { roleId: data.roleId } : {}),
       },
     });
   };
@@ -145,26 +166,33 @@ export function EditUserModal({
             )}
           </div>
 
-          {/* Vai trò (Cố định, không hỗ trợ đổi qua API PATCH /users/{id}) */}
-          <div className="space-y-1.5 rounded-xl border border-border/50 bg-muted/30 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <Shield className="size-3.5 text-primary" />
-                {tr("Vai trò tài khoản (Role)", "Account Role")}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                <Lock className="size-3" />
-                {tr("Không thể sửa qua API này", "Read-only here")}
-              </span>
-            </div>
-            <div className="pt-1 flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground uppercase tracking-wider">
-                {user ? getRoleDisplayName(user.role) : tr("Chưa xác định", "Undefined")}
-              </span>
-              <span className="text-[11px] text-muted-foreground italic">
-                {tr("Sử dụng Quản lý vai trò để phân quyền", "Use Role Management to assign roles")}
-              </span>
-            </div>
+          {/* Vai trò tài khoản (Admin có thể chỉnh sửa trực tiếp) */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Shield className="size-3.5 text-primary" />
+              {tr("Vai trò tài khoản (Role)", "Account Role")}
+            </label>
+            <select
+              {...register("roleId")}
+              disabled={isLoadingRoles || updateMutation.isPending}
+              className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background disabled:opacity-60"
+            >
+              <option value="">
+                {isLoadingRoles
+                  ? tr("Đang tải danh sách vai trò...", "Loading roles...")
+                  : tr("-- Chọn vai trò --", "-- Select role --")}
+              </option>
+              {roles.map((role) => (
+                <option key={role.id} value={String(role.id)}>
+                  {getRoleDisplayName(role.name, isEnglish)} ({role.name})
+                </option>
+              ))}
+            </select>
+            {errors.roleId && (
+              <p className="text-[11px] font-medium text-destructive">
+                {errors.roleId.message}
+              </p>
+            )}
           </div>
 
           {/* Actions */}

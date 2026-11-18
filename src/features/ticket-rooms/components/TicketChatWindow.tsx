@@ -41,7 +41,8 @@ export function TicketChatWindow({
 }: TicketChatWindowProps) {
   const { tr, isEnglish } = useTranslation();
   const { user, role } = useAuthStore();
-  const currentUserId = user?.id || useAuthStore((state) => state.userId);
+  const storedUserId = useAuthStore((state) => state.userId);
+  const currentUserId = user?.id || storedUserId;
   const isAdmin = isSystemAdmin(user?.role || role);
 
   const [inputText, setInputText] = useState("");
@@ -50,8 +51,13 @@ export function TicketChatWindow({
   const [attachStorageId, setAttachStorageId] = useState("");
   const [showAttachInput, setShowAttachInput] = useState(false);
 
-  const targetRoom = (room as any)?.ticketRoom || (room as any)?.room || room;
-  const roomId = targetRoom?.id || (targetRoom as any)?._id || "";
+  const roomWrapper = room as unknown as {
+    ticketRoom?: typeof room & { _id?: string };
+    room?: typeof room & { _id?: string };
+    _id?: string;
+  };
+  const targetRoom = roomWrapper?.ticketRoom || roomWrapper?.room || room;
+  const roomId = targetRoom?.id || (targetRoom as { _id?: string })?._id || "";
   const roomTitle = targetRoom?.title || tr("Phòng hỗ trợ", "Support Room");
   const roomStatus = (targetRoom?.status || "open") as TicketRoomStatus;
   const roomCreatedAt = targetRoom?.createdAt;
@@ -185,9 +191,9 @@ export function TicketChatWindow({
                 <span className="inline-flex items-center gap-1 font-semibold text-primary">
                   <ShieldCheck className="size-3" />
                   <span>
-                    {(targetRoom?.assignedAdmin as any)?.fullName ||
+                    {(targetRoom?.assignedAdmin as { fullName?: string } | undefined)?.fullName ||
                       recipientMeta?.recipientName ||
-                      tr("System Admin (Hỗ trợ sự cố)", "System Admin (Incident Support)")}
+                      tr("Quản trị viên (Hỗ trợ sự cố)", "Admin (Incident Support)")}
                   </span>
                 </span>
               )}
@@ -210,7 +216,7 @@ export function TicketChatWindow({
                 {recipientMeta?.recipientMode === "workspace"
                   ? `${tr("Người nhận", "Recipient")}: ${recipientMeta.recipientName || tr("Thành viên", "Member")}`
                   : targetRoom?.assignedAdmin
-                  ? `${tr("Phụ trách", "Assignee")}: ${(targetRoom.assignedAdmin as any).fullName || "Admin"}`
+                  ? `${tr("Phụ trách", "Assignee")}: ${(targetRoom.assignedAdmin as { fullName?: string }).fullName || "Admin"}`
                   : isAdmin
                   ? tr("Phân công xử lý", "Assign Handler")
                   : tr("Đổi người nhận", "Change Recipient")}
@@ -308,7 +314,9 @@ export function TicketChatWindow({
           </div>
         ) : (
           messages.map((msg, index) => {
-            const senderObj = msg.sender as any;
+            const senderObj = msg.sender as
+              | { id?: string; email?: string; fullName?: string }
+              | undefined;
             const senderId = senderObj?.id || msg.senderId;
             const senderEmail = senderObj?.email;
 
@@ -372,7 +380,7 @@ export function TicketChatWindow({
                     <span className="font-semibold">{senderName}</span>
                     {isMsgAdmin && (
                       <span className="rounded bg-primary/10 px-1 py-0.2 text-[9px] font-bold text-primary">
-                        Admin
+                        {tr("Quản trị viên", "Admin")}
                       </span>
                     )}
                     <span>•</span>

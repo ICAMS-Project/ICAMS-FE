@@ -19,6 +19,7 @@ import { Button } from "@/shared/components/ui/button";
 import {
   forgotPasswordSchema,
   resetPasswordSchema,
+  translateAuthError,
   type ForgotPasswordSchemaType,
   type ResetPasswordFormInput,
 } from "../schema";
@@ -26,6 +27,7 @@ import {
   useForgotPasswordMutation,
   useResetPasswordMutation,
 } from "../hooks/useAuthMutation";
+import { useTranslation } from "@/shared/i18n";
 
 interface ForgotPasswordFormProps {
   initialEmail?: string;
@@ -38,6 +40,7 @@ export function ForgotPasswordForm({
   onSuccess,
   isModal = false,
 }: ForgotPasswordFormProps) {
+  const { tr } = useTranslation();
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [submittedEmail, setSubmittedEmail] = useState(initialEmail);
@@ -131,10 +134,13 @@ export function ForgotPasswordForm({
         </div>
         <div className="space-y-2">
           <h3 className="text-xl font-bold tracking-tight text-foreground">
-            Đặt lại mật khẩu thành công!
+            {tr("Đặt lại mật khẩu thành công!", "Password Reset Successful!")}
           </h3>
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-            Mật khẩu mới của bạn đã được cập nhật thành công. Bạn có thể sử dụng mật khẩu này để đăng nhập ngay bây giờ.
+            {tr(
+              "Mật khẩu mới của bạn đã được cập nhật thành công. Bạn có thể sử dụng mật khẩu này để đăng nhập ngay bây giờ.",
+              "Your new password has been updated successfully. You can use it to sign in right now."
+            )}
           </p>
         </div>
         <div>
@@ -149,7 +155,7 @@ export function ForgotPasswordForm({
               }
             }}
           >
-            Đăng nhập ngay
+            {tr("Đăng nhập ngay", "Sign in now")}
           </Button>
         </div>
       </div>
@@ -163,7 +169,9 @@ export function ForgotPasswordForm({
     return (
       <form onSubmit={handleEmailSubmit(onSendOtp)} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="forgot-email">Địa chỉ Email</Label>
+          <Label htmlFor="forgot-email">
+            {tr("Địa chỉ Email", "Email Address")}
+          </Label>
           <div className="relative">
             <Input
               id="forgot-email"
@@ -176,7 +184,9 @@ export function ForgotPasswordForm({
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           </div>
           {emailErrors.email && (
-            <p className="text-xs text-destructive">{emailErrors.email.message}</p>
+            <p className="text-xs text-destructive">
+              {translateAuthError(emailErrors.email.message, tr)}
+            </p>
           )}
         </div>
 
@@ -188,12 +198,12 @@ export function ForgotPasswordForm({
           {forgotPasswordMutation.isPending ? (
             <>
               <Loader2 className="mr-2 size-4 animate-spin" />
-              Đang gửi mã xác thực...
+              {tr("Đang gửi mã xác thực...", "Sending verification code...")}
             </>
           ) : (
             <>
               <KeyRound className="mr-2 size-4" />
-              Gửi mã OTP qua email
+              {tr("Gửi mã OTP qua email", "Send OTP via email")}
             </>
           )}
         </Button>
@@ -205,7 +215,7 @@ export function ForgotPasswordForm({
               className="inline-flex items-center text-xs text-muted-foreground hover:text-foreground font-medium transition-colors"
             >
               <ArrowLeft className="mr-1.5 size-3.5" />
-              Quay lại đăng nhập
+              {tr("Quay lại đăng nhập", "Back to sign in")}
             </Link>
           </div>
         )}
@@ -221,7 +231,9 @@ export function ForgotPasswordForm({
       {/* Email note with change email option */}
       <div className="flex items-center justify-between rounded-xl bg-muted/40 p-3 text-xs border border-border/50">
         <div>
-          <span className="text-muted-foreground">Mã OTP gửi đến: </span>
+          <span className="text-muted-foreground">
+            {tr("Mã OTP gửi đến: ", "OTP sent to: ")}
+          </span>
           <span className="font-semibold text-foreground">{submittedEmail}</span>
         </div>
         <button
@@ -229,14 +241,14 @@ export function ForgotPasswordForm({
           onClick={() => setStep(1)}
           className="text-primary hover:underline font-medium text-xs ml-2"
         >
-          Đổi email
+          {tr("Đổi email", "Change email")}
         </button>
       </div>
 
       {/* OTP INPUT */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="otp">Mã xác thực OTP</Label>
+          <Label htmlFor="otp">{tr("Mã xác thực OTP", "OTP Verification Code")}</Label>
           <button
             type="button"
             onClick={onResendOtp}
@@ -250,31 +262,35 @@ export function ForgotPasswordForm({
             <RefreshCw
               className={`size-3 ${forgotPasswordMutation.isPending ? "animate-spin" : ""}`}
             />
-            {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại OTP"}
+            {countdown > 0
+              ? tr(`Gửi lại sau ${countdown}s`, `Resend in ${countdown}s`)
+              : tr("Gửi lại OTP", "Resend OTP")}
           </button>
         </div>
         <Input
           id="otp"
           type="text"
-          placeholder="Nhập mã 6 chữ số từ email"
+          placeholder={tr("Nhập mã 6 chữ số từ email", "Enter 6-digit code from email")}
           {...registerReset("otp")}
           className={resetErrors.otp ? "border-destructive text-center tracking-widest font-mono text-base" : "text-center tracking-widest font-mono text-base"}
           maxLength={10}
           autoComplete="one-time-code"
         />
         {resetErrors.otp && (
-          <p className="text-xs text-destructive">{resetErrors.otp.message}</p>
+          <p className="text-xs text-destructive">
+            {translateAuthError(resetErrors.otp.message, tr)}
+          </p>
         )}
       </div>
 
       {/* MẬT KHẨU MỚI */}
       <div className="space-y-1.5">
-        <Label htmlFor="reset-newPassword">Mật khẩu mới</Label>
+        <Label htmlFor="reset-newPassword">{tr("Mật khẩu mới", "New Password")}</Label>
         <div className="relative">
           <Input
             id="reset-newPassword"
             type={showNewPassword ? "text" : "password"}
-            placeholder="Tối thiểu 8 ký tự"
+            placeholder={tr("Tối thiểu 8 ký tự", "At least 8 characters")}
             {...registerReset("newPassword")}
             className={resetErrors.newPassword ? "border-destructive pr-10" : "pr-10"}
             autoComplete="new-password"
@@ -289,7 +305,9 @@ export function ForgotPasswordForm({
           </button>
         </div>
         {resetErrors.newPassword && (
-          <p className="text-xs text-destructive">{resetErrors.newPassword.message}</p>
+          <p className="text-xs text-destructive">
+            {translateAuthError(resetErrors.newPassword.message, tr)}
+          </p>
         )}
 
         {/* Live validation checklist */}
@@ -306,7 +324,7 @@ export function ForgotPasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                Tối thiểu 8 ký tự
+                {tr("Tối thiểu 8 ký tự", "At least 8 chars")}
               </span>
               <span
                 className={`flex items-center gap-1.5 ${
@@ -318,7 +336,7 @@ export function ForgotPasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                1 chữ in hoa
+                {tr("1 chữ in hoa", "1 uppercase letter")}
               </span>
               <span
                 className={`flex items-center gap-1.5 ${
@@ -330,7 +348,7 @@ export function ForgotPasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                1 chữ số
+                {tr("1 chữ số", "1 number")}
               </span>
               <span
                 className={`flex items-center gap-1.5 ${
@@ -342,7 +360,7 @@ export function ForgotPasswordForm({
                 ) : (
                   <XCircle className="size-3.5" />
                 )}
-                Ký tự đặc biệt (!@#...)
+                {tr("Ký tự đặc biệt (!@#...)", "Special char (!@#...)")}
               </span>
             </div>
           </div>
@@ -351,12 +369,14 @@ export function ForgotPasswordForm({
 
       {/* XÁC NHẬN MẬT KHẨU MỚI */}
       <div className="space-y-1.5">
-        <Label htmlFor="reset-confirmPassword">Xác nhận mật khẩu mới</Label>
+        <Label htmlFor="reset-confirmPassword">
+          {tr("Xác nhận mật khẩu mới", "Confirm New Password")}
+        </Label>
         <div className="relative">
           <Input
             id="reset-confirmPassword"
             type={showConfirmPassword ? "text" : "password"}
-            placeholder="Nhập lại mật khẩu mới"
+            placeholder={tr("Nhập lại mật khẩu mới", "Re-enter new password")}
             {...registerReset("confirmPassword")}
             className={resetErrors.confirmPassword ? "border-destructive pr-10" : "pr-10"}
             autoComplete="new-password"
@@ -371,7 +391,9 @@ export function ForgotPasswordForm({
           </button>
         </div>
         {resetErrors.confirmPassword && (
-          <p className="text-xs text-destructive">{resetErrors.confirmPassword.message}</p>
+          <p className="text-xs text-destructive">
+            {translateAuthError(resetErrors.confirmPassword.message, tr)}
+          </p>
         )}
       </div>
 
@@ -383,7 +405,7 @@ export function ForgotPasswordForm({
           onClick={() => setStep(1)}
           disabled={resetPasswordMutation.isPending}
         >
-          Quay lại
+          {tr("Quay lại", "Back")}
         </Button>
         <Button
           type="submit"
@@ -393,10 +415,10 @@ export function ForgotPasswordForm({
           {resetPasswordMutation.isPending ? (
             <>
               <Loader2 className="mr-2 size-4 animate-spin" />
-              Đang xử lý...
+              {tr("Đang xử lý...", "Processing...")}
             </>
           ) : (
-            "Xác nhận đổi mật khẩu"
+            tr("Xác nhận đổi mật khẩu", "Confirm Password Reset")
           )}
         </Button>
       </div>

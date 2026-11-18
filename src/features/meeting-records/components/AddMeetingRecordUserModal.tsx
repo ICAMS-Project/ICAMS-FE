@@ -30,9 +30,11 @@ import {
   useRemoveMeetingRecordUser,
   useMeetingRecordUsers,
 } from "../hooks";
+import { meetingRecordService } from "../services";
 import { useUsers } from "@/features/users/hooks";
 import { useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { useTranslation } from "@/shared/i18n";
+import { getMeetingRoleDisplayName } from "@/shared/utils/role";
 import type { WorkspaceUser } from "@/features/workspaces/types";
 import type { MeetingRecordUser, MeetingRole } from "../types";
 
@@ -83,20 +85,21 @@ export function AddMeetingRecordUserModal({
     return fetchedWorkspace?.workspaceUsers || [];
   }, [workspaceUsers, fetchedWorkspace]);
 
-  const workspaceUserIds = useMemo(() => {
-    return new Set(effectiveWorkspaceUsers.map((u) => u.userId));
+  const workspaceMemberById = useMemo(() => {
+    const map = new Map<string, WorkspaceUser>();
+    effectiveWorkspaceUsers.forEach((wu) => {
+      map.set(wu.userId, wu);
+    });
+    return map;
   }, [effectiveWorkspaceUsers]);
 
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const [searchFilter, setSearchFilter] = useState("");
-  const [isManualInput, setIsManualInput] = useState(false);
 
   const {
-    register,
     handleSubmit,
     reset,
     setValue,
-    setError,
     clearErrors,
     watch,
     formState: { errors },
@@ -115,7 +118,6 @@ export function AddMeetingRecordUserModal({
     if (open) {
       reset({ userId: "", meetingRole: "Participant" });
       setSearchFilter("");
-      setIsManualInput(false);
     }
   }, [open, reset]);
 
@@ -123,49 +125,87 @@ export function AddMeetingRecordUserModal({
     return new Set(currentMeetingUsers.map((u) => u.userId));
   }, [currentMeetingUsers]);
 
-  // Only include users who belong to this workspace
-  const availableWorkspaceUsers = useMemo(() => {
-    return effectiveWorkspaceUsers
-      .map((wu) => {
-        const fullUser = usersData?.find((u) => u.id === wu.userId);
-        const fullName =
-          wu.user?.fullName ||
-          fullUser?.fullName ||
-          wu.user?.email ||
-          fullUser?.email ||
-          wu.userId;
-        const email = wu.user?.email || fullUser?.email || "";
-        const roleLabel =
-          wu.workspaceRole === "Mana" || wu.workspaceRole === "admin"
-            ? tr("Quản lí (Manager)", "Manager")
-            : tr("Thành viên (Member)", "Member");
+  // Include all active accounts in the system
+  const availableUsers = useMemo(() => {
+    const userMap = new Map<
+      string,
+      {
+        id: string;
+        fullName: string;
+        email: string;
+        workspaceRole?: string;
+        assignedMeetingRole: string | null;
+        roleLabel: string;
+        isInWorkspace: boolean;
+      }
+    >();
 
-        return {
-          id: wu.userId,
-          fullName,
-          email,
-          workspaceRole: wu.workspaceRole,
-          roleLabel,
-          isActive: fullUser ? fullUser.isActive === "active" : true,
-        };
-      })
-      .filter((u) => u.isActive);
-  }, [effectiveWorkspaceUsers, usersData, tr]);
+    const buildRoleLabel = (
+      assignedMeetingRole: string | null,
+      workspaceRole?: string
+    ) => {
+      if (assignedMeetingRole) return getMeetingRoleDisplayName(assignedMeetingRole);
+      if (workspaceRole === "Mana" || workspaceRole === "admin") {
+        return tr("Quản lý Workspace", "Workspace Manager");
+      }
+      if (workspaceRole) return tr("Thành viên WS", "WS Member");
+      return tr("Tài khoản hệ thống", "System User");
+    };
+
+    (usersData || [])
+      .filter((u) => (u.isActive || "").trim().toLowerCase() === "active")
+      .forEach((u) => {
+        const wsMember = workspaceMemberById.get(u.id);
+        const assignedMember = currentMeetingUsers.find((m) => m.userId === u.id);
+        const assignedMeetingRole = assignedMember?.meetingRole || null;
+
+        userMap.set(u.id, {
+          id: u.id,
+          fullName: u.fullName || u.email || u.id,
+          email: u.email || "",
+          workspaceRole: wsMember?.workspaceRole,
+          assignedMeetingRole,
+          roleLabel: buildRoleLabel(assignedMeetingRole, wsMember?.workspaceRole),
+          isInWorkspace: Boolean(wsMember),
+        });
+      });
+
+    // Fallback: include active workspace members if usersData hasn't loaded them
+    effectiveWorkspaceUsers.forEach((wu) => {
+      if (userMap.has(wu.userId)) return;
+      const status = (wu.user?.isActive || "active").trim().toLowerCase();
+      if (status !== "active") return;
+      const assignedMember = currentMeetingUsers.find((m) => m.userId === wu.userId);
+      const assignedMeetingRole = assignedMember?.meetingRole || null;
+
+      userMap.set(wu.userId, {
+        id: wu.userId,
+        fullName: wu.user?.fullName || wu.user?.email || wu.userId,
+        email: wu.user?.email || "",
+        workspaceRole: wu.workspaceRole,
+        assignedMeetingRole,
+        roleLabel: buildRoleLabel(assignedMeetingRole, wu.workspaceRole),
+        isInWorkspace: true,
+      });
+    });
+
+    return Array.from(userMap.values());
+  }, [usersData, effectiveWorkspaceUsers, workspaceMemberById, currentMeetingUsers, tr]);
 
   const filteredUsers = useMemo(() => {
-    if (!searchFilter.trim()) return availableWorkspaceUsers;
+    if (!searchFilter.trim()) return availableUsers;
     const term = searchFilter.toLowerCase().trim();
-    return availableWorkspaceUsers.filter(
+    return availableUsers.filter(
       (u) =>
         u.fullName.toLowerCase().includes(term) ||
         u.email.toLowerCase().includes(term) ||
         u.id.toLowerCase().includes(term)
     );
-  }, [availableWorkspaceUsers, searchFilter]);
+  }, [availableUsers, searchFilter]);
 
   const isLoadingList =
-    (isLoadingWorkspace && (!workspaceUsers || workspaceUsers.length === 0)) ||
-    isLoadingUsers;
+    isLoadingUsers ||
+    (isLoadingWorkspace && (!workspaceUsers || workspaceUsers.length === 0));
 
   const addMutation = useAddMeetingRecordUser({
     onSuccess: () => {
@@ -176,19 +216,15 @@ export function AddMeetingRecordUserModal({
 
   const removeMutation = useRemoveMeetingRecordUser();
 
-  const onSubmit = (data: AddMeetingRecordUserFormData) => {
+  const onSubmit = async (data: AddMeetingRecordUserFormData) => {
     const targetUserId = data.userId.trim();
 
-    // Enforce that only members who belong to this workspace can be added
-    if (workspaceUserIds.size > 0 && !workspaceUserIds.has(targetUserId)) {
-      setError("userId", {
-        type: "manual",
-        message: tr(
-          "Người dùng này không thuộc Không gian làm việc. Chỉ được thêm thành viên đã có trong Workspace.",
-          "This user does not belong to the workspace. Only existing workspace members can be added."
-        ),
-      });
-      return;
+    if (existingUserIds.has(targetUserId)) {
+      try {
+        await meetingRecordService.removeUser(meetingRecordId, targetUserId);
+      } catch {
+        // Ignore if already removed
+      }
     }
 
     addMutation.mutate({
@@ -209,17 +245,17 @@ export function AddMeetingRecordUserModal({
 
   const roleDescriptions: Record<string, { label: string; desc: string; icon: LucideIcon }> = {
     Manager: {
-      label: tr("Manager (Chủ tọa / Điều phối)", "Manager (Host / Moderator)"),
-      desc: tr("Quản trị viên cuộc họp, có quyền phân công và điều hành", "Meeting host with full permission to manage and moderate"),
+      label: tr("Người chủ trì", "Host"),
+      desc: tr("Người chủ trì cuộc họp, có quyền phân công và điều hành", "Meeting host with full permission to manage and moderate"),
       icon: Shield,
     },
     Participant: {
-      label: tr("Participant (Thành viên tham gia)", "Participant"),
+      label: tr("Người tham gia", "Participant"),
       desc: tr("Người tham gia thảo luận và đóng góp ý kiến trong phiên họp", "Participant who joins discussions and contributes in the meeting"),
       icon: UserIcon,
     },
     Secretary: {
-      label: tr("Secretary (Thư ký cuộc họp)", "Secretary"),
+      label: tr("Thư ký", "Secretary"),
       desc: tr("Ghi chép biên bản, quản lý tài liệu và kết luận phiên họp", "Records meeting minutes, manages documents, and drafts conclusions"),
       icon: FileSignature,
     },
@@ -245,8 +281,8 @@ export function AddMeetingRecordUserModal({
               </>
             ) : (
               tr(
-                "Thêm người dùng vào cuộc họp với vai trò Manager, Participant hoặc Secretary.",
-                "Add users to the meeting as Manager, Participant, or Secretary."
+                "Thêm người dùng vào cuộc họp với vai trò Người chủ trì, Người tham gia hoặc Thư ký.",
+                "Add users to the meeting as Host, Participant, or Secretary."
               )
             )}
           </DialogDescription>
@@ -288,7 +324,7 @@ export function AddMeetingRecordUserModal({
                             isSelected ? "text-primary" : "text-foreground"
                           }`}
                         >
-                          {r}
+                          {info.label}
                         </span>
                       </div>
                       <span className="text-[10px] text-muted-foreground mt-1 line-clamp-2">
@@ -311,149 +347,117 @@ export function AddMeetingRecordUserModal({
                 <label className="text-xs font-semibold text-foreground">
                   {tr("Chọn người dùng", "Select User")} <span className="text-destructive">*</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setIsManualInput(!isManualInput)}
-                  className="text-[11px] text-primary hover:underline font-medium"
-                >
-                  {isManualInput
-                    ? tr("Chọn từ danh sách hệ thống", "Select from system list")
-                    : tr("Nhập User ID thủ công", "Enter User ID manually")}
-                </button>
+                <span className="text-[11px] text-muted-foreground">
+                  {availableUsers.length} {tr("tài khoản đang hoạt động", "active accounts")}
+                </span>
               </div>
 
-              {isManualInput ? (
-                <div>
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                   <input
                     type="text"
-                    placeholder={tr("Dán mã UUID của người dùng trong Workspace...", "Paste user UUID in this workspace...")}
-                    {...register("userId")}
-                    onChange={(e) => {
-                      clearErrors("userId");
-                      register("userId").onChange(e);
-                    }}
-                    className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
+                    placeholder={tr("Tìm tài khoản theo tên, email hoặc User ID...", "Search accounts by name, email, or User ID...")}
+                    value={searchFilter}
+                    onChange={(e) => setSearchFilter(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-input bg-muted/30 pl-8 pr-3 text-xs outline-none transition-colors focus:border-primary focus:bg-background"
                   />
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    {tr(
-                      "Lưu ý: Chỉ chấp nhận User ID của thành viên đã thuộc Không gian làm việc này.",
-                      "Note: Only User IDs of members already in this workspace are accepted."
-                    )}
-                  </p>
-                  {errors.userId && (
-                    <p className="text-[11px] font-medium text-destructive mt-1">
-                      {errors.userId.message}
-                    </p>
-                  )}
                 </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-                    <input
-                      type="text"
-                      placeholder={tr("Tìm thành viên theo tên, email hoặc User ID...", "Search members by name, email, or User ID...")}
-                      value={searchFilter}
-                      onChange={(e) => setSearchFilter(e.target.value)}
-                      className="h-9 w-full rounded-xl border border-input bg-muted/30 pl-8 pr-3 text-xs outline-none transition-colors focus:border-primary focus:bg-background"
-                    />
-                  </div>
 
-                  <div className="border border-border/80 rounded-xl overflow-hidden max-h-48 overflow-y-auto divide-y divide-border/60 bg-muted/20">
-                    {isLoadingList ? (
-                      <div className="p-4 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
-                        <Loader2 className="size-3.5 animate-spin" />
-                        {tr("Đang tải danh sách thành viên Workspace...", "Loading workspace members...")}
-                      </div>
-                    ) : filteredUsers.length > 0 ? (
-                      filteredUsers.map((user) => {
-                        const isAlreadyAssigned = existingUserIds.has(user.id);
-                        const isSelected = selectedUserId === user.id;
+                <div className="border border-border/80 rounded-xl overflow-hidden max-h-48 overflow-y-auto divide-y divide-border/60 bg-muted/20">
+                  {isLoadingList ? (
+                    <div className="p-4 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                      <Loader2 className="size-3.5 animate-spin" />
+                      {tr("Đang tải danh sách tài khoản...", "Loading active accounts...")}
+                    </div>
+                  ) : filteredUsers.length > 0 ? (
+                    filteredUsers.map((user) => {
+                      const isAlreadyAssigned = existingUserIds.has(user.id);
+                      const isSelected = selectedUserId === user.id;
 
-                        return (
-                          <div
-                            key={user.id}
-                            onClick={() => {
-                              if (!isAlreadyAssigned) {
-                                clearErrors("userId");
-                                setValue("userId", user.id, {
-                                  shouldValidate: true,
-                                });
-                              }
-                            }}
-                            className={`flex items-center justify-between p-2.5 text-xs transition-colors ${
-                              isAlreadyAssigned
-                                ? "opacity-50 cursor-not-allowed bg-muted/40"
-                                : isSelected
-                                ? "bg-primary/10 border-l-2 border-primary cursor-pointer"
-                                : "hover:bg-muted/50 cursor-pointer"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <Avatar className="size-7">
-                                <AvatarFallback className="text-[10px] bg-primary/10 text-primary font-bold">
-                                  {user.fullName?.charAt(0).toUpperCase() || "U"}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="truncate">
-                                <div className="flex items-center gap-1.5">
-                                  <p className="font-semibold text-foreground truncate">
-                                    {user.fullName || tr("Người dùng", "User")}
-                                  </p>
-                                  <span
-                                    className={`text-[9px] px-1.5 py-0.2 rounded font-medium ${
-                                      user.workspaceRole === "Mana" ||
-                                      user.workspaceRole === "admin"
-                                        ? "bg-primary/10 text-primary border border-primary/20"
-                                        : "bg-muted text-muted-foreground border border-border/60"
-                                    }`}
-                                  >
-                                    {user.roleLabel}
-                                  </span>
-                                </div>
-                                {user.email && (
-                                  <p className="text-[10px] text-muted-foreground truncate font-mono">
-                                    {user.email}
-                                  </p>
-                                )}
+                      return (
+                        <div
+                          key={user.id}
+                          onClick={() => {
+                            clearErrors("userId");
+                            setValue("userId", user.id, {
+                              shouldValidate: true,
+                            });
+                          }}
+                          className={`flex items-center justify-between p-2.5 text-xs transition-colors ${
+                            isSelected
+                              ? "bg-primary/10 border-l-2 border-primary cursor-pointer"
+                              : isAlreadyAssigned
+                              ? "bg-muted/30 hover:bg-muted/50 cursor-pointer"
+                              : "hover:bg-muted/50 cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Avatar className="size-7">
+                              <AvatarFallback className="text-[10px] bg-primary/10 text-primary font-bold">
+                                {user.fullName?.charAt(0).toUpperCase() || "U"}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="truncate">
+                              <div className="flex items-center gap-1.5">
+                                <p className="font-semibold text-foreground truncate">
+                                  {user.fullName || tr("Người dùng", "User")}
+                                </p>
+                                <span
+                                  className={`text-[9px] px-1.5 py-0.2 rounded font-medium ${
+                                    user.assignedMeetingRole
+                                      ? "bg-primary/10 text-primary border border-primary/20"
+                                      : user.workspaceRole === "Mana" ||
+                                        user.workspaceRole === "admin"
+                                      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                                      : "bg-muted text-muted-foreground border border-border/60"
+                                  }`}
+                                >
+                                  {user.roleLabel}
+                                </span>
                               </div>
-                            </div>
-
-                            <div className="shrink-0 ml-2">
-                              {isAlreadyAssigned ? (
-                                <span className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
-                                  {tr("Đã tham gia", "Joined")}
-                                </span>
-                              ) : isSelected ? (
-                                <div className="flex items-center gap-1 text-[11px] font-bold text-primary">
-                                  <CheckCircle2 className="size-3.5" />
-                                  {tr("Đã chọn", "Selected")}
-                                </div>
-                              ) : (
-                                <span className="text-[10px] text-muted-foreground hover:text-foreground">
-                                  {tr("Chọn", "Select")}
-                                </span>
+                              {user.email && (
+                                <p className="text-[10px] text-muted-foreground truncate font-mono">
+                                  {user.email}
+                                </p>
                               )}
                             </div>
                           </div>
-                        );
-                      })
-                    ) : (
-                      <div className="p-4 text-center text-xs text-muted-foreground">
-                        {searchFilter.trim()
-                          ? tr("Không tìm thấy thành viên Workspace phù hợp.", "No matching workspace members found.")
-                          : tr("Không gian làm việc này chưa có thành viên nào. Vui lòng thêm thành viên vào Workspace trước.", "This workspace has no members yet. Please add members to the workspace first.")}
-                      </div>
-                    )}
-                  </div>
 
-                  {errors.userId && (
-                    <p className="text-[11px] font-medium text-destructive">
-                      {errors.userId.message}
-                    </p>
+                          <div className="shrink-0 ml-2">
+                            {isSelected ? (
+                              <div className="flex items-center gap-1 text-[11px] font-bold text-primary">
+                                <CheckCircle2 className="size-3.5" />
+                                {tr("Đã chọn", "Selected")}
+                              </div>
+                            ) : isAlreadyAssigned ? (
+                              <span className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
+                                {tr("Đã tham gia", "Joined")}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground hover:text-foreground">
+                                {tr("Chọn", "Select")}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="p-4 text-center text-xs text-muted-foreground">
+                      {searchFilter.trim()
+                        ? tr("Không tìm thấy tài khoản phù hợp.", "No matching accounts found.")
+                        : tr("Không có tài khoản đang hoạt động nào.", "No active accounts available.")}
+                    </div>
                   )}
                 </div>
-              )}
+
+                {errors.userId && (
+                  <p className="text-[11px] font-medium text-destructive">
+                    {errors.userId.message}
+                  </p>
+                )}
+              </div>
 
               <div className="flex justify-end pt-1">
                 <Button
@@ -465,7 +469,9 @@ export function AddMeetingRecordUserModal({
                   {addMutation.isPending && (
                     <Loader2 className="mr-1.5 size-3.5 animate-spin" />
                   )}
-                  {tr("Thêm vào cuộc họp", "Add to Meeting")}
+                  {selectedUserId && existingUserIds.has(selectedUserId)
+                    ? tr("Cập nhật vai trò", "Update Role")
+                    : tr("Thêm vào cuộc họp", "Add to Meeting")}
                 </Button>
               </div>
             </div>
@@ -486,7 +492,7 @@ export function AddMeetingRecordUserModal({
               <div className="border border-border/80 rounded-xl divide-y divide-border/60 overflow-hidden bg-card">
                 {currentMeetingUsers.map((member) => {
                   const userDetail =
-                    availableWorkspaceUsers.find((u) => u.id === member.userId) ||
+                    availableUsers.find((u) => u.id === member.userId) ||
                     usersData?.find((u) => u.id === member.userId);
                   const displayName =
                     member.user?.fullName ||
@@ -520,7 +526,7 @@ export function AddMeetingRecordUserModal({
 
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
-                          {member.meetingRole}
+                          {getMeetingRoleDisplayName(member.meetingRole)}
                         </span>
                         <Button
                           variant="ghost"

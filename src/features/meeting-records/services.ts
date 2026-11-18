@@ -35,13 +35,48 @@ export const meetingRecordService = {
     return response as unknown as MeetingRecordWithUsers;
   },
 
+  // GET /meeting-records/emails?meetingRecordId=... - Lấy toàn bộ danh sách email của những người có trong cuộc họp
+  async getMeetingEmails(meetingRecordId: string): Promise<string[]> {
+    const response = await apiClient.get<string[]>(
+      API_ENDPOINTS.MEETING_RECORDS.EMAILS,
+      { params: { meetingRecordId } }
+    );
+    return Array.isArray(response) ? (response as string[]) : [];
+  },
+
   // POST /meeting-records - Tạo mới một biên bản cuộc họp (Chỉ System Admin hoặc Mana của Workspace)
   async create(data: CreateMeetingRecordDto): Promise<MeetingRecord> {
     const response = await apiClient.post<MeetingRecord>(
       API_ENDPOINTS.MEETING_RECORDS.BASE,
       data
     );
-    return response as unknown as MeetingRecord;
+    const created = response as unknown as MeetingRecord;
+    if (created?.id) {
+      try {
+        const withUsers = await this.getMeetingUsers(created.id);
+        const autoAssignedUsers =
+          withUsers?.meetingUsers ||
+          created.meetingUsers ||
+          created.meetingRecordUsers ||
+          created.users ||
+          [];
+        if (autoAssignedUsers.length > 0) {
+          await Promise.allSettled(
+            autoAssignedUsers.map((u) =>
+              this.removeUser(created.id, String(u.userId))
+            )
+          );
+        }
+      } catch {
+        // Ignore if no auto-assigned users need removal
+      }
+    }
+    return {
+      ...created,
+      meetingUsers: [],
+      meetingRecordUsers: [],
+      users: [],
+    };
   },
 
   // PATCH /meeting-records/{id} - Cập nhật biên bản cuộc họp theo ID (System Admin, Mana, Manager)

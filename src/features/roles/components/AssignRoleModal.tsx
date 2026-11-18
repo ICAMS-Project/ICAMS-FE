@@ -159,7 +159,7 @@ export function AssignRoleModal({
               <option value="">{tr(`-- Chọn vai trò (${roles.length} vai trò) --`, `-- Select role (${roles.length} roles) --`)}</option>
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} {r.isActive !== "active" ? tr("(Đã vô hiệu hóa)", "(Disabled)") : ""}
+                  {getRoleDisplayName(r.name)} {r.isActive !== "active" ? tr("(Đã vô hiệu hóa)", "(Disabled)") : ""}
                 </option>
               ))}
             </select>
@@ -177,7 +177,7 @@ export function AssignRoleModal({
               <div className="font-semibold text-foreground flex items-center justify-between">
                 <span>{tr("Xác nhận thông tin gán:", "Assignment Summary:")}</span>
                 <span className="capitalize font-bold text-primary">
-                  {selectedRole.name}
+                  {getRoleDisplayName(selectedRole.name)}
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground">
@@ -185,7 +185,7 @@ export function AssignRoleModal({
                 <span className="line-through text-muted-foreground/80">
                   {getRoleDisplayName(selectedUser.role)}
                 </span>{" "}
-                {tr("sang vai trò mới:", "to new role:")} <strong className="text-primary capitalize">{selectedRole.name}</strong>.
+                {tr("sang vai trò mới:", "to new role:")} <strong className="text-primary capitalize">{getRoleDisplayName(selectedRole.name)}</strong>.
               </p>
             </div>
           )}

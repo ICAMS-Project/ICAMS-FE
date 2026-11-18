@@ -6,6 +6,8 @@ import {
   Trash2,
   RefreshCw,
   Plus,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -42,6 +44,8 @@ export function RevisionListTable({
     { key: "no", label: tr("Từ chối", "Rejected") },
   ];
   const [searchQuery, setSearchQuery] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedRevision, setSelectedRevision] =
     useState<RequestRevision | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -55,18 +59,25 @@ export function RevisionListTable({
       if (!q) return true;
 
       const contentMatch = (rev.content || "").toLowerCase().includes(q);
-      const meetingTitle = (rev.meetingRecord as any)?.title || "";
+      const meetingTitle = (rev.meetingRecord as { title?: string } | undefined)?.title || "";
       const meetingMatch = meetingTitle.toLowerCase().includes(q);
-      const managerName =
-        (rev.manager as any)?.fullName || (rev.manager as any)?.email || "";
+      const mgr = (rev.reviewer || rev.manager) as { fullName?: string; email?: string } | undefined;
+      const managerName = mgr?.fullName || mgr?.email || "";
       const managerMatch = managerName.toLowerCase().includes(q);
-      const secName =
-        (rev.secretary as any)?.fullName || (rev.secretary as any)?.email || "";
+      const sec = (rev.sender || rev.secretary) as { fullName?: string; email?: string } | undefined;
+      const secName = sec?.fullName || sec?.email || "";
       const secMatch = secName.toLowerCase().includes(q);
 
       return contentMatch || meetingMatch || managerMatch || secMatch;
     });
   }, [revisions, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRevisions.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRevisions = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredRevisions.slice(start, start + pageSize);
+  }, [filteredRevisions, safePage, pageSize]);
 
   const handleDelete = (rev: RequestRevision) => {
     if (
@@ -87,7 +98,10 @@ export function RevisionListTable({
             return (
               <button
                 key={String(tab.key)}
-                onClick={() => onStatusFilterChange?.(tab.key)}
+                onClick={() => {
+                  setCurrentPage(1);
+                  onStatusFilterChange?.(tab.key);
+                }}
                 className={cn(
                   "px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
                   isActive
@@ -108,7 +122,10 @@ export function RevisionListTable({
             <Input
               placeholder={tr("Tìm theo nội dung, cuộc họp...", "Search by content, meeting...")}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               className="pl-8.5 h-8.5 text-xs bg-background rounded-xl"
             />
           </div>
@@ -135,7 +152,7 @@ export function RevisionListTable({
               <tr className="border-b border-border bg-muted/30 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                 <th className="py-3 px-4">{tr("Cuộc họp", "Meeting")}</th>
                 <th className="py-3 px-4">{tr("Nội dung yêu cầu", "Request Content")}</th>
-                <th className="py-3 px-4">{tr("Thư ký gửi / Quản lý duyệt", "Secretary / Manager")}</th>
+                <th className="py-3 px-4">{tr("Người gửi / Người xử lý", "Sender / Handler")}</th>
                 <th className="py-3 px-4">{tr("Trạng thái", "Status")}</th>
                 <th className="py-3 px-4">{tr("Ngày tạo", "Created Date")}</th>
                 <th className="py-3 px-4 text-right">{tr("Thao tác", "Actions")}</th>
@@ -170,21 +187,33 @@ export function RevisionListTable({
                   </td>
                 </tr>
               ) : (
-                filteredRevisions.map((rev) => {
+                paginatedRevisions.map((rev) => {
                   const meetingTitle =
-                    (rev.meetingRecord as any)?.title ||
+                    (rev.meetingRecord as { title?: string } | undefined)?.title ||
                     `${tr("Cuộc họp ID:", "Meeting ID:")} ${rev.meetingRecordId.slice(0, 8)}...`;
+                  const mgr = (rev.reviewer || rev.manager) as { fullName?: string; email?: string } | undefined;
                   const managerName =
-                    (rev.manager as any)?.fullName ||
-                    (rev.manager as any)?.email ||
-                    tr("Quản lý", "Manager");
+                    mgr?.fullName ||
+                    mgr?.email ||
+                    tr("Người xử lý", "Handler");
+                  const sec = (rev.sender || rev.secretary) as { fullName?: string; email?: string } | undefined;
                   const secretaryName =
-                    (rev.secretary as any)?.fullName ||
-                    (rev.secretary as any)?.email ||
-                    tr("Thư ký", "Secretary");
+                    sec?.fullName ||
+                    sec?.email ||
+                    tr("Người gửi", "Sender");
+                  const cleanContent = (rev.content || "")
+                    .replace(/<!--ADD_MEMBER_METADATA:[\s\S]*?-->/g, "")
+                    .trim();
                   const dateStr = rev.createdAt
                     ? new Date(rev.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")
                     : "-";
+                  const normStatus = (rev.status || "").toLowerCase();
+                  const isFinalStatus =
+                    normStatus === "approved" ||
+                    normStatus === "yes" ||
+                    normStatus === "completed" ||
+                    normStatus === "no" ||
+                    normStatus === "rejected";
 
                   return (
                     <tr
@@ -196,15 +225,12 @@ export function RevisionListTable({
                         <p className="font-semibold text-foreground truncate">
                           {meetingTitle}
                         </p>
-                        <span className="text-[10px] text-muted-foreground font-mono">
-                          {rev.meetingRecordId.slice(0, 8)}...
-                        </span>
                       </td>
 
                       {/* Content snippet */}
                       <td className="py-3 px-4 align-top max-w-[320px]">
                         <p className="text-foreground leading-relaxed line-clamp-2">
-                          {rev.content || (
+                          {cleanContent || (
                             <span className="italic text-muted-foreground">
                               {tr("(Không có nội dung đính kèm)", "(No content attached)")}
                             </span>
@@ -212,14 +238,14 @@ export function RevisionListTable({
                         </p>
                       </td>
 
-                      {/* Secretary and Manager */}
+                      {/* Sender and Handler */}
                       <td className="py-3 px-4 align-top text-[11px] space-y-1">
                         <div>
-                          <span className="text-muted-foreground">{tr("Thư ký gửi:", "Secretary:")} </span>
+                          <span className="text-muted-foreground">{tr("Người gửi:", "Sender:")} </span>
                           <strong className="text-foreground">{secretaryName}</strong>
                         </div>
                         <div>
-                          <span className="text-muted-foreground">{tr("Quản lý duyệt:", "Manager:")} </span>
+                          <span className="text-muted-foreground">{tr("Người xử lý:", "Handler:")} </span>
                           <strong className="text-foreground">{managerName}</strong>
                         </div>
                       </td>
@@ -249,28 +275,32 @@ export function RevisionListTable({
                           >
                             <Eye className="size-3.5" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              setSelectedRevision(rev);
-                              setIsEditOpen(true);
-                            }}
-                            className="size-7 text-muted-foreground hover:text-foreground"
-                            title={tr("Chỉnh sửa nội dung", "Edit content")}
-                          >
-                            <FileEdit className="size-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(rev)}
-                            disabled={deleteMutation.isPending}
-                            className="size-7 text-destructive hover:bg-destructive/10"
-                            title={tr("Xóa yêu cầu", "Delete request")}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
+                          {!isFinalStatus && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setSelectedRevision(rev);
+                                  setIsEditOpen(true);
+                                }}
+                                className="size-7 text-muted-foreground hover:text-foreground"
+                                title={tr("Chỉnh sửa nội dung", "Edit content")}
+                              >
+                                <FileEdit className="size-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDelete(rev)}
+                                disabled={deleteMutation.isPending}
+                                className="size-7 text-destructive hover:bg-destructive/10"
+                                title={tr("Xóa yêu cầu", "Delete request")}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -280,6 +310,63 @@ export function RevisionListTable({
             </tbody>
           </table>
         </div>
+
+        {/* Pagination */}
+        {filteredRevisions.length > 0 && (
+          <div className="px-4 py-3 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+            <div>
+              {tr("Hiển thị", "Showing")}{" "}
+              <strong className="text-foreground">
+                {(safePage - 1) * pageSize + 1}–
+                {Math.min(safePage * pageSize, filteredRevisions.length)}
+              </strong>{" "}
+              {tr("trong số", "of")}{" "}
+              <strong className="text-foreground">{filteredRevisions.length}</strong>{" "}
+              {tr("yêu cầu", "requests")}
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-lg"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+                <span className="px-2 text-xs font-semibold text-foreground">
+                  {safePage} / {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-lg"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-2">
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs outline-none focus:border-primary"
+                >
+                  <option value={10}>10 / {tr("trang", "page")}</option>
+                  <option value={20}>20 / {tr("trang", "page")}</option>
+                  <option value={50}>50 / {tr("trang", "page")}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Modals */}

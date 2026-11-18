@@ -23,7 +23,7 @@ export default function ManageAudioSegmentList() {
     : [];
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8">
+    <div className="w-full p-4 sm:p-6 lg:p-8">
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{tr("Phân tích bản ghi", "Audio Segment Analysis")}</h1>

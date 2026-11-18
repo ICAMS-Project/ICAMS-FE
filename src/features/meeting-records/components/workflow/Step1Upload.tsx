@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useCallback } from "react";
+import React, { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import {
   UploadCloud,
   Music,
@@ -21,6 +21,8 @@ import {
   AlertTriangle,
   UserX,
   ExternalLink,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
@@ -34,9 +36,25 @@ import {
 } from "@/shared/components/ui/dialog";
 import { toast } from "sonner";
 import { MeetingAudioPlayer } from "../MeetingAudioPlayer";
-import { useVoiceSamples, useMyDefaultVoiceProfile } from "@/features/voice-samples/hooks/useVoiceSamples";
+import {
+  useVoiceSamples,
+  useMyVoiceProfiles,
+  useMyDefaultVoiceProfile,
+  useVoiceSamplesByUserIds,
+} from "@/features/voice-samples/hooks/useVoiceSamples";
+import type { VoiceSample } from "@/features/voice-samples/types";
+import {
+  getCosineSimilarity,
+  parseEmbeddingVector,
+  DUPLICATE_VOICE_SIMILARITY_THRESHOLD,
+} from "@/features/voice-samples/utils/similarity";
 import { useAuthStore } from "@/features/auth/store";
 import { useTranslation } from "@/shared/i18n";
+import {
+  getMeetingRoleDisplayName,
+  isManager,
+  isSecretary,
+} from "@/shared/utils/role";
 import type { MeetingAudioInfo } from "../../utils/audio";
 
 export interface Step1FormData {
@@ -155,73 +173,201 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   const [memberSearch, setMemberSearch] = useState("");
   const [showReuploadForm, setShowReuploadForm] = useState(false);
   const [showMissingVoiceModal, setShowMissingVoiceModal] = useState(false);
+  const [showDuplicateVoiceModal, setShowDuplicateVoiceModal] = useState(false);
+  const [similaritySearch, setSimilaritySearch] = useState("");
+  const [similarityFilter, setSimilarityFilter] = useState<"all" | "duplicate">("all");
+  const [isSimilarityExpanded, setIsSimilarityExpanded] = useState(false);
 
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
   const currentUserEmail = useAuthStore((s) => s.user?.email);
 
   // Lấy Profile mặc định của người dùng hiện tại từ API GET /profiles/my-default (Ảnh 4)
-  const { data: myDefaultVoiceProfile } = useMyDefaultVoiceProfile();
-  // Lấy toàn bộ danh sách voice samples từ API GET /profiles
+  const { data: myDefaultVoiceProfile, isLoading: isLoadingMyDefault } =
+    useMyDefaultVoiceProfile();
+  // Lấy danh sách Profile của người dùng hiện tại từ API GET /profiles/my-profile
+  const { data: myVoiceProfiles, isLoading: isLoadingMyProfiles } =
+    useMyVoiceProfiles();
+
+  const hasOwnVoiceProfile = useMemo(() => {
+    const hasDefault =
+      Boolean(myDefaultVoiceProfile) &&
+      myDefaultVoiceProfile?.sampleStatus?.toLowerCase() !== "deleted";
+    const hasActiveProfile =
+      Array.isArray(myVoiceProfiles) &&
+      myVoiceProfiles.some((p) => p && p.sampleStatus?.toLowerCase() !== "deleted");
+    return hasDefault || hasActiveProfile;
+  }, [myDefaultVoiceProfile, myVoiceProfiles]);
+
+  const isMissingOwnVoiceProfile =
+    Boolean(currentUserId) &&
+    !isLoadingMyDefault &&
+    !isLoadingMyProfiles &&
+    !hasOwnVoiceProfile;
+
+  useEffect(() => {
+    if (isMissingOwnVoiceProfile) {
+      toast.info(
+        tr(
+          "Bạn chưa có hồ sơ giọng nói (Voice Profile). Hãy cập nhật để AI nhận diện giọng của bạn trong cuộc họp.",
+          "You don't have a Voice Profile yet. Please update it so AI can identify your voice in this meeting."
+        ),
+        { id: "missing-own-voice-profile", duration: 6000 }
+      );
+    }
+  }, [isMissingOwnVoiceProfile, tr]);
+  // Lấy toàn bộ danh sách voice samples từ API GET /profiles (đã hỗ trợ gom tất cả các trang)
   const { data: voiceSamples } = useVoiceSamples();
+  // Lấy trực tiếp voice samples theo userId của toàn bộ thành viên trong cuộc họp để đảm bảo đủ 100% khi cuộc họp có nhiều người tham gia
+  const participantIdsForQuery = useMemo(
+    () => availableParticipants.map((p) => String(p.id).trim()).filter(Boolean),
+    [availableParticipants]
+  );
+  const { data: participantVoiceSamples } = useVoiceSamplesByUserIds(participantIdsForQuery);
+
+  // Hợp nhất tất cả nguồn dữ liệu VoiceSample, ưu tiên giữ bản ghi có đầy đủ vector embedding
+  const allVoiceSamples = useMemo(() => {
+    const map = new Map<string, VoiceSample>();
+    const mergeSample = (sample?: VoiceSample | null) => {
+      if (!sample || sample.id === undefined || sample.id === null) return;
+      const key = String(sample.id);
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, sample);
+        return;
+      }
+      const existingHasEmb = parseEmbeddingVector(existing.embedding) !== null;
+      const newHasEmb = parseEmbeddingVector(sample.embedding) !== null;
+      map.set(key, {
+        ...existing,
+        ...sample,
+        embedding: newHasEmb
+          ? sample.embedding
+          : existingHasEmb
+          ? existing.embedding
+          : sample.embedding ?? existing.embedding,
+        userId: sample.userId || existing.userId,
+        user: sample.user || existing.user,
+      });
+    };
+
+    if (Array.isArray(voiceSamples)) voiceSamples.forEach(mergeSample);
+    if (Array.isArray(participantVoiceSamples)) participantVoiceSamples.forEach(mergeSample);
+    if (Array.isArray(myVoiceProfiles)) myVoiceProfiles.forEach(mergeSample);
+    if (myDefaultVoiceProfile) mergeSample(myDefaultVoiceProfile);
+
+    return Array.from(map.values());
+  }, [voiceSamples, participantVoiceSamples, myVoiceProfiles, myDefaultVoiceProfile]);
 
   const activeAudioUrl = audioUrl || audioInfo?.audioUrl;
   const hasExistingAudio = Boolean(activeAudioUrl || isAudioUploaded || audioInfo?.hasAudio);
 
-  // Helper kiểm tra xem một participant đã có voice profile hợp lệ được chọn để sử dụng chưa
-  const checkHasVoiceProfile = useCallback((participant: ParticipantItem): boolean => {
+  // Helper lấy Voice Profile đang sử dụng của một participant (ưu tiên profile mặc định có embedding, sau đó tới profile bất kỳ có embedding)
+  const getParticipantVoiceSample = useCallback((participant: ParticipantItem): VoiceSample | null => {
     const targetId = String(participant.id).trim();
     const targetEmail = (participant.email || "").trim().toLowerCase();
+    const targetName = (participant.name || "").trim().toLowerCase();
 
-    // 1. Nếu participant là người dùng hiện tại: Sử dụng API GET /profiles/my-default (Ảnh 4)
     const isMe = (currentUserId && String(currentUserId).trim() === targetId) ||
                  (currentUserEmail && currentUserEmail.toLowerCase().trim() === targetEmail);
 
-    if (isMe) {
-      if (
-        myDefaultVoiceProfile &&
-        myDefaultVoiceProfile.sampleStatus?.toLowerCase() !== "deleted" &&
-        (myDefaultVoiceProfile.isDefault !== false)
-      ) {
-        return true;
-      }
-    }
+    let allMatchedForParticipant: VoiceSample[] = [];
+    if (allVoiceSamples.length > 0) {
+      allMatchedForParticipant = allVoiceSamples.filter((s) => {
+        if (s.sampleStatus?.toLowerCase() === "deleted") return false;
 
-    // 2. Với các thành viên khác: Kiểm tra profile được chọn làm mặc định (isDefault: true)
-    if (!voiceSamples || !Array.isArray(voiceSamples) || voiceSamples.length === 0) {
-      return false;
-    }
+        const sUserId = s.userId ? String(s.userId).trim() : "";
+        const sObjUserId = s.user?.id ? String(s.user.id).trim() : "";
+        const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
+        const sSpeakerObjId = s.speaker?.id ? String(s.speaker.id).trim() : "";
+        const sUploadedBy = s.storageObject?.uploadedBy
+          ? String(s.storageObject.uploadedBy).trim()
+          : "";
 
-    return voiceSamples.some((s) => {
-      // Loại trừ các profile đã bị xóa (deleted)
-      if (s.sampleStatus?.toLowerCase() === "deleted") return false;
-
-      // Người dùng chỉ được chọn 1 profile duy nhất để sử dụng (có isDefault là true)
-      if (s.isDefault !== undefined && s.isDefault === false) return false;
-
-      const sUserId = s.userId ? String(s.userId).trim() : "";
-      const sObjUserId = s.user?.id ? String(s.user.id).trim() : "";
-      const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
-      const sSpeakerObjId = s.speaker?.id ? String(s.speaker.id).trim() : "";
-
-      if (
-        (sUserId && sUserId === targetId) ||
-        (sObjUserId && sObjUserId === targetId) ||
-        (sSpeakerId && sSpeakerId === targetId) ||
-        (sSpeakerObjId && sSpeakerObjId === targetId)
-      ) {
-        return true;
-      }
-
-      if (targetEmail) {
-        const sEmail = (s.user?.email || s.speaker?.email || "").trim().toLowerCase();
-        if (sEmail && sEmail === targetEmail) {
+        if (
+          (sUserId && sUserId === targetId) ||
+          (sObjUserId && sObjUserId === targetId) ||
+          (sSpeakerId && sSpeakerId === targetId) ||
+          (sSpeakerObjId && sSpeakerObjId === targetId) ||
+          (sUploadedBy && sUploadedBy === targetId)
+        ) {
           return true;
         }
-      }
 
-      return false;
+        if (targetEmail) {
+          const sEmail = (s.user?.email || s.speaker?.email || "").trim().toLowerCase();
+          if (sEmail && sEmail === targetEmail) {
+            return true;
+          }
+          if (sUploadedBy && sUploadedBy.toLowerCase() === targetEmail) {
+            return true;
+          }
+        }
+
+        // Dự phòng khớp theo họ tên nếu bản ghi mẫu giọng chưa có userId/email khác
+        const hasOtherUserId =
+          Boolean(sUserId || sObjUserId) &&
+          sUserId !== targetId &&
+          sObjUserId !== targetId;
+        if (!hasOtherUserId && targetName) {
+          const sName = (s.user?.fullName || s.speaker?.fullName || "").trim().toLowerCase();
+          if (sName && sName === targetName) {
+            return true;
+          }
+        }
+
+        return false;
+      });
+    }
+
+    // Sắp xếp ưu tiên bản ghi mới nhất
+    const sortedMatched = [...allMatchedForParticipant].sort((a, b) => {
+      const tA = new Date(a.createdAt || 0).getTime();
+      const tB = new Date(b.createdAt || 0).getTime();
+      return tB - tA;
     });
-  }, [voiceSamples, myDefaultVoiceProfile, currentUserId, currentUserEmail]);
+
+    // 1. Ưu tiên cao nhất: Profile mặc định (isDefault === true) có vector embedding hợp lệ
+    const defaultWithEmbedding = sortedMatched.find(
+      (s) => s.isDefault === true && parseEmbeddingVector(s.embedding) !== null
+    );
+    if (defaultWithEmbedding) return defaultWithEmbedding;
+
+    // 2. Nếu là chính người dùng đang đăng nhập và myDefaultVoiceProfile có vector embedding
+    if (
+      isMe &&
+      myDefaultVoiceProfile &&
+      myDefaultVoiceProfile.sampleStatus?.toLowerCase() !== "deleted" &&
+      parseEmbeddingVector(myDefaultVoiceProfile.embedding) !== null
+    ) {
+      return myDefaultVoiceProfile;
+    }
+
+    // 3. Bất kỳ profile hợp lệ nào của thành viên này có vector embedding
+    const anyWithEmbedding = sortedMatched.find(
+      (s) => parseEmbeddingVector(s.embedding) !== null
+    );
+    if (anyWithEmbedding) return anyWithEmbedding;
+
+    // 4. Profile được đánh dấu mặc định (kể cả khi chưa có embedding)
+    const defaultSample = sortedMatched.find((s) => s.isDefault === true);
+    if (defaultSample) return defaultSample;
+
+    if (
+      isMe &&
+      myDefaultVoiceProfile &&
+      myDefaultVoiceProfile.sampleStatus?.toLowerCase() !== "deleted" &&
+      myDefaultVoiceProfile.isDefault !== false
+    ) {
+      return myDefaultVoiceProfile;
+    }
+
+    return sortedMatched[0] || null;
+  }, [allVoiceSamples, myDefaultVoiceProfile, currentUserId, currentUserEmail]);
+
+  // Helper kiểm tra xem một participant đã có voice profile hợp lệ được chọn để sử dụng chưa
+  const checkHasVoiceProfile = useCallback((participant: ParticipantItem): boolean => {
+    return getParticipantVoiceSample(participant) !== null;
+  }, [getParticipantVoiceSample]);
 
   // Danh sách các thành viên đang được tích chọn
   const selectedParticipants = useMemo(() => {
@@ -234,6 +380,176 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   const missingVoiceParticipants = useMemo(() => {
     return selectedParticipants.filter((p) => !checkHasVoiceProfile(p));
   }, [selectedParticipants, checkHasVoiceProfile]);
+
+  // Thông tin mẫu giọng và vector embedding của toàn bộ thành viên trong cuộc họp
+  const participantVoiceItems = useMemo(() => {
+    return availableParticipants.map((participant) => {
+      const sample = getParticipantVoiceSample(participant);
+      const vector = sample ? parseEmbeddingVector(sample.embedding) : null;
+      return { participant, sample, vector };
+    });
+  }, [availableParticipants, getParticipantVoiceSample]);
+
+  // So sánh Cosine Similarity giữa TẤT CẢ các cặp thành viên trong cuộc họp (N người -> N*(N-1)/2 cặp)
+  const pairwiseVoiceComparisons = useMemo(() => {
+    const pairs: Array<{
+      participantA: ParticipantItem;
+      participantB: ParticipantItem;
+      sampleA: VoiceSample | null;
+      sampleB: VoiceSample | null;
+      similarity: number;
+      hasBothVectors: boolean;
+      isDuplicate: boolean;
+      bothSelected: boolean;
+    }> = [];
+
+    for (let i = 0; i < participantVoiceItems.length; i++) {
+      for (let j = i + 1; j < participantVoiceItems.length; j++) {
+        const a = participantVoiceItems[i];
+        const b = participantVoiceItems[j];
+        if (String(a.participant.id) === String(b.participant.id)) continue;
+
+        const hasBothVectors = a.vector !== null && b.vector !== null;
+        const similarity =
+          a.vector && b.vector ? getCosineSimilarity(a.vector, b.vector) : 0;
+        const isDuplicate =
+          hasBothVectors && similarity >= DUPLICATE_VOICE_SIMILARITY_THRESHOLD;
+        const bothSelected =
+          formData.selectedParticipantIds.includes(a.participant.id) &&
+          formData.selectedParticipantIds.includes(b.participant.id);
+
+        pairs.push({
+          participantA: a.participant,
+          participantB: b.participant,
+          sampleA: a.sample,
+          sampleB: b.sample,
+          similarity,
+          hasBothVectors,
+          isDuplicate,
+          bothSelected,
+        });
+      }
+    }
+
+    return pairs.sort((x, y) => {
+      if (x.isDuplicate !== y.isDuplicate) return x.isDuplicate ? -1 : 1;
+      if (x.hasBothVectors !== y.hasBothVectors) return x.hasBothVectors ? -1 : 1;
+      return y.similarity - x.similarity;
+    });
+  }, [participantVoiceItems, formData.selectedParticipantIds]);
+
+  // Nhóm kết quả so sánh theo từng thành viên (1 người bên trái so sánh với các thành viên còn lại bên phải)
+  const participantVoiceMatrix = useMemo(() => {
+    return participantVoiceItems.map((item) => {
+      const pid = String(item.participant.id);
+      const comparisons = pairwiseVoiceComparisons
+        .filter(
+          (pair) =>
+            String(pair.participantA.id) === pid ||
+            String(pair.participantB.id) === pid
+        )
+        .map((pair) => {
+          const other =
+            String(pair.participantA.id) === pid
+              ? pair.participantB
+              : pair.participantA;
+          return {
+            other,
+            similarity: pair.similarity,
+            hasBothVectors: pair.hasBothVectors,
+            isDuplicate: pair.isDuplicate,
+          };
+        })
+        .sort((a, b) => {
+          if (a.isDuplicate !== b.isDuplicate) return a.isDuplicate ? -1 : 1;
+          if (a.hasBothVectors !== b.hasBothVectors) return a.hasBothVectors ? -1 : 1;
+          return b.similarity - a.similarity;
+        });
+
+      const hasDuplicate = comparisons.some((c) => c.isDuplicate);
+      return {
+        participant: item.participant,
+        hasVector: item.vector !== null,
+        hasDuplicate,
+        comparisons,
+      };
+    });
+  }, [participantVoiceItems, pairwiseVoiceComparisons]);
+
+  // Các cặp thành viên đang được tích chọn nhưng bị trùng lặp mẫu giọng (Cosine Similarity >= ngưỡng)
+  const duplicateVoicePairs = useMemo(() => {
+    return pairwiseVoiceComparisons.filter((p) => p.isDuplicate && p.bothSelected);
+  }, [pairwiseVoiceComparisons]);
+
+  // Danh sách cặp hiển thị trong modal sau khi lọc theo từ khóa và bộ lọc trạng thái
+  const filteredModalPairs = useMemo(() => {
+    return pairwiseVoiceComparisons.filter((pair) => {
+      if (similarityFilter === "duplicate" && !pair.isDuplicate) return false;
+      if (similaritySearch.trim()) {
+        const q = similaritySearch.trim().toLowerCase();
+        const matchA =
+          pair.participantA.name.toLowerCase().includes(q) ||
+          (pair.participantA.email || "").toLowerCase().includes(q);
+        const matchB =
+          pair.participantB.name.toLowerCase().includes(q) ||
+          (pair.participantB.email || "").toLowerCase().includes(q);
+        if (!matchA && !matchB) return false;
+      }
+      return true;
+    });
+  }, [pairwiseVoiceComparisons, similarityFilter, similaritySearch]);
+
+  // Map tra cứu nhanh theo participant.id để hiển thị cảnh báo trùng giọng ngay trên thẻ thành viên
+  const participantDuplicateMap = useMemo(() => {
+    const map = new Map<
+      string,
+      Array<{ other: ParticipantItem; similarity: number; bothSelected: boolean }>
+    >();
+    for (const pair of pairwiseVoiceComparisons) {
+      if (!pair.isDuplicate) continue;
+      const listA = map.get(pair.participantA.id) || [];
+      listA.push({
+        other: pair.participantB,
+        similarity: pair.similarity,
+        bothSelected: pair.bothSelected,
+      });
+      map.set(pair.participantA.id, listA);
+
+      const listB = map.get(pair.participantB.id) || [];
+      listB.push({
+        other: pair.participantA,
+        similarity: pair.similarity,
+        bothSelected: pair.bothSelected,
+      });
+      map.set(pair.participantB.id, listB);
+    }
+    return map;
+  }, [pairwiseVoiceComparisons]);
+
+  // Thao tác nhanh: Bỏ chọn các tài khoản bị trùng mẫu giọng (giữ lại người đầu tiên trong mỗi cặp)
+  const handleDeselectDuplicateVoiceUsers = () => {
+    const idsToRemove = new Set<string>();
+    for (const pair of duplicateVoicePairs) {
+      if (!idsToRemove.has(pair.participantA.id)) {
+        idsToRemove.add(pair.participantB.id);
+      }
+    }
+    if (idsToRemove.size === 0) return;
+
+    setFormData((prev) => ({
+      ...prev,
+      selectedParticipantIds: prev.selectedParticipantIds.filter(
+        (id) => !idsToRemove.has(id)
+      ),
+    }));
+    setShowDuplicateVoiceModal(false);
+    toast.info(
+      tr(
+        `Đã bỏ chọn ${idsToRemove.size} tài khoản bị trùng mẫu giọng nói.`,
+        `Deselected ${idsToRemove.size} account(s) with duplicate voice samples.`
+      )
+    );
+  };
 
   // Thao tác nhanh: Bỏ chọn tất cả những người chưa có voice profile
   const handleDeselectMissingVoiceUsers = () => {
@@ -278,6 +594,26 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
         `Không thể tải lên bản ghi: Có ${missingVoiceParticipants.length} người tham gia chưa có mẫu giọng nói (Voice Profile): ${missingNames}. Vui lòng tạo mẫu giọng cho họ hoặc bỏ chọn trước khi tiếp tục!`
       );
       setShowMissingVoiceModal(true);
+      return;
+    }
+
+    // KIỂM TRA TRÙNG LẶP MẪU GIỌNG (COSINE SIMILARITY) GIỮA CÁC ACCOUNT ĐƯỢC CHỌN
+    if (duplicateVoicePairs.length > 0) {
+      const pairSummary = duplicateVoicePairs
+        .map(
+          (p) =>
+            `${p.participantA.name} & ${p.participantB.name} (${(
+              p.similarity * 100
+            ).toFixed(1)}%)`
+        )
+        .join(", ");
+      toast.error(
+        tr(
+          `Phát hiện ${duplicateVoicePairs.length} cặp tài khoản có mẫu giọng trùng lặp: ${pairSummary}. Vui lòng kiểm tra lại trước khi phân tích AI!`,
+          `Detected ${duplicateVoicePairs.length} account pair(s) with duplicate voice profiles: ${pairSummary}. Please review before starting AI analysis!`
+        )
+      );
+      setShowDuplicateVoiceModal(true);
       return;
     }
 
@@ -439,6 +775,39 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
         ) : (
           /* Cuộc họp CHƯA CÓ BẢN GHI ÂM (hoặc Secretary muốn re-upload) */
           <div className="space-y-4">
+            {isMissingOwnVoiceProfile && (
+              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="size-9 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                    <Mic className="size-4.5" />
+                  </div>
+                  <div className="space-y-0.5 text-xs">
+                    <p className="font-bold text-amber-900 dark:text-amber-200">
+                      {tr(
+                        "Bạn chưa cập nhật hồ sơ giọng nói (Voice Profile)",
+                        "You haven't updated your Voice Profile yet"
+                      )}
+                    </p>
+                    <p className="text-[11px] text-amber-800/90 dark:text-amber-300/80">
+                      {tr(
+                        "Vui lòng tải lên hoặc ghi âm mẫu giọng của bạn để hệ thống AI nhận diện chính xác khi tham gia cuộc họp.",
+                        "Please upload or record your voice sample so AI can accurately identify you in this meeting."
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-8 text-xs font-semibold rounded-xl shrink-0"
+                >
+                  <a href="/voice-samples/upload">
+                    <Mic className="size-3.5 mr-1.5" />
+                    {tr("Cập nhật Voice Profile", "Update Voice Profile")}
+                  </a>
+                </Button>
+              </div>
+            )}
             {/* If in Re-upload mode, show cancel button */}
             {hasExistingAudio && showReuploadForm && (
               <div className="flex items-center justify-between p-3.5 rounded-2xl bg-muted/40 border border-border text-xs">
@@ -480,7 +849,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     <span className="text-muted-foreground">
                       {tr("Vai trò của bạn:", "Your role:")}{" "}
                       <strong className="text-foreground">
-                        {userMeetingRole || tr("Người tham gia", "Participant")}
+                        {getMeetingRoleDisplayName(userMeetingRole || "Participant")}
                       </strong>
                     </span>
                     {secretaryName ? (
@@ -555,13 +924,13 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
 
               <h3 className="text-base font-bold text-foreground">
                 {!canUpload
-                  ? tr("Quyền tải lên bị khóa (Chỉ Secretary)", "Upload Restricted (Secretary Only)")
+                  ? tr("Quyền tải lên bị khóa (Chỉ Thư ký)", "Upload Restricted (Secretary Only)")
                   : tr("Kéo & thả file ghi âm cuộc họp tại đây", "Drag & drop meeting recording file here")}
               </h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
                 {!canUpload
                   ? tr(
-                      "Vui lòng đăng nhập với tài khoản Thư ký (Secretary) hoặc phân công Thư ký để tải file ghi âm.",
+                      "Vui lòng đăng nhập với tài khoản Thư ký hoặc phân công Thư ký để tải file ghi âm.",
                       "Please sign in with a Secretary account or assign a Secretary to upload the recording."
                     )
                   : tr(
@@ -578,7 +947,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     if (!canUpload) {
                       toast.error(
                         tr(
-                          "Chỉ Thư ký cuộc họp (Secretary) mới có quyền tải lên file ghi âm!",
+                          "Chỉ Thư ký cuộc họp mới có quyền tải lên file ghi âm!",
                           "Only the Meeting Secretary has permission to upload recording files!"
                         )
                       );
@@ -599,7 +968,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   )}
                   <span className="truncate max-w-[240px] sm:max-w-xs">
                     {!canUpload
-                      ? tr("Khóa tải lên (Cần vai trò Secretary)", "Upload Locked (Requires Secretary Role)")
+                      ? tr("Khóa tải lên (Cần vai trò Thư ký)", "Upload Locked (Requires Secretary Role)")
                       : formData.audioFile
                       ? `${tr("Đã chọn:", "Selected:")} ${formData.audioFile.name} (${formData.audioFile.size})`
                       : tr("Duyệt file từ máy tính", "Browse from computer")}
@@ -693,6 +1062,22 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     {missingVoiceParticipants.length} {tr("người chưa có mẫu giọng", "missing voice profile")}
                   </span>
                 )}
+                {pairwiseVoiceComparisons.length > 0 && (
+                  duplicateVoicePairs.length > 0 ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/25">
+                      <AlertTriangle className="size-3" />
+                      {tr(
+                        `Phát hiện ${duplicateVoicePairs.length} cặp trùng mẫu giọng`,
+                        `${duplicateVoicePairs.length} duplicate voice pair(s)`
+                      )}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
+                      <Check className="size-3 stroke-[2.5]" />
+                      {tr("Không trùng mẫu giọng", "No duplicate voices")}
+                    </span>
+                  )
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {tr(
@@ -703,17 +1088,19 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             </div>
 
             {missingVoiceParticipants.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDeselectMissingVoiceUsers}
-                className="h-7 px-2.5 text-[11px] font-semibold rounded-lg text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100/50 dark:hover:bg-amber-950/50 shrink-0 self-start sm:self-auto"
-                title={tr("Bỏ chọn nhanh những người chưa có mẫu giọng để có thể tải lên ngay", "Quickly deselect members without voice samples to upload immediately")}
-              >
-                <UserX className="size-3 mr-1" />
-                {tr("Bỏ chọn người thiếu giọng", "Deselect missing voice")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDeselectMissingVoiceUsers}
+                  className="h-7 px-2.5 text-[11px] font-semibold rounded-lg text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100/50 dark:hover:bg-amber-950/50"
+                  title={tr("Bỏ chọn nhanh những người chưa có mẫu giọng để có thể tải lên ngay", "Quickly deselect members without voice samples to upload immediately")}
+                >
+                  <UserX className="size-3 mr-1" />
+                  {tr("Bỏ chọn người thiếu giọng", "Deselect missing voice")}
+                </Button>
+              </div>
             )}
           </div>
 
@@ -741,6 +1128,9 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   member.id
                 );
                 const hasVoice = checkHasVoiceProfile(member);
+                const duplicateMatches = participantDuplicateMap.get(member.id) || [];
+                const activeDuplicateMatch = duplicateMatches.find((m) => m.bothSelected) || duplicateMatches[0];
+                const hasActiveDuplicate = Boolean(isChecked && duplicateMatches.some((m) => m.bothSelected));
 
                 return (
                   <div
@@ -748,7 +1138,9 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     onClick={() => toggleParticipant(member.id)}
                     className={`flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer ${
                       isChecked
-                        ? hasVoice
+                        ? hasActiveDuplicate
+                          ? "bg-rose-50/40 dark:bg-rose-950/20 border-rose-300/80 dark:border-rose-800/80 shadow-2xs"
+                          : hasVoice
                           ? "bg-blue-50/30 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/80 shadow-2xs"
                           : "bg-amber-50/40 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/70 shadow-2xs"
                         : "bg-muted/10 border-border/70 hover:bg-muted/30"
@@ -777,14 +1169,14 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                         <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                           <span
                             className={`inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                              member.role.toLowerCase() === "manager"
+                              isManager(member.role)
                                 ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
-                                : member.role.toLowerCase() === "secretary"
+                                : isSecretary(member.role)
                                 ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20"
                                 : "bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20"
                             }`}
                           >
-                            {member.role}
+                            {getMeetingRoleDisplayName(member.role)}
                           </span>
 
                           {/* Trạng thái Voice Profile của thành viên */}
@@ -799,6 +1191,20 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                               {tr("Chưa có mẫu giọng", "No voice sample")}
                             </span>
                           )}
+
+                          {/* Cảnh báo trùng mẫu giọng nói với tài khoản khác */}
+                          {activeDuplicateMatch && (
+                            <span
+                              className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30"
+                              title={tr(
+                                `Mẫu giọng trùng với ${activeDuplicateMatch.other.name} (${(activeDuplicateMatch.similarity * 100).toFixed(1)}%)`,
+                                `Duplicate voice with ${activeDuplicateMatch.other.name} (${(activeDuplicateMatch.similarity * 100).toFixed(1)}%)`
+                              )}
+                            >
+                              <AlertTriangle className="size-2.5" />
+                              {tr("Trùng giọng", "Duplicate")}: {activeDuplicateMatch.other.name} ({(activeDuplicateMatch.similarity * 100).toFixed(1)}%)
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -807,7 +1213,9 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     <div
                       className={`size-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                         isChecked
-                          ? hasVoice
+                          ? hasActiveDuplicate
+                            ? "bg-rose-600 text-white"
+                            : hasVoice
                             ? "bg-blue-600 text-white"
                             : "bg-amber-600 text-white"
                           : "border-2 border-slate-300 dark:border-slate-600 bg-transparent"
@@ -820,6 +1228,219 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               })
             )}
           </div>
+
+          {/* KẾT QUẢ TỰ ĐỘNG KIỂM TRA ĐỘ TƯƠNG ĐỒNG MẪU GIỌNG (COSINE SIMILARITY) TRỰC TIẾP TRÊN GIAO DIỆN */}
+          {pairwiseVoiceComparisons.length > 0 && (() => {
+            const hasRedVoicePair = pairwiseVoiceComparisons.some(
+              (p) => p.hasBothVectors && p.similarity > 0.75
+            );
+            const hasOrangeVoicePair =
+              !hasRedVoicePair &&
+              pairwiseVoiceComparisons.some(
+                (p) => p.hasBothVectors && p.similarity > 0.6
+              );
+
+            return (
+              <div className="p-4 rounded-2xl border border-border/70 bg-muted/20 text-xs space-y-3 animate-in fade-in duration-200">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setIsSimilarityExpanded((prev) => !prev)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setIsSimilarityExpanded((prev) => !prev);
+                    }
+                  }}
+                  className="flex items-start sm:items-center justify-between gap-3 flex-wrap cursor-pointer select-none"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`size-7 rounded-xl flex items-center justify-center shrink-0 ${
+                        hasRedVoicePair
+                          ? "bg-rose-500/20 text-rose-700 dark:text-rose-400"
+                          : hasOrangeVoicePair
+                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-400"
+                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                      }`}
+                    >
+                      {hasRedVoicePair || hasOrangeVoicePair ? (
+                        <AlertTriangle className="size-4" />
+                      ) : (
+                        <Check className="size-4 stroke-[2.5]" />
+                      )}
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p
+                          className={`font-bold text-xs ${
+                            hasRedVoicePair
+                              ? "text-rose-900 dark:text-rose-200"
+                              : hasOrangeVoicePair
+                              ? "text-amber-900 dark:text-amber-200"
+                              : "text-foreground"
+                          }`}
+                        >
+                          {hasRedVoicePair
+                            ? tr("Có mẫu giọng trùng lặp", "Duplicate voice profile detected")
+                            : hasOrangeVoicePair
+                            ? tr("Nghi vấn có mẫu giọng trùng lặp", "Suspected duplicate voice profile")
+                            : tr(
+                                "Kiểm tra tự động Cosine Similarity: Các mẫu giọng đều phân biệt tốt",
+                                "Automatic Cosine Similarity Check: All voice profiles are distinct"
+                              )}
+                        </p>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-background/80 border border-border/70 text-muted-foreground">
+                          {pairwiseVoiceComparisons.length} {tr("cặp đối chiếu", "pairs")}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {tr(
+                          "Nhấn để xem chi tiết phân tích độ tương đồng mẫu giọng (> 60% Cam • > 75% Đỏ).",
+                          "Click to view detailed voice similarity analysis (> 60% Orange • > 75% Red)."
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {duplicateVoicePairs.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeselectDuplicateVoiceUsers();
+                        }}
+                        className="h-7.5 px-3 text-[11px] font-semibold rounded-xl bg-rose-100/80 dark:bg-rose-900/40 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 hover:bg-rose-200/80 shadow-2xs shrink-0 cursor-pointer"
+                      >
+                        <UserX className="size-3.5 mr-1.5" />
+                        {tr("Bỏ chọn tài khoản bị trùng giọng", "Deselect duplicate account(s)")}
+                      </Button>
+                    )}
+
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-background/80 border border-border/70 text-foreground hover:bg-muted/60 transition-colors">
+                      {isSimilarityExpanded
+                        ? tr("Thu gọn", "Collapse")
+                        : tr("Xem chi tiết", "View details")}
+                      {isSimilarityExpanded ? (
+                        <ChevronUp className="size-3.5" />
+                      ) : (
+                        <ChevronDown className="size-3.5" />
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                {isSimilarityExpanded && (
+                  <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1 custom-scrollbar pt-1">
+                    {participantVoiceMatrix.map((group) => (
+                      <div
+                        key={group.participant.id}
+                        className="rounded-xl border border-border/70 bg-background/90 overflow-hidden grid grid-cols-1 md:grid-cols-[200px_1fr]"
+                      >
+                        {/* Bên trái: 1 thành viên gốc */}
+                        <div className="p-3 flex md:flex-col items-center md:items-start justify-between md:justify-center gap-2 border-b md:border-b-0 md:border-r border-border/60 bg-muted/30">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="size-8 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                                {group.participant.name.charAt(0).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-bold text-xs text-foreground truncate">
+                                  {group.participant.name}
+                                </p>
+                              </div>
+                            </div>
+
+                            {!group.hasVector && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                {tr("Chưa có mẫu giọng", "No voice profile")}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Bên phải: Danh sách các thành viên còn lại */}
+                          <div className="divide-y divide-border/50">
+                            {group.comparisons.map((comp) => {
+                              const rawPct = Math.max(0, Math.min(100, comp.similarity * 100));
+                              const percent = rawPct.toFixed(2);
+                              const isRed = comp.hasBothVectors && comp.similarity > 0.75;
+                              const isOrange =
+                                comp.hasBothVectors && !isRed && comp.similarity > 0.6;
+
+                              return (
+                                <div
+                                  key={`${group.participant.id}-${comp.other.id}`}
+                                  className={`px-3 py-2 flex items-center justify-between gap-3 text-[11px] ${
+                                    isRed
+                                      ? "bg-rose-50/70 dark:bg-rose-950/30"
+                                      : isOrange
+                                      ? "bg-amber-50/50 dark:bg-amber-950/20"
+                                      : "hover:bg-muted/20"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-1.5 min-w-0 w-[34%] shrink-0">
+                                    <span className="text-muted-foreground shrink-0">↔</span>
+                                    <span className="font-semibold text-foreground truncate">
+                                      {comp.other.name}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex-1 min-w-[90px]">
+                                    {comp.hasBothVectors ? (
+                                      <div className="flex items-center gap-2">
+                                        <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                                          <div
+                                            className={`h-full rounded-full transition-all ${
+                                              isRed
+                                                ? "bg-rose-500"
+                                                : isOrange
+                                                ? "bg-amber-500"
+                                                : "bg-emerald-500"
+                                            }`}
+                                            style={{ width: `${rawPct}%` }}
+                                          />
+                                        </div>
+                                        <span className="font-mono font-bold text-[11px] text-foreground w-13 text-right shrink-0">
+                                          {percent}%
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <span className="text-muted-foreground italic">—</span>
+                                    )}
+                                  </div>
+
+                                  <div className="shrink-0">
+                                    {!comp.hasBothVectors ? (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                        {tr("Thiếu mẫu", "Missing")}
+                                      </span>
+                                    ) : isRed ? (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                                        {tr("Trùng giọng", "Duplicate")}
+                                      </span>
+                                    ) : isOrange ? (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                        {tr("Nghi vấn trùng", "Suspected")}
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                        {tr("Phân biệt tốt", "Distinct")}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Cảnh báo chi tiết danh sách người dùng chưa có Voice Profile */}
           {missingVoiceParticipants.length > 0 && (
@@ -1000,6 +1621,8 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     ? "bg-muted text-muted-foreground cursor-not-allowed border border-border"
                     : missingVoiceParticipants.length > 0
                     ? "bg-amber-600 hover:bg-amber-700 text-white cursor-pointer active:scale-[0.99]"
+                    : duplicateVoicePairs.length > 0
+                    ? "bg-rose-600 hover:bg-rose-700 text-white cursor-pointer active:scale-[0.99]"
                     : "bg-blue-600 hover:bg-blue-700 text-white cursor-pointer active:scale-[0.99]"
                 }`}
               >
@@ -1007,7 +1630,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 {isUploading && (
                   <Loader2 className="size-4 shrink-0 animate-spin text-white" />
                 )}
-                {canUpload && !isUploading && missingVoiceParticipants.length > 0 && (
+                {canUpload && !isUploading && (missingVoiceParticipants.length > 0 || duplicateVoicePairs.length > 0) && (
                   <AlertTriangle className="size-4 shrink-0 text-white" />
                 )}
                 <span>
@@ -1017,7 +1640,9 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     ? `${tr("Đang tải bản ghi", "Uploading recording")} (${uploadProgress ?? 0}%)...`
                     : missingVoiceParticipants.length > 0
                     ? tr(`Cần bổ sung ${missingVoiceParticipants.length} mẫu giọng nói`, `Requires ${missingVoiceParticipants.length} voice sample(s)`)
-                    : tr("Tải bản ghi & Bắt đầu xử lý AI", "Upload Recording & Start AI Processing")}
+                    : duplicateVoicePairs.length > 0
+                    ? tr(`Phát hiện ${duplicateVoicePairs.length} cặp trùng mẫu giọng`, `Detected ${duplicateVoicePairs.length} duplicate voice pair(s)`)
+                    : tr("Tải bản ghi", "Upload Recording")}
                 </span>
                 {canUpload && !isUploading && <ArrowRight className="size-4" />}
               </Button>
@@ -1095,6 +1720,265 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               <UserX className="size-3.5" />
               {tr(`Bỏ chọn ${missingVoiceParticipants.length} người này để tiếp tục`, `Deselect ${missingVoiceParticipants.length} participant(s) to continue`)}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL KIỂM TRA TRÙNG LẶP MẪU GIỌNG NÓI (COSINE SIMILARITY) */}
+      <Dialog
+        open={showDuplicateVoiceModal}
+        onOpenChange={setShowDuplicateVoiceModal}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle
+              className={`flex items-center gap-2.5 text-base font-bold ${
+                duplicateVoicePairs.length > 0
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-blue-600 dark:text-blue-400"
+              }`}
+            >
+              <div
+                className={`flex size-9 items-center justify-center rounded-xl border ${
+                  duplicateVoicePairs.length > 0
+                    ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                    : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                }`}
+              >
+                <Mic className="size-4.5" />
+              </div>
+              {duplicateVoicePairs.length > 0
+                ? tr(
+                    "Phát hiện trùng lặp mẫu giọng nói giữa các tài khoản",
+                    "Duplicate Voice Profiles Detected Across Accounts"
+                  )
+                : tr(
+                    "Kiểm tra độ tương đồng mẫu giọng (Cosine Similarity)",
+                    "Voice Profile Cosine Similarity Check"
+                  )}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              {tr(
+                `Hệ thống tự động so sánh vector đặc trưng âm thanh (embedding) giữa toàn bộ ${availableParticipants.length} thành viên (${pairwiseVoiceComparisons.length} cặp đối chiếu) bằng công thức Cosine Similarity. Các cặp có độ tương đồng ≥ ${(DUPLICATE_VOICE_SIMILARITY_THRESHOLD * 100).toFixed(0)}% được đánh dấu là trùng mẫu giọng.`,
+                `The system compares voice embedding vectors across all ${availableParticipants.length} participants (${pairwiseVoiceComparisons.length} pairs) using Cosine Similarity. Pairs with similarity ≥ ${(DUPLICATE_VOICE_SIMILARITY_THRESHOLD * 100).toFixed(0)}% are flagged as duplicate voice profiles.`
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Thanh tổng quan các thành viên tham gia & bộ lọc khi có nhiều thành viên */}
+          {availableParticipants.length > 0 && (
+            <div className="space-y-2.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-muted/30 border border-border/70">
+                <span className="text-[11px] font-bold text-muted-foreground mr-1">
+                  {tr("Thành viên", "Participants")} ({availableParticipants.length}):
+                </span>
+                {participantVoiceItems.map(({ participant, vector }) => (
+                  <span
+                    key={participant.id}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      vector
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                    }`}
+                  >
+                    <span className="truncate max-w-[120px]">{participant.name}</span>
+                    {!vector && (
+                      <span className="text-[9px] opacity-80">
+                        ({tr("Chưa có vector", "No vector")})
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+
+              {pairwiseVoiceComparisons.length > 3 && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                  <div className="relative flex-1">
+                    <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={similaritySearch}
+                      onChange={(e) => setSimilaritySearch(e.target.value)}
+                      placeholder={tr("Lọc cặp so sánh theo tên hoặc email...", "Filter pairs by name or email...")}
+                      className="w-full pl-8 pr-3 py-1.5 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSimilarityFilter("all")}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        similarityFilter === "all"
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-muted/30 text-muted-foreground border-border/70 hover:text-foreground"
+                      }`}
+                    >
+                      {tr("Tất cả", "All")} ({pairwiseVoiceComparisons.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSimilarityFilter("duplicate")}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        similarityFilter === "duplicate"
+                          ? "bg-rose-600 text-white border-rose-600"
+                          : "bg-muted/30 text-muted-foreground border-border/70 hover:text-foreground"
+                      }`}
+                    >
+                      {tr("Trùng giọng", "Duplicates")} (
+                      {pairwiseVoiceComparisons.filter((p) => p.isDuplicate).length})
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-2.5 py-1 max-h-80 overflow-y-auto custom-scrollbar pr-1">
+            {filteredModalPairs.length === 0 ? (
+              <div className="py-6 text-center text-xs text-muted-foreground border border-dashed border-border/80 rounded-xl">
+                {pairwiseVoiceComparisons.length === 0
+                  ? tr(
+                      "Cần ít nhất 2 thành viên trong cuộc họp để so sánh mẫu giọng.",
+                      "Need at least 2 participants in the meeting to compare voice profiles."
+                    )
+                  : tr(
+                      "Không có cặp thành viên nào khớp với bộ lọc hiện tại.",
+                      "No participant pairs match the current filter."
+                    )}
+              </div>
+            ) : (
+              filteredModalPairs.map((pair) => {
+                const percent = (pair.similarity * 100).toFixed(2);
+                return (
+                  <div
+                    key={`${pair.participantA.id}-${pair.participantB.id}`}
+                    className={`p-3 rounded-xl border transition-all ${
+                      pair.isDuplicate
+                        ? "border-rose-300/80 dark:border-rose-800/70 bg-rose-50/60 dark:bg-rose-950/25"
+                        : !pair.hasBothVectors
+                        ? "border-amber-200/80 dark:border-amber-900/50 bg-amber-50/30 dark:bg-amber-950/15"
+                        : "border-border/70 bg-muted/20"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <Avatar className="size-7 shrink-0">
+                          <AvatarFallback
+                            className={`text-[10px] font-bold ${getAvatarBg(
+                              pair.participantA.name
+                            )}`}
+                          >
+                            {pair.participantA.name.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-foreground truncate">
+                            {pair.participantA.name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground truncate">
+                            {pair.participantA.email || getMeetingRoleDisplayName(pair.participantA.role)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-center px-2 shrink-0">
+                        {pair.hasBothVectors ? (
+                          <>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono border ${
+                                pair.isDuplicate
+                                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                  : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                              }`}
+                            >
+                              {percent}%
+                            </span>
+                            <span className="text-[9px] text-muted-foreground mt-0.5">
+                              {pair.isDuplicate
+                                ? tr("Trùng giọng", "Duplicate")
+                                : tr("Khác biệt", "Distinct")}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                              N/A
+                            </span>
+                            <span className="text-[9px] text-amber-700 dark:text-amber-400 mt-0.5">
+                              {tr("Thiếu mẫu giọng", "Missing voice")}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 min-w-0 flex-1 text-right">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-foreground truncate">
+                            {pair.participantB.name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground truncate">
+                            {pair.participantB.email || getMeetingRoleDisplayName(pair.participantB.role)}
+                          </p>
+                        </div>
+                        <Avatar className="size-7 shrink-0">
+                          <AvatarFallback
+                            className={`text-[10px] font-bold ${getAvatarBg(
+                              pair.participantB.name
+                            )}`}
+                          >
+                            {pair.participantB.name.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2 pt-2 border-t border-border/40">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowDuplicateVoiceModal(false)}
+              className="text-xs font-semibold rounded-xl"
+            >
+              {tr("Đóng", "Close")}
+            </Button>
+            {duplicateVoicePairs.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setShowDuplicateVoiceModal(false);
+                    if (
+                      canUpload &&
+                      formData.audioFile?.file &&
+                      formData.selectedParticipantIds.length > 0 &&
+                      missingVoiceParticipants.length === 0
+                    ) {
+                      onStartAnalysis();
+                    }
+                  }}
+                  className="text-xs font-semibold rounded-xl border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                >
+                  {tr("Vẫn tiếp tục tải lên", "Proceed Anyway")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleDeselectDuplicateVoiceUsers}
+                  className="text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white gap-1.5 shadow-xs"
+                >
+                  <UserX className="size-3.5" />
+                  {tr("Bỏ chọn tài khoản bị trùng giọng", "Deselect Duplicate Account(s)")}
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

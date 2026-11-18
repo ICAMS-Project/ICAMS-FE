@@ -16,7 +16,7 @@ export interface VoiceSampleUser {
   id?: string | number;
   fullName?: string;
   email?: string;
-  role?: any;
+  role?: string | { id?: string | number; name?: string } | null;
   isActive?: string;
   avatarUrl?: string;
 }
@@ -45,8 +45,24 @@ export interface VoiceSample {
   url?: string;
 }
 
+export interface VoiceSamplePaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface GetVoiceSamplesParams {
+  page?: number;
+  limit?: number;
+}
+
 export type Profile = VoiceSample;
-export type VoiceSampleListResponse = VoiceSample[];
+export type VoiceSampleListResponse = VoiceSample[] & {
+  meta?: VoiceSamplePaginationMeta;
+};
 export type ProfileListResponse = Profile[];
 
 export interface CreateProfileDto {

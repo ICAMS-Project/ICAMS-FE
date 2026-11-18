@@ -6,7 +6,7 @@ import { LanguageToggle } from "@/shared/components/common/LanguageToggle";
 import { useTranslation } from "@/shared/i18n";
 
 export function PublicHeader() {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const location = useLocation();
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -115,7 +115,7 @@ export function PublicHeader() {
                 text-muted-foreground
               "
             >
-              Meeting Workspace
+              {tr("Không gian họp", "Meeting Workspace")}
             </p>
           </div>
         </Link>
@@ -151,9 +151,9 @@ export function PublicHeader() {
 
           <Button
             asChild
-            variant={location.pathname !== "/login" ? "default" : "ghost"}
+            variant={location.pathname === "/register" ? "default" : "ghost"}
             className={
-              location.pathname !== "/login"
+              location.pathname === "/register"
                 ? "h-8 rounded-full bg-primary/10 px-4 text-sm font-semibold text-primary shadow-none hover:bg-primary/20"
                 : "hidden h-8 rounded-full text-sm font-semibold sm:flex"
             }

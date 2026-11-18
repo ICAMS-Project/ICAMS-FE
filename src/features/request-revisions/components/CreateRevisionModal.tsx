@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import {
   FileEdit,
   Calendar,
@@ -6,6 +6,10 @@ import {
   Loader2,
   Send,
   ShieldCheck,
+  Mail,
+  Check,
+  Plus,
+  X,
 } from "lucide-react";
 import {
   Dialog,
@@ -18,7 +22,11 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { useAuthStore } from "@/features/auth/store";
 import { useCreateRequestRevision } from "../hooks";
-import { useMeetingRecords, useMeetingRecordUsers } from "@/features/meeting-records/hooks";
+import {
+  useMeetingRecords,
+  useMeetingRecordUsers,
+  useMeetingRecordEmails,
+} from "@/features/meeting-records/hooks";
 import { isSecretary, isManager } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision } from "../types";
@@ -48,7 +56,8 @@ export function CreateRevisionModal({
 }: CreateRevisionModalProps) {
   const { tr, isEnglish } = useTranslation();
   const currentUser = useAuthStore((s) => s.user);
-  const currentUserId = currentUser?.id || useAuthStore((s) => s.userId);
+  const storedUserId = useAuthStore((s) => s.userId);
+  const currentUserId = currentUser?.id || storedUserId;
 
   const [selectedMeetingId, setSelectedMeetingId] = useState<string>(
     initialMeetingId || ""
@@ -56,6 +65,10 @@ export function CreateRevisionModal({
   const [selectedManagerId, setSelectedManagerId] = useState<string>(
     defaultManagerId || ""
   );
+  const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
+  const [customEmails, setCustomEmails] = useState<string[]>([]);
+  const [manualEmailInput, setManualEmailInput] = useState("");
+  const [manualEmailError, setManualEmailError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Queries if meeting not pre-selected
@@ -68,6 +81,21 @@ export function CreateRevisionModal({
   const { data: meetingUsersData } = useMeetingRecordUsers(
     activeMeetingId || undefined
   );
+  const { data: meetingEmails = [], isLoading: isLoadingEmails } =
+    useMeetingRecordEmails(activeMeetingId || undefined);
+
+  const emailNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const members = meetingUsersData?.meetingUsers || [];
+    members.forEach((m) => {
+      const email = m.user?.email?.trim().toLowerCase();
+      const fullName = m.user?.fullName?.trim();
+      if (email && fullName) {
+        map.set(email, fullName);
+      }
+    });
+    return map;
+  }, [meetingUsersData]);
 
   const availableManagers = useMemo(() => {
     const customList = providedManagers || providedSecretaries;
@@ -101,25 +129,98 @@ export function CreateRevisionModal({
   }, [providedManagers, providedSecretaries, meetingUsersData]);
 
   // Sync state when modal opens or initial props change
-  useEffect(() => {
-    if (open) {
-      setSelectedMeetingId(initialMeetingId || "");
-      setErrorMsg(null);
-      const initialMgr = defaultManagerId || defaultSecretaryId;
-      if (initialMgr) {
-        setSelectedManagerId(initialMgr);
-      } else if (availableManagers.length > 0) {
-        setSelectedManagerId(availableManagers[0].id);
-      }
-    }
-  }, [open, initialMeetingId, defaultManagerId, defaultSecretaryId]);
-
-  // Auto-pick first manager if selection is empty and list is available
-  useEffect(() => {
-    if (open && !selectedManagerId && availableManagers.length > 0) {
+  const [prevSyncKey, setPrevSyncKey] = useState("");
+  const syncKey = open
+    ? `${initialMeetingId || ""}|${defaultManagerId || ""}|${defaultSecretaryId || ""}`
+    : "";
+  if (open && syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    setSelectedMeetingId(initialMeetingId || "");
+    setErrorMsg(null);
+    const initialMgr = defaultManagerId || defaultSecretaryId;
+    if (initialMgr) {
+      setSelectedManagerId(initialMgr);
+    } else if (availableManagers.length > 0) {
       setSelectedManagerId(availableManagers[0].id);
     }
-  }, [open, selectedManagerId, availableManagers]);
+  } else if (!open && prevSyncKey !== "") {
+    setPrevSyncKey("");
+  }
+
+  const allEmails = useMemo(
+    () => Array.from(new Set([...meetingEmails, ...customEmails])),
+    [meetingEmails, customEmails]
+  );
+
+  // Sync selected emails when meetingEmails loads for active meeting
+  const [prevEmailSyncKey, setPrevEmailSyncKey] = useState("");
+  const emailSyncKey = open && activeMeetingId
+    ? `${activeMeetingId}|${meetingEmails.join(",")}`
+    : "";
+  if (emailSyncKey && emailSyncKey !== prevEmailSyncKey) {
+    setPrevEmailSyncKey(emailSyncKey);
+    setSelectedEmails(meetingEmails);
+    setCustomEmails([]);
+    setManualEmailInput("");
+    setManualEmailError(null);
+  } else if (!open && prevEmailSyncKey !== "") {
+    setPrevEmailSyncKey("");
+    setCustomEmails([]);
+    setManualEmailInput("");
+    setManualEmailError(null);
+  }
+
+  const toggleEmail = (email: string) => {
+    setSelectedEmails((prev) =>
+      prev.includes(email) ? prev.filter((e) => e !== email) : [...prev, email]
+    );
+  };
+
+  const toggleAllEmails = () => {
+    if (selectedEmails.length === allEmails.length) {
+      setSelectedEmails([]);
+    } else {
+      setSelectedEmails(allEmails);
+    }
+  };
+
+  const handleAddManualEmail = () => {
+    const trimmed = manualEmailInput.trim();
+    if (!trimmed) return;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmed)) {
+      setManualEmailError(
+        tr("Email không đúng định dạng.", "Invalid email format.")
+      );
+      return;
+    }
+    const normalized = trimmed.toLowerCase();
+    const existing = allEmails.find(
+      (e) => e.trim().toLowerCase() === normalized
+    );
+    if (existing) {
+      if (!selectedEmails.includes(existing)) {
+        setSelectedEmails((prev) => [...prev, existing]);
+      }
+      setManualEmailInput("");
+      setManualEmailError(null);
+      return;
+    }
+    setCustomEmails((prev) => [...prev, trimmed]);
+    setSelectedEmails((prev) => [...prev, trimmed]);
+    setManualEmailInput("");
+    setManualEmailError(null);
+  };
+
+  const handleRemoveCustomEmail = (email: string) => {
+    setCustomEmails((prev) => prev.filter((e) => e !== email));
+    setSelectedEmails((prev) => prev.filter((e) => e !== email));
+  };
+
+  // Auto-pick first manager if selection is empty and list is available
+  if (open && !selectedManagerId && availableManagers.length > 0) {
+    setSelectedManagerId(availableManagers[0].id);
+  }
 
   const createMutation = useCreateRequestRevision({
     onSuccess: (created) => {
@@ -152,6 +253,7 @@ export function CreateRevisionModal({
       managerId: String(finalManagerId),     // Quản lý nhận
       content: "",
       status: "pending",
+      emails: selectedEmails,
     });
   };
 
@@ -174,8 +276,8 @@ export function CreateRevisionModal({
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 {tr(
-                  "Thư ký gửi nội dung đề xuất chỉnh sửa biên bản đến Quản lý (Manager) để thẩm định và phê duyệt.",
-                  "Secretary sends a minutes revision request to the Manager for review and approval."
+                  "Thư ký gửi nội dung đề xuất chỉnh sửa biên bản đến Chủ trì để thẩm định và phê duyệt.",
+                  "Secretary sends a minutes revision request to the Host for review and approval."
                 )}
               </DialogDescription>
             </div>
@@ -253,6 +355,143 @@ export function CreateRevisionModal({
             )}
           </div>
 
+          {/* Participant Emails Selection (from GET /meeting-records/emails) */}
+          {activeMeetingId && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <Mail className="size-3.5 text-primary" />
+                  <span>
+                    {tr("Email nhận biên bản PDF", "Recipient Emails (PDF Minutes)")}
+                  </span>
+                  {allEmails.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                      {selectedEmails.length}/{allEmails.length}
+                    </span>
+                  )}
+                </label>
+
+                {allEmails.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleAllEmails}
+                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    {selectedEmails.length === allEmails.length
+                      ? tr("Bỏ chọn tất cả", "Deselect all")
+                      : tr("Chọn tất cả", "Select all")}
+                  </button>
+                )}
+              </div>
+
+              {/* Nhập tay thêm email bên ngoài */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="email"
+                    value={manualEmailInput}
+                    onChange={(e) => {
+                      setManualEmailInput(e.target.value);
+                      if (manualEmailError) setManualEmailError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddManualEmail();
+                      }
+                    }}
+                    placeholder={tr("Nhập email bên ngoài để thêm...", "Enter external email to add...")}
+                    className="flex-1 h-8.5 rounded-xl border border-input bg-background px-3 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddManualEmail}
+                    className="h-8.5 px-3 text-xs rounded-xl gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Plus className="size-3.5" />
+                    <span>{tr("Thêm", "Add")}</span>
+                  </Button>
+                </div>
+                {manualEmailError && (
+                  <p className="text-[11px] text-destructive px-1">{manualEmailError}</p>
+                )}
+              </div>
+
+              {isLoadingEmails ? (
+                <div className="p-3 rounded-xl border border-border/70 bg-muted/20 flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                  <span>{tr("Đang tải danh sách email thành viên...", "Loading participant emails...")}</span>
+                </div>
+              ) : allEmails.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground italic px-1">
+                  {tr(
+                    "Không tìm thấy email thành viên nào trong cuộc họp này.",
+                    "No participant emails found for this meeting."
+                  )}
+                </p>
+              ) : (
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-border/80 bg-muted/20 divide-y divide-border/50">
+                  {allEmails.map((email) => {
+                    const isChecked = selectedEmails.includes(email);
+                    const memberName = emailNameMap.get(email.trim().toLowerCase());
+                    const isCustom = customEmails.includes(email);
+                    return (
+                      <div
+                        key={email}
+                        className="w-full px-3 py-2 flex items-center justify-between gap-2.5 hover:bg-muted/40 transition-colors"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleEmail(email)}
+                          className="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                        >
+                          <span
+                            className={`size-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                              isChecked
+                                ? "bg-primary border-primary text-primary-foreground"
+                                : "border-input bg-background"
+                            }`}
+                          >
+                            {isChecked && <Check className="size-3 stroke-[2.5]" />}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-xs font-medium text-foreground truncate">
+                                {email}
+                              </p>
+                              {isCustom && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                                  {tr("Ngoài cuộc họp", "External")}
+                                </span>
+                              )}
+                            </div>
+                            {memberName && (
+                              <p className="text-[10px] text-muted-foreground truncate">
+                                {memberName}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                        {isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCustomEmail(email)}
+                            className="size-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 cursor-pointer"
+                            title={tr("Xóa email", "Remove email")}
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <DialogFooter className="gap-2 pt-2 sm:gap-0">
             <Button
               type="button"
@@ -277,7 +516,7 @@ export function CreateRevisionModal({
               ) : (
                 <>
                   <Send className="size-3.5" />
-                  <span>{tr("Gửi yêu cầu tới Quản lý", "Send Request to Manager")}</span>
+                  <span>{tr("Gửi yêu cầu tới Người chủ trì", "Send Request to Host")}</span>
                 </>
               )}
             </Button>

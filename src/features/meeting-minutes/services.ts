@@ -91,8 +91,8 @@ export const meetingMinuteService = {
           { params: { sse } }
         );
         return response;
-      } catch (err: any) {
-        if (err?.response?.status !== 404) {
+      } catch (err: unknown) {
+        if ((err as { response?: { status?: number } })?.response?.status !== 404) {
           throw err;
         }
       }

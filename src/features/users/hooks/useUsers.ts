@@ -83,14 +83,15 @@ export function useToggleUserStatus(options?: { onSuccess?: () => void }) {
       fullName?: string;
       currentStatus?: string;
     }) => userService.toggleStatus(id),
-    onSuccess: (data: any, variables) => {
+    onSuccess: (data: unknown, variables) => {
       const isCurrentlyLocked =
         variables.currentStatus?.toLowerCase().trim() === "ban" ||
         variables.currentStatus?.toLowerCase().trim() === "locked";
 
+      const dataObj = data as { message?: string } | null | undefined;
       const beMessage =
-        typeof data === "object" && data?.message
-          ? String(data.message).trim()
+        typeof data === "object" && dataObj?.message
+          ? String(dataObj.message).trim()
           : undefined;
 
       const defaultMsg = isCurrentlyLocked

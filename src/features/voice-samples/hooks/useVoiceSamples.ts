@@ -7,12 +7,13 @@ import type {
   CreateProfileDto,
   UpdateProfileDto,
   VoiceSample,
+  GetVoiceSamplesParams,
 } from "../types";
 
-export function useVoiceSamples() {
+export function useVoiceSamples(params?: GetVoiceSamplesParams) {
   return useQuery({
-    queryKey: QUERY_KEYS.VOICE_SAMPLES,
-    queryFn: () => voiceSampleService.getAll(),
+    queryKey: params ? [...QUERY_KEYS.VOICE_SAMPLES, params] : QUERY_KEYS.VOICE_SAMPLES,
+    queryFn: () => voiceSampleService.getAll(params),
   });
 }
 
@@ -30,6 +31,34 @@ export function useMyDefaultVoiceProfile() {
   });
 }
 
+export function useVoiceSamplesByUserIds(userIds: string[]) {
+  const sortedIdsKey = [...new Set(userIds.map((id) => String(id).trim()).filter(Boolean))]
+    .sort()
+    .join(",");
+
+  return useQuery({
+    queryKey: [...QUERY_KEYS.VOICE_SAMPLES, "by-users", sortedIdsKey],
+    queryFn: async () => {
+      const ids = sortedIdsKey ? sortedIdsKey.split(",") : [];
+      if (ids.length === 0) return [] as VoiceSample[];
+      const lists = await Promise.all(ids.map((uid) => voiceSampleService.getByUserId(uid)));
+      const map = new Map<string, VoiceSample>();
+      for (const list of lists) {
+        for (const item of list) {
+          if (item && item.id !== undefined && item.id !== null) {
+            map.set(String(item.id), {
+              ...item,
+              userId: item.userId ? String(item.userId) : undefined,
+            });
+          }
+        }
+      }
+      return Array.from(map.values());
+    },
+    enabled: Boolean(sortedIdsKey),
+  });
+}
+
 export function useSetDefaultVoiceSample(options?: { onSuccess?: (data: VoiceSample) => void }) {
   const queryClient = useQueryClient();
 
@@ -43,8 +72,9 @@ export function useSetDefaultVoiceSample(options?: { onSuccess?: (data: VoiceSam
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILES });
       options?.onSuccess?.(data);
     },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.message || "Không thể đặt hồ sơ làm mặc định, vui lòng thử lại.");
+    onError: (err: unknown) => {
+      const error = err as { response?: { data?: { message?: string } } };
+      toast.error(error?.response?.data?.message || "Không thể đặt hồ sơ làm mặc định, vui lòng thử lại.");
     },
   });
 }

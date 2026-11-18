@@ -17,6 +17,7 @@ import { EditProfileModal } from "../components/EditProfileModal";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n";
+import { getRoleDisplayName } from "@/shared/utils/role";
 
 export default function ProfilePage() {
   const { tr, isEnglish } = useTranslation();
@@ -33,10 +34,7 @@ export default function ProfilePage() {
     );
   }
 
-  const roleName =
-    typeof currentUser?.role === "object"
-      ? currentUser.role.name
-      : (currentUser?.role || tr("Thành viên", "Member"));
+  const roleName = getRoleDisplayName(currentUser?.role || "customer", isEnglish);
 
   const initials = currentUser?.fullName
     ? currentUser.fullName
@@ -66,7 +64,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="container max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8 animate-in fade-in-50 duration-300">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-8 animate-in fade-in-50 duration-300">
       {/* HEADER BANNER */}
       <div className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-r from-card/80 via-card to-card/60 p-6 sm:p-8 shadow-sm backdrop-blur-sm">
         <div className="absolute right-0 top-0 -mr-16 -mt-16 size-64 rounded-full bg-primary/10 blur-3xl pointer-events-none" />

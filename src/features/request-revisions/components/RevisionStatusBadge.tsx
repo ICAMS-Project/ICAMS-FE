@@ -34,14 +34,14 @@ const statusConfig: Record<
     icon: RefreshCw,
   },
   approved: {
-    labelVi: "Đã duyệt",
-    labelEn: "Approved",
+    labelVi: "Hoàn thành",
+    labelEn: "Completed",
     className:
       "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
     icon: CheckCircle2,
   },
   completed: {
-    labelVi: "Đã hoàn thành",
+    labelVi: "Hoàn thành",
     labelEn: "Completed",
     className:
       "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20",
@@ -77,10 +77,16 @@ export function RevisionStatusBadge({
 }: RevisionStatusBadgeProps) {
   const { tr } = useTranslation();
   const normStatus = (status || "pending").toLowerCase();
-  const config = statusConfig[normStatus];
-  const label = config ? tr(config.labelVi, config.labelEn) : status;
-  const badgeClass = config?.className || "bg-muted text-muted-foreground border-border";
-  const Icon = config?.icon || Clock;
+  const resolvedKey =
+    normStatus === "approved" || normStatus === "yes" || normStatus === "completed"
+      ? normStatus
+      : normStatus === "no" || normStatus === "rejected"
+      ? normStatus
+      : "pending";
+  const config = statusConfig[resolvedKey];
+  const label = tr(config.labelVi, config.labelEn);
+  const badgeClass = config.className;
+  const Icon = config.icon;
 
   return (
     <span

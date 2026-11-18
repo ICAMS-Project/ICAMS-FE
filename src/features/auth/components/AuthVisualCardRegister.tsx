@@ -5,8 +5,11 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { useTranslation } from "@/shared/i18n";
 
 export function AuthVisualCardRegister() {
+  const { tr } = useTranslation();
+
   return (
     <div
       className="
@@ -134,11 +137,11 @@ export function AuthVisualCardRegister() {
 
             <div>
               <p className="text-[11px] font-semibold text-foreground">
-                Thiết lập không gian làm việc
+                {tr("Thiết lập không gian làm việc", "Workspace Setup")}
               </p>
 
               <p className="text-[8px] text-muted-foreground">
-                Chỉ còn vài bước nữa
+                {tr("Chỉ còn vài bước nữa", "Just a few steps away")}
               </p>
             </div>
           </div>
@@ -161,7 +164,7 @@ export function AuthVisualCardRegister() {
               group-hover:scale-105
             "
           >
-            2 / 3 bước
+            {tr("2 / 3 bước", "2 / 3 steps")}
           </div>
         </div>
 
@@ -192,7 +195,7 @@ export function AuthVisualCardRegister() {
                   text-muted-foreground
                 "
               >
-                Tiến trình thiết lập
+                {tr("Tiến trình thiết lập", "Setup Progress")}
               </p>
 
               <span className="text-[9px] font-medium text-primary">
@@ -301,7 +304,7 @@ export function AuthVisualCardRegister() {
                       text-muted-foreground
                     "
                   >
-                    Không gian làm việc của bạn
+                    {tr("Không gian làm việc của bạn", "Your workspace")}
                   </p>
                 </div>
               </div>
@@ -344,7 +347,7 @@ export function AuthVisualCardRegister() {
                     text-primary
                   "
                 >
-                  Đang thiết lập
+                  {tr("Đang thiết lập", "Setting up")}
                 </span>
               </div>
             </div>
@@ -411,7 +414,7 @@ export function AuthVisualCardRegister() {
                   text-muted-foreground
                 "
               >
-                Thêm thành viên sau
+                {tr("Thêm thành viên sau", "Add members later")}
               </span>
             </div>
           </div>
@@ -431,7 +434,7 @@ export function AuthVisualCardRegister() {
                 text-muted-foreground
               "
             >
-              Bắt đầu với ICAMS
+              {tr("Bắt đầu với ICAMS", "Getting Started with ICAMS")}
             </p>
 
             <div
@@ -446,8 +449,9 @@ export function AuthVisualCardRegister() {
 
               <SetupStep
                 number="01"
-                title="Tạo tài khoản"
-                description="Thông tin cá nhân của bạn"
+                title={tr("Tạo tài khoản", "Create account")}
+                description={tr("Thông tin cá nhân của bạn", "Your personal information")}
+                doneLabel={tr("Hoàn tất", "Done")}
                 completed
                 delay={0}
               />
@@ -456,8 +460,9 @@ export function AuthVisualCardRegister() {
 
               <SetupStep
                 number="02"
-                title="Thiết lập không gian"
-                description="Chuẩn bị workspace đầu tiên"
+                title={tr("Thiết lập không gian", "Set up workspace")}
+                description={tr("Chuẩn bị workspace đầu tiên", "Prepare your first workspace")}
+                doneLabel={tr("Hoàn tất", "Done")}
                 completed
                 delay={70}
               />
@@ -466,8 +471,9 @@ export function AuthVisualCardRegister() {
 
               <SetupStep
                 number="03"
-                title="Bắt đầu cuộc họp"
-                description="Tạo cuộc họp đầu tiên của bạn"
+                title={tr("Bắt đầu cuộc họp", "Start a meeting")}
+                description={tr("Tạo cuộc họp đầu tiên của bạn", "Create your first meeting")}
+                doneLabel={tr("Hoàn tất", "Done")}
                 delay={140}
                 last
               />
@@ -503,7 +509,10 @@ export function AuthVisualCardRegister() {
               <FileText className="size-3.5" />
 
               <span>
-                Cuộc họp và biên bản trong cùng một nơi
+                {tr(
+                  "Cuộc họp và biên bản trong cùng một nơi",
+                  "Meetings and minutes all in one place"
+                )}
               </span>
             </div>
 
@@ -534,6 +543,7 @@ function SetupStep({
   number,
   title,
   description,
+  doneLabel,
   completed = false,
   delay = 0,
   last = false,
@@ -541,6 +551,7 @@ function SetupStep({
   number: string;
   title: string;
   description: string;
+  doneLabel: string;
   completed?: boolean;
   delay?: number;
   last?: boolean;
@@ -632,7 +643,7 @@ function SetupStep({
             text-primary
           "
         >
-          Hoàn tất
+          {doneLabel}
         </span>
       ) : (
         <ArrowRight

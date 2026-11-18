@@ -43,21 +43,30 @@ export function getTicketRecipientMeta(
   room?: TicketRoom | null
 ): TicketRecipientMeta | null {
   if (!room) return null;
-  const targetRoom = (room as any)?.ticketRoom || (room as any)?.room || room;
-  const roomId = targetRoom?.id || (targetRoom as any)?._id;
+  const roomWrapper = room as unknown as {
+    ticketRoom?: TicketRoom & { _id?: string };
+    room?: TicketRoom & { _id?: string };
+    _id?: string;
+  };
+  const targetRoom = (roomWrapper?.ticketRoom || roomWrapper?.room || room) as TicketRoom & {
+    _id?: string;
+  };
+  const roomId = targetRoom?.id || targetRoom?._id;
   if (!roomId) return null;
 
   const map = readMetaMap();
   const saved = map[String(roomId)];
   if (saved) return saved;
 
-  const assigned = targetRoom?.assignedAdmin as any;
+  const assigned = targetRoom?.assignedAdmin as
+    | { id?: string | number; fullName?: string; email?: string }
+    | undefined;
   if (assigned) {
     return {
       roomId: String(roomId),
       recipientMode: "system_admin",
       recipientId: assigned.id ? String(assigned.id) : undefined,
-      recipientName: assigned.fullName || assigned.email || "System Admin",
+      recipientName: assigned.fullName || assigned.email || "Admin",
       recipientEmail: assigned.email,
       updatedAt: targetRoom?.updatedAt || targetRoom?.createdAt || "",
     };

@@ -17,7 +17,7 @@ export default function ManageAudioUploadCreate() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-16 flex flex-col items-center">
+    <div className="w-full p-4 sm:p-6 lg:p-8 flex flex-col items-center">
       <div className="mb-12 text-center relative w-full flex flex-col items-center">
         <Link 
           to="/audio-uploads"

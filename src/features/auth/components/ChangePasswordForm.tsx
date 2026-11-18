@@ -5,7 +5,11 @@ import { Eye, EyeOff, KeyRound, Loader2, CheckCircle2, XCircle } from "lucide-re
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Button } from "@/shared/components/ui/button";
-import { changePasswordSchema, type ChangePasswordSchemaType } from "../schema";
+import {
+  changePasswordSchema,
+  translateAuthError,
+  type ChangePasswordSchemaType,
+} from "../schema";
 import { useChangePasswordMutation } from "../hooks/useAuthMutation";
 import { useTranslation } from "@/shared/i18n";
 
@@ -87,7 +91,9 @@ export function ChangePasswordForm({
           </button>
         </div>
         {errors.oldPassword && (
-          <p className="text-xs text-destructive">{errors.oldPassword.message}</p>
+          <p className="text-xs text-destructive">
+            {translateAuthError(errors.oldPassword.message, tr)}
+          </p>
         )}
       </div>
 
@@ -113,7 +119,9 @@ export function ChangePasswordForm({
           </button>
         </div>
         {errors.newPassword && (
-          <p className="text-xs text-destructive">{errors.newPassword.message}</p>
+          <p className="text-xs text-destructive">
+            {translateAuthError(errors.newPassword.message, tr)}
+          </p>
         )}
 
         {/* Live validation checklist */}
@@ -196,7 +204,9 @@ export function ChangePasswordForm({
           </button>
         </div>
         {errors.confirmPassword && (
-          <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
+          <p className="text-xs text-destructive">
+            {translateAuthError(errors.confirmPassword.message, tr)}
+          </p>
         )}
       </div>
 

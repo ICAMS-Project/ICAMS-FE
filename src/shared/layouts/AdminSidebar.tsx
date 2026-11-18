@@ -8,14 +8,14 @@ import {
   Settings,
   LogOut,
   ShieldCheck,
-  Server,
   Cpu,
   Headphones,
-  FileEdit,
+  Inbox,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
+import { useRequestRevisions } from "@/features/request-revisions/hooks";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { useTranslation } from "@/shared/i18n";
 
@@ -36,12 +36,25 @@ interface AdminSidebarProps {
 }
 
 export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const location = useLocation();
   const logoutMutation = useLogoutMutation();
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = meUser || storeUser;
+  const { data: revisions = [] } = useRequestRevisions();
+  const pendingRequestsCount = revisions.filter((r) => {
+    const status = (r.status || "").trim().toLowerCase();
+    return ![
+      "approved",
+      "rejected",
+      "yes",
+      "no",
+      "completed",
+      "cancelled",
+      "canceled",
+    ].includes(status);
+  }).length;
 
   const adminNavSections: NavSection[] = [
     {
@@ -49,7 +62,12 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
       items: [
         { name: t("nav.systemOverview"), href: "/admin", icon: LayoutDashboard },
         { name: t("nav.adminTickets"), href: "/admin/tickets", icon: Headphones, badge: t("common.live") },
-        { name: t("nav.revisions"), href: "/admin/revisions", icon: FileEdit },
+        {
+          name: tr("Yêu cầu xét duyệt", "Requests"),
+          href: "/admin/revisions",
+          icon: Inbox,
+          badge: pendingRequestsCount > 0 ? String(pendingRequestsCount) : undefined,
+        },
         { name: t("nav.users"), href: "/admin/users", icon: Users },
         { name: t("nav.roles"), href: "/admin/roles", icon: ShieldCheck },
         { name: t("nav.workspaces"), href: "/admin/workspaces", icon: FolderOpen },
@@ -78,7 +96,7 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
     return location.pathname.startsWith(href);
   };
 
-  const displayName = currentUser?.fullName || currentUser?.email || "System Admin";
+  const displayName = currentUser?.fullName || currentUser?.email || t("auth.systemAdmin");
   const initials = currentUser?.fullName
     ? currentUser.fullName
         .trim()
@@ -135,13 +153,13 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
                       to={item.href}
                       onClick={onCloseMobile}
                       className={cn(
-                        "group flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200",
+                        "group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200",
                         active
                           ? "bg-primary/10 text-primary"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground"
                       )}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <Icon
                           className={cn(
                             "size-4 shrink-0 transition-transform duration-200 group-hover:scale-110",
@@ -150,13 +168,13 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
                               : "text-muted-foreground group-hover:text-foreground"
                           )}
                         />
-                        <span>{item.name}</span>
+                        <span className="truncate">{item.name}</span>
                       </div>
 
                       {item.badge && (
                         <span
                           className={cn(
-                            "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase",
+                            "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-bold uppercase leading-none",
                             active
                               ? "bg-primary text-primary-foreground"
                               : "bg-primary/10 text-primary border border-primary/20"
@@ -174,28 +192,8 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
         </nav>
       </div>
 
-      {/* Bottom Section: System Status & User Card & Logout */}
+      {/* Bottom Section: User Card & Logout */}
       <div className="mt-4 pt-4 border-t border-border space-y-3">
-        {/* Live System Health Widget */}
-        <div className="rounded-xl border border-border bg-muted/40 p-2.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground mb-1">
-            <span className="flex items-center gap-1.5">
-              <span className="relative flex size-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full size-2 bg-emerald-500"></span>
-              </span>
-              {t("nav.serviceStatus")}
-            </span>
-            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">99.98%</span>
-          </div>
-          <div className="flex items-center justify-between text-[10px] text-muted-foreground/80">
-            <span className="flex items-center gap-1">
-              <Server className="size-3" /> API Core
-            </span>
-            <span>24ms / Online</span>
-          </div>
-        </div>
-
         {/* Current Admin User Info */}
         <div className="flex items-center gap-3 px-1.5 py-1">
           <Avatar className="size-9 border-2 border-primary/20">
@@ -207,7 +205,7 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
           <div className="flex-1 min-w-0">
             <p className="text-xs font-bold text-foreground truncate">{displayName}</p>
             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary uppercase tracking-wider">
-              System Admin
+              {t("auth.systemAdmin")}
             </span>
           </div>
         </div>

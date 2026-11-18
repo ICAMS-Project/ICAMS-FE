@@ -53,8 +53,8 @@ export function CreateTicketModal({
 }: CreateTicketModalProps) {
   const { tr } = useTranslation();
   const currentUser = useAuthStore((state) => state.user);
-  const currentUserId =
-    currentUser?.id || useAuthStore((state) => state.userId) || "";
+  const storedUserId = useAuthStore((state) => state.userId);
+  const currentUserId = currentUser?.id || storedUserId || "";
 
   const [recipientMode, setRecipientMode] =
     useState<TicketRecipientMode>("system_admin");
@@ -86,33 +86,41 @@ export function CreateTicketModal({
     return userWorkspaces.length > 0 ? userWorkspaces : allWorkspaces;
   }, [myWorkspaces, allWorkspaces, currentUserId]);
 
+  const [prevOpen, setPrevOpen] = useState(false);
+  if (open && !prevOpen) {
+    setPrevOpen(true);
+    setIsLoadingUsers(true);
+  } else if (!open && prevOpen) {
+    setPrevOpen(false);
+  }
+
   useEffect(() => {
-    if (open) {
-      setIsLoadingUsers(true);
-      userService
-        .getAll()
-        .then((users) => {
-          setAllUsers(users || []);
-        })
-        .catch(() => {
-          setAllUsers([]);
-        })
-        .finally(() => {
-          setIsLoadingUsers(false);
-        });
-    }
+    if (!open) return;
+    let active = true;
+    userService
+      .getAll()
+      .then((users) => {
+        if (active) setAllUsers(users || []);
+      })
+      .catch(() => {
+        if (active) setAllUsers([]);
+      })
+      .finally(() => {
+        if (active) setIsLoadingUsers(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [open]);
 
   // Mặc định chọn Workspace đầu tiên khi chuyển sang tab Workspace
-  useEffect(() => {
-    if (
-      recipientMode === "workspace" &&
-      !selectedWorkspaceId &&
-      workspaces.length > 0
-    ) {
-      setSelectedWorkspaceId(workspaces[0].id);
-    }
-  }, [recipientMode, selectedWorkspaceId, workspaces]);
+  if (
+    recipientMode === "workspace" &&
+    !selectedWorkspaceId &&
+    workspaces.length > 0
+  ) {
+    setSelectedWorkspaceId(workspaces[0].id);
+  }
 
   const systemAdmins = useMemo(() => {
     return allUsers.filter(
@@ -146,8 +154,8 @@ export function CreateTicketModal({
           wu.workspaceRole === "Mana" ||
           wu.workspaceRole === "admin" ||
           wu.workspaceRole === "owner"
-            ? tr("Quản lí (Manager)", "Manager")
-            : tr("Thành viên (Member)", "Member");
+            ? tr("Quản lý", "Manager")
+            : tr("Thành viên", "Member");
         return {
           userId: wu.userId,
           fullName,
@@ -224,9 +232,15 @@ export function CreateTicketModal({
       },
       {
         onSuccess: async (room) => {
+          const roomWrapper = room as unknown as {
+            ticketRoom?: { id?: string; _id?: string };
+            room?: { id?: string; _id?: string };
+            _id?: string;
+          };
           const normalized =
-            (room as any)?.ticketRoom || (room as any)?.room || room;
-          const roomId = normalized?.id || (normalized as any)?._id;
+            roomWrapper?.ticketRoom || roomWrapper?.room || room;
+          const roomId =
+            normalized?.id || (normalized as { _id?: string })?._id;
 
           if (roomId) {
             if (recipientMode === "workspace" && selectedMember) {
@@ -255,9 +269,9 @@ export function CreateTicketModal({
                   : undefined,
                 recipientName: selectedAdmin
                   ? selectedAdmin.fullName || selectedAdmin.email
-                  : "System Admin (Hỗ trợ kỹ thuật)",
+                  : "Admin (Hỗ trợ kỹ thuật)",
                 recipientEmail: selectedAdmin?.email,
-                recipientRole: "System Admin",
+                recipientRole: "Admin",
                 updatedAt: new Date().toISOString(),
               });
               if (selectedAdmin?.id) {
@@ -295,8 +309,8 @@ export function CreateTicketModal({
               </DialogTitle>
               <DialogDescription className="text-xs">
                 {tr(
-                  "Gửi yêu cầu hỗ trợ kỹ thuật tới System Admin khi gặp sự cố hoặc nhắn tin trực tiếp cho thành viên cùng Workspace.",
-                  "Send a technical support request to System Admin or message a member in your Workspace directly."
+                  "Gửi yêu cầu hỗ trợ kỹ thuật tới Quản trị viên khi gặp sự cố hoặc nhắn tin trực tiếp cho thành viên cùng Workspace.",
+                  "Send a technical support request to Admin or message a member in your Workspace directly."
                 )}
               </DialogDescription>
             </div>
@@ -339,7 +353,7 @@ export function CreateTicketModal({
                         : "text-foreground"
                     }`}
                   >
-                    {tr("System Admin (Hỗ trợ sự cố)", "System Admin (Incident Support)")}
+                    {tr("Quản trị viên (Hỗ trợ sự cố)", "Admin (Incident Support)")}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
                     {tr("Báo lỗi kỹ thuật, sự cố hệ thống tới Quản trị viên", "Report technical issues or system incidents to Administrator")}
@@ -391,7 +405,7 @@ export function CreateTicketModal({
             <div className="space-y-1.5 rounded-xl border border-border/80 bg-muted/20 p-3">
               <Label htmlFor="systemAdminSelect" className="text-xs font-semibold flex items-center gap-1.5">
                 <ShieldCheck className="size-3.5 text-primary" />
-                {tr("Chọn Quản trị viên hệ thống (System Admin)", "Select System Administrator")}
+                {tr("Chọn Quản trị viên", "Select Admin")}
               </Label>
               <select
                 id="systemAdminSelect"
@@ -401,7 +415,7 @@ export function CreateTicketModal({
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 text-xs font-medium shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
               >
                 <option value="">
-                  {tr("-- Tất cả System Admin (Tự động tiếp nhận hỗ trợ) --", "-- All System Admins (Auto-assign support) --")}
+                  {tr("-- Tất cả Quản trị viên (Tự động tiếp nhận hỗ trợ) --", "-- All Admins (Auto-assign support) --")}
                 </option>
                 {systemAdmins.map((admin) => (
                   <option key={admin.id} value={admin.id}>
@@ -410,7 +424,7 @@ export function CreateTicketModal({
                 ))}
               </select>
               <p className="text-[11px] text-muted-foreground">
-                {tr("Yêu cầu hỗ trợ sẽ được gửi trực tiếp tới kênh trực tuyến của Quản trị viên hệ thống.", "Support requests will be routed directly to the System Administrator's online channel.")}
+                {tr("Yêu cầu hỗ trợ sẽ được gửi trực tiếp tới kênh trực tuyến của Quản trị viên.", "Support requests will be routed directly to the Admin's online channel.")}
               </p>
             </div>
           ) : (

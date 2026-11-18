@@ -6,6 +6,8 @@ import {
   RefreshCw,
   Eye,
   CheckCheck,
+  XCircle,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { RevisionStatusBadge } from "./RevisionStatusBadge";
@@ -13,6 +15,7 @@ import { CreateRevisionModal } from "./CreateRevisionModal";
 import { EditRevisionModal } from "./EditRevisionModal";
 import { RevisionDetailModal } from "./RevisionDetailModal";
 import { useRequestRevisions, useUpdateRequestRevision } from "../hooks";
+import { useAuthStore } from "@/features/auth/store";
 import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision } from "../types";
 import { cn } from "@/lib/utils";
@@ -37,11 +40,18 @@ export function MeetingRevisionsCard({
   className,
 }: MeetingRevisionsCardProps) {
   const { tr, isEnglish } = useTranslation();
+  const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
+  const currentUserEmail = useAuthStore((s) => s.user?.email);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedRevision, setSelectedRevision] =
     useState<RequestRevision | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editModalMode, setEditModalMode] = useState<"edit" | "reject">("edit");
+  const [pendingAction, setPendingAction] = useState<{
+    id: string;
+    status: "yes" | "no";
+  } | null>(null);
 
   const { data: revisions = [], isLoading } = useRequestRevisions({
     meetingRecordId,
@@ -50,16 +60,24 @@ export function MeetingRevisionsCard({
   const updateMutation = useUpdateRequestRevision();
 
   const sortedRevisions = useMemo(() => {
-    return [...revisions].sort((a, b) => {
-      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return timeB - timeA;
-    });
+    return revisions
+      .filter((r) => {
+        const s = (r.status || "").trim().toLowerCase();
+        return s === "new" || s === "yes" || s === "no";
+      })
+      .sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return timeB - timeA;
+      });
   }, [revisions]);
 
   const pendingCount = useMemo(() => {
-    return revisions.filter((r) => r.status === "pending" || r.status === "in_progress").length;
-  }, [revisions]);
+    return sortedRevisions.filter((r) => {
+      const s = (r.status || "").trim().toLowerCase();
+      return s === "new";
+    }).length;
+  }, [sortedRevisions]);
 
   return (
     <div
@@ -79,21 +97,21 @@ export function MeetingRevisionsCard({
               <h4 className="text-xs font-bold text-foreground">
                 {tr("Yêu cầu chỉnh sửa biên bản", "Minutes Revision Requests")}
               </h4>
-              {revisions.length > 0 && (
+              {sortedRevisions.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground border border-border">
-                  {revisions.length}
+                  {sortedRevisions.length}
                 </span>
               )}
             </div>
             <p className="text-[11px] text-muted-foreground">
               {pendingCount > 0
                 ? tr(
-                    `Có ${pendingCount} yêu cầu đang chờ Quản lý phê duyệt`,
-                    `${pendingCount} request(s) pending Manager approval`
+                    `Có ${pendingCount} yêu cầu đang chờ Chủ trì phê duyệt`,
+                    `${pendingCount} request(s) pending Host approval`
                   )
                 : tr(
-                    "Thư ký gửi yêu cầu chỉnh sửa biên bản đến Quản lý xét duyệt",
-                    "Secretary sends minutes revision requests to Manager for review"
+                    "Thư ký gửi yêu cầu chỉnh sửa biên bản đến Chủ trì xét duyệt",
+                    "Secretary sends minutes revision requests to Host for review"
                   )}
             </p>
           </div>
@@ -127,22 +145,54 @@ export function MeetingRevisionsCard({
           </p>
           <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
             {tr(
-              "Nếu biên bản AI tóm tắt cần bổ sung thông tin hoặc điều chỉnh quyết định, Thư ký có thể tạo yêu cầu gửi Quản lý (Manager) tại đây.",
-              "If the AI-summarized minutes need additional details or decision adjustments, the Secretary can create a request for the Manager here."
+              "Nếu biên bản AI tóm tắt cần bổ sung thông tin hoặc điều chỉnh quyết định, Thư ký có thể tạo yêu cầu gửi Chủ trì tại đây.",
+              "If the AI-summarized minutes need additional details or decision adjustments, the Secretary can create a request for the Host here."
             )}
           </p>
         </div>
       ) : (
         <div className="space-y-2.5">
           {sortedRevisions.map((rev) => {
+            const revMgr = (rev.reviewer || rev.manager) as { fullName?: string; email?: string } | undefined;
+            const revSec = (rev.sender || rev.secretary) as { fullName?: string; email?: string } | undefined;
             const managerName =
-              (rev.manager as any)?.fullName ||
-              (rev.manager as any)?.email ||
-              tr("Quản lý", "Manager");
+              revMgr?.fullName ||
+              revMgr?.email ||
+              tr("Người xử lý", "Handler");
             const secretaryName =
-              (rev.secretary as any)?.fullName ||
-              (rev.secretary as any)?.email ||
-              tr("Thư ký", "Secretary");
+              revSec?.fullName ||
+              revSec?.email ||
+              tr("Người gửi", "Sender");
+            const cleanContent = (rev.content || "")
+              .replace(/<!--ADD_MEMBER_METADATA:[\s\S]*?-->/g, "")
+              .trim();
+            const normStatus = (rev.status || "").toLowerCase();
+            const isFinalStatus =
+              normStatus === "approved" ||
+              normStatus === "yes" ||
+              normStatus === "completed" ||
+              normStatus === "no" ||
+              normStatus === "rejected";
+            const senderId = String(
+              rev.senderId || rev.secretaryId || rev.sender?.id || rev.secretary?.id || ""
+            )
+              .trim()
+              .toLowerCase();
+            const senderEmail = String(rev.sender?.email || rev.secretary?.email || "")
+              .trim()
+              .toLowerCase();
+            const isCurrentUserSender =
+              Boolean(
+                currentUserId &&
+                  senderId &&
+                  String(currentUserId).trim().toLowerCase() === senderId
+              ) ||
+              Boolean(
+                currentUserEmail &&
+                  senderEmail &&
+                  String(currentUserEmail).trim().toLowerCase() === senderEmail
+              );
+            const hideDecisionButtons = isFinalStatus || isCurrentUserSender;
             const dateStr = rev.createdAt
               ? new Date(rev.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")
               : "";
@@ -156,7 +206,7 @@ export function MeetingRevisionsCard({
                   <div className="flex items-center gap-2 flex-wrap">
                     <RevisionStatusBadge status={rev.status} />
                     <span className="text-[11px] text-muted-foreground">
-                      {tr("Thư ký gửi:", "Secretary:")} <strong className="text-foreground">{secretaryName}</strong> • {tr("Gửi Quản lý:", "Manager:")} <strong className="text-foreground">{managerName}</strong>
+                      {tr("Người gửi:", "Sender:")} <strong className="text-foreground">{secretaryName}</strong> • {tr("Người xử lý:", "Handler:")} <strong className="text-foreground">{managerName}</strong>
                     </span>
                   </div>
 
@@ -168,57 +218,103 @@ export function MeetingRevisionsCard({
                   )}
                 </div>
 
-                {rev.content && (
+                {cleanContent && (
                   <p className="text-foreground text-xs leading-relaxed whitespace-pre-wrap line-clamp-2">
-                    {rev.content}
+                    {cleanContent}
                   </p>
                 )}
 
                 {/* Actions bottom bar */}
-                <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[11px]">
-                  <div className="flex items-center gap-2">
-                    {rev.status !== "yes" && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateMutation.mutate(
-                            {
-                              id: rev.id,
-                              data: {
-                                status: "yes",
-                                meetingRecordId: rev.meetingRecordId,
+                <div
+                  className={cn(
+                    "flex items-center pt-1 border-t border-border/40 text-[11px]",
+                    hideDecisionButtons ? "justify-end" : "justify-between"
+                  )}
+                >
+                  {!hideDecisionButtons && (() => {
+                    const isRowPending =
+                      updateMutation.isPending && pendingAction?.id === rev.id;
+                    const isCompleting = isRowPending && pendingAction?.status === "yes";
+                    const isRejecting = isRowPending && pendingAction?.status === "no";
+
+                    return (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isRowPending) return;
+                            setPendingAction({ id: rev.id, status: "yes" });
+                            updateMutation.mutate(
+                              {
+                                id: rev.id,
+                                data: {
+                                  status: "yes",
+                                  meetingRecordId: rev.meetingRecordId,
+                                },
                               },
-                            },
-                            {
-                              onSuccess: () => {
-                                onApproved?.();
-                              },
-                            }
-                          )
-                        }
-                        disabled={updateMutation.isPending}
-                        className="text-[10px] font-semibold text-emerald-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <CheckCheck className="size-3" />
-                        {tr("Hoàn thành", "Complete")}
-                      </button>
-                    )}
-                    {rev.status !== "no" && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateMutation.mutate({
-                            id: rev.id,
-                            data: { status: "no" },
-                          })
-                        }
-                        disabled={updateMutation.isPending}
-                        className="text-[10px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        {tr("Từ chối", "Reject")}
-                      </button>
-                    )}
-                  </div>
+                              {
+                                onSuccess: () => {
+                                  onApproved?.();
+                                },
+                                onSettled: () => {
+                                  setPendingAction(null);
+                                },
+                              }
+                            );
+                          }}
+                          disabled={isRowPending || updateMutation.isPending}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all",
+                            isCompleting
+                              ? "bg-emerald-600 text-white border-emerald-600 shadow-xs cursor-wait"
+                              : isRejecting
+                              ? "bg-muted/40 text-muted-foreground border-border/60 opacity-45 cursor-not-allowed"
+                              : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          )}
+                        >
+                          {isCompleting ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : (
+                            <CheckCheck className="size-3" />
+                          )}
+                          <span>
+                            {isCompleting
+                              ? tr("Đang xử lý...", "Completing...")
+                              : tr("Hoàn thành", "Complete")}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isRowPending) return;
+                            setSelectedRevision(rev);
+                            setEditModalMode("reject");
+                            setIsEditOpen(true);
+                          }}
+                          disabled={isRowPending || updateMutation.isPending}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all",
+                            isRejecting
+                              ? "bg-rose-600 text-white border-rose-600 shadow-xs cursor-wait"
+                              : isCompleting
+                              ? "bg-muted/40 text-muted-foreground border-border/60 opacity-45 cursor-not-allowed"
+                              : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          )}
+                        >
+                          {isRejecting ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : (
+                            <XCircle className="size-3" />
+                          )}
+                          <span>
+                            {isRejecting
+                              ? tr("Đang xử lý...", "Rejecting...")
+                              : tr("Từ chối", "Reject")}
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex items-center gap-2">
                     <button
@@ -227,7 +323,7 @@ export function MeetingRevisionsCard({
                         setSelectedRevision(rev);
                         setIsDetailOpen(true);
                       }}
-                      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px]"
+                      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px] cursor-pointer"
                     >
                       <Eye className="size-3" />
                       <span>{tr("Chi tiết", "Details")}</span>
@@ -260,6 +356,7 @@ export function MeetingRevisionsCard({
         onApproved={onApproved}
         onEditClick={(rev) => {
           setSelectedRevision(rev);
+          setEditModalMode("edit");
           setIsEditOpen(true);
         }}
       />
@@ -268,6 +365,7 @@ export function MeetingRevisionsCard({
         revision={selectedRevision}
         open={isEditOpen}
         onOpenChange={setIsEditOpen}
+        mode={editModalMode}
         onSuccess={(updated) => {
           if (updated?.status === "yes") {
             onApproved?.();

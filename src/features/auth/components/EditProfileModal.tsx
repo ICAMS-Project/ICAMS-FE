@@ -12,10 +12,15 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { User, Mail, Phone, Shield, Lock, Loader2, UserCheck } from "lucide-react";
-import { updateProfileSchema, type UpdateProfileSchemaType } from "../schema";
+import {
+  updateProfileSchema,
+  translateAuthError,
+  type UpdateProfileSchemaType,
+} from "../schema";
 import { useUpdateUser } from "@/features/users/hooks";
 import type { CurrentUser } from "../types";
 import { useTranslation } from "@/shared/i18n";
+import { getRoleDisplayName } from "@/shared/utils/role";
 
 interface EditProfileModalProps {
   open: boolean;
@@ -28,7 +33,7 @@ export function EditProfileModal({
   onOpenChange,
   currentUser,
 }: EditProfileModalProps) {
-  const { tr } = useTranslation();
+  const { tr, isEnglish } = useTranslation();
   const {
     register,
     handleSubmit,
@@ -36,6 +41,7 @@ export function EditProfileModal({
     formState: { errors },
   } = useForm<UpdateProfileSchemaType>({
     resolver: zodResolver(updateProfileSchema),
+    mode: "onChange",
     defaultValues: {
       fullName: "",
       email: "",
@@ -62,22 +68,19 @@ export function EditProfileModal({
   const onSubmit = (data: UpdateProfileSchemaType) => {
     if (!currentUser?.id) return;
 
-    // Gọi API PATCH /users/{id} với fullName, email, phoneNumber
-    // TUYỆT ĐỐI KHÔNG gửi roleId theo yêu cầu "không update được role"
+    // Gọi API PATCH /users/{id} với fullName, email cố định, phoneNumber
+    // TUYỆT ĐỐI KHÔNG gửi roleId và không cho phép thay đổi email
     updateMutation.mutate({
       id: currentUser.id,
       data: {
         fullName: data.fullName.trim(),
-        email: data.email.trim(),
+        email: currentUser.email || data.email.trim(),
         phoneNumber: data.phoneNumber?.trim() || undefined,
       },
     });
   };
 
-  const roleName =
-    typeof currentUser?.role === "object" && currentUser.role
-      ? currentUser.role.name
-      : (currentUser?.role || "Customer");
+  const roleName = getRoleDisplayName(currentUser?.role || "customer", isEnglish);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -90,7 +93,7 @@ export function EditProfileModal({
             {tr("Cập nhật thông tin cá nhân", "Update Personal Information")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            {tr("Chỉnh sửa thông tin hồ sơ của bạn. Vai trò trong hệ thống được cố định.", "Edit your profile details. System role cannot be changed.")}
+            {tr("Chỉnh sửa thông tin hồ sơ của bạn. Email đăng nhập và vai trò trong hệ thống được cố định.", "Edit your profile details. Login email and system role cannot be changed.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -109,29 +112,32 @@ export function EditProfileModal({
             />
             {errors.fullName && (
               <p className="text-[11px] font-medium text-destructive">
-                {errors.fullName.message}
+                {translateAuthError(errors.fullName.message, tr)}
               </p>
             )}
           </div>
 
-          {/* Email */}
+          {/* Email - CỐ ĐỊNH, KHÔNG CHO PHÉP THAY ĐỔI */}
           <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs font-semibold flex items-center gap-1.5">
-              <Mail className="size-3.5 text-muted-foreground" />
-              {tr("Email đăng nhập", "Login Email")} <span className="text-destructive">*</span>
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="email" className="text-xs font-semibold flex items-center gap-1.5">
+                <Mail className="size-3.5 text-muted-foreground" />
+                {tr("Email đăng nhập", "Login Email")} <span className="text-destructive">*</span>
+              </Label>
+              <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <Lock className="size-3" />
+                {tr("Không thể sửa", "Read-only")}
+              </span>
+            </div>
             <Input
               id="email"
               type="email"
               placeholder="name@example.com"
+              disabled
+              readOnly
               {...register("email")}
-              className={errors.email ? "border-destructive text-xs h-9" : "text-xs h-9"}
+              className="text-xs h-9 bg-muted/60 text-muted-foreground cursor-not-allowed"
             />
-            {errors.email && (
-              <p className="text-[11px] font-medium text-destructive">
-                {errors.email.message}
-              </p>
-            )}
           </div>
 
           {/* Số điện thoại */}
@@ -149,7 +155,7 @@ export function EditProfileModal({
             />
             {errors.phoneNumber && (
               <p className="text-[11px] font-medium text-destructive">
-                {errors.phoneNumber.message}
+                {translateAuthError(errors.phoneNumber.message, tr)}
               </p>
             )}
           </div>

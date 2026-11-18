@@ -20,7 +20,24 @@ export interface Workspace {
   workspaceUsers?: WorkspaceUser[];
 }
 
-export type WorkspaceListResponse = Workspace[];
+export interface WorkspacePaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface GetWorkspacesParams {
+  page?: number;
+  limit?: number;
+}
+
+export type WorkspaceListResponse = Workspace[] & {
+  data?: Workspace[];
+  meta?: WorkspacePaginationMeta;
+};
 
 export interface CreateWorkspaceDto {
   name: string;
@@ -45,3 +62,38 @@ export interface WorkspaceFormProps {
   isPending?: boolean;
   submitLabel?: string;
 }
+
+export interface SearchWorkspaceTranscriptsParams {
+  /** Từ khóa tìm kiếm trong transcript (bắt buộc) */
+  q: string;
+  /** Lọc theo ngày cụ thể (YYYY-MM-DD). Để trống nếu không muốn lọc ngày. */
+  date?: string;
+  /** Ngày bắt đầu lọc khoảng thời gian (YYYY-MM-DD) */
+  startDate?: string;
+  /** Ngày kết thúc lọc khoảng thời gian (YYYY-MM-DD) */
+  endDate?: string;
+}
+
+export interface WorkspaceTranscriptSearchItem {
+  id: string;
+  transcriptText: string;
+  createdAt: string;
+  audioSegmentId: string;
+  audioUploadId: string;
+  startTime: number;
+  endTime: number;
+  person: string;
+  confidenceScore: number;
+  relevanceScore: number;
+  "meeting-record-id": string;
+  "meeting-record-name": string;
+  "workspaces-id": string;
+  "workspaces-name": string;
+  // Các trường chuẩn hóa camelCase hỗ trợ truy cập thuận tiện ở UI
+  meetingRecordId?: string;
+  meetingRecordName?: string;
+  workspaceId?: string;
+  workspaceName?: string;
+}
+
+export type WorkspaceTranscriptSearchResponse = WorkspaceTranscriptSearchItem[];

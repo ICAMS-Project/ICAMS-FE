@@ -9,7 +9,11 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { FolderPlus, Loader2 } from "lucide-react";
-import { createWorkspaceSchema, type WorkspaceFormData } from "../schema";
+import {
+  createWorkspaceSchema,
+  MAX_WORKSPACE_NAME_LENGTH,
+  type WorkspaceFormData,
+} from "../schema";
 import { useCreateWorkspace } from "../hooks";
 import { useTranslation } from "@/shared/i18n";
 
@@ -74,9 +78,10 @@ export function CreateWorkspaceModal({
             </label>
             <input
               type="text"
+              maxLength={MAX_WORKSPACE_NAME_LENGTH}
               placeholder={tr(
-                "VD: Dự án AI Voice, Ban Giám đốc...",
-                "E.g. AI Voice Project, Board of Directors..."
+                "VD: DuAnAIVoice, BanGiamDoc...",
+                "E.g. AIVoiceProject, BoardOfDirectors..."
               )}
               {...register("name")}
               className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"

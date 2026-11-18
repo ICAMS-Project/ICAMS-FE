@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import {
   HelpCircle,
-  Search,
   User,
   LogOut,
   Settings,
@@ -14,6 +13,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
 import { ChangePasswordModal } from "@/features/auth/components/ChangePasswordModal";
 import { NotificationBellDropdown } from "@/features/notifications";
+import { GlobalTranscriptSearchBar } from "@/features/workspaces/components/GlobalTranscriptSearchBar";
 import { useState, useEffect } from "react";
 
 import { Button } from "@/shared/components/ui/button";
@@ -28,20 +28,21 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { LanguageToggle } from "@/shared/components/common/LanguageToggle";
 import { useTranslation } from "@/shared/i18n";
-import { isSystemAdmin } from "@/shared/utils/role";
+import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 
-const Header = () => {
-  const { t, tr } = useTranslation();
+interface HeaderProps {
+  onOpenGuide?: () => void;
+}
+
+const Header = ({ onOpenGuide }: HeaderProps) => {
+  const { t, tr, isEnglish } = useTranslation();
   const logoutMutation = useLogoutMutation();
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = meUser || storeUser;
 
   const role = useAuthStore((state) => state.role);
-  const roleName =
-    typeof currentUser?.role === "object"
-      ? currentUser.role.name
-      : (currentUser?.role || role || tr("Thành viên", "Member"));
+  const roleName = getRoleDisplayName(currentUser?.role || role || "customer", isEnglish);
 
   const isAdmin = isSystemAdmin(currentUser?.role || role);
 
@@ -89,14 +90,9 @@ const Header = () => {
       <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
         
         {/* Left: Search Bar */}
-        <div className="flex flex-1 items-center gap-4">
-          <div className="relative w-full max-w-2xl hidden md:block">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder={t("nav.globalSearchPlaceholder")}
-              className="h-10 w-full rounded-full border border-border bg-muted/40 pl-10 pr-4 text-sm outline-none transition-colors focus:border-primary focus:bg-background"
-            />
+        <div className="flex flex-1 items-center gap-4 mr-4">
+          <div className="relative w-full max-w-3xl hidden md:block">
+            <GlobalTranscriptSearchBar />
           </div>
         </div>
 
@@ -119,7 +115,15 @@ const Header = () => {
 
           <NotificationBellDropdown />
 
-          <Button variant="ghost" size="icon" className="size-9 rounded-full text-muted-foreground hover:bg-muted">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onOpenGuide}
+            title={tr("Hướng dẫn sử dụng", "User Guide")}
+            aria-label={tr("Hướng dẫn sử dụng", "User Guide")}
+            className="size-9 rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
+          >
             <HelpCircle className="size-5" />
           </Button>
 

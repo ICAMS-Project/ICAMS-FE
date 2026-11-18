@@ -5,6 +5,7 @@ import { Button } from "@/shared/components/ui/button";
 import { ShieldCheck, UserCheck, Clock, UserMinus } from "lucide-react";
 import { RemoveUserWorkspaceModal } from "./RemoveUserWorkspaceModal";
 import { useTranslation } from "@/shared/i18n";
+import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 
 interface WorkspaceUserTableProps {
   workspaceUsers?: WorkspaceUser[];
@@ -56,8 +57,8 @@ export function WorkspaceUserTable({
             const user = item.user;
             const displayName = user?.fullName || user?.email || tr("Thành viên", "Member");
             const initial = displayName.charAt(0).toUpperCase();
-            const sysRole =
-              typeof user?.role === "object" ? user.role.name : (user?.role || "user");
+            const isSysAdmin = isSystemAdmin(user?.role);
+            const sysRoleDisplay = getRoleDisplayName(user?.role || "customer", isEnglish);
 
             return (
               <tr key={item.userId + item.joinedAt} className="hover:bg-muted/30 transition-colors">
@@ -91,25 +92,25 @@ export function WorkspaceUserTable({
                         : "bg-muted text-muted-foreground border border-border"
                     }`}
                   >
-                    {item.workspaceRole === "Mana" || item.workspaceRole === "admin"
-                      ? tr("Quản lí (Manager)", "Manager")
+                    {item.workspaceRole === "Mana" || item.workspaceRole === "admin" || item.workspaceRole === "owner"
+                      ? tr("Quản lý", "Manager")
                       : item.workspaceRole === "member"
-                      ? tr("Thành viên (Member)", "Member")
+                      ? tr("Thành viên", "Member")
                       : item.workspaceRole}
                   </span>
                 </td>
                 <td className="p-3.5">
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold ${
-                      sysRole.toLowerCase().includes("admin")
+                      isSysAdmin
                         ? "bg-primary/10 text-primary border border-primary/20"
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {sysRole.toLowerCase().includes("admin") && (
+                    {isSysAdmin && (
                       <ShieldCheck className="size-3" />
                     )}
-                    {sysRole}
+                    {sysRoleDisplay}
                   </span>
                 </td>
                 <td className="p-3.5 text-muted-foreground text-[11px]">

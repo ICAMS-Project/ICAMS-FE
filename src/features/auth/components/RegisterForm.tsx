@@ -5,7 +5,7 @@ import {
   useVerifyEmailMutation,
   useResendOtpMutation,
 } from "../hooks/useAuthMutation";
-import { registerSchema, type RegisterFormInput } from "../schema";
+import { registerSchema, translateAuthError, type RegisterFormInput } from "../schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Label } from "@/shared/components/ui/label";
 import { Input } from "@/shared/components/ui/input";
@@ -21,8 +21,10 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { useTranslation } from "@/shared/i18n";
 
 export function RegisterForm() {
+  const { tr } = useTranslation();
   const [step, setStep] = useState<"register" | "verify">("register");
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -42,7 +44,7 @@ export function RegisterForm() {
     },
     onError: (error) => {
       const msg = error.response?.data?.message || "";
-      if (msg.includes("chưa xác thực")) {
+      if (msg.includes("chưa xác thực") || msg.toLowerCase().includes("unverified")) {
         setUnverifiedAlert(msg);
       }
     },
@@ -74,31 +76,37 @@ export function RegisterForm() {
   }, [resendCountdown]);
 
   const onSubmit = async (data: RegisterFormInput) => {
-    setRegisteredEmail(data.email.trim());
+    const normalizedEmail = data.email.trim().toLowerCase();
+    setRegisteredEmail(normalizedEmail);
     setUnverifiedAlert(null);
     registerMutation.mutate({
       fullName: data.fullName.trim(),
-      email: data.email.trim(),
+      email: normalizedEmail,
       password: data.password,
     });
   };
 
   const handleVerifyOtp = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanEmail = registeredEmail.trim();
+    const cleanEmail = registeredEmail.trim().toLowerCase();
     const cleanOtp = otp.trim();
 
     if (!cleanEmail) {
-      toast.error("Vui lòng nhập địa chỉ email cần xác thực", {
-        id: "verify-missing-email",
-      });
+      toast.error(
+        tr(
+          "Vui lòng nhập địa chỉ email cần xác thực",
+          "Please enter the email address to verify"
+        ),
+        { id: "verify-missing-email" }
+      );
       return;
     }
 
     if (cleanOtp.length !== 6) {
-      toast.error("Vui lòng nhập đủ 6 chữ số mã OTP", {
-        id: "verify-missing-otp",
-      });
+      toast.error(
+        tr("Vui lòng nhập đủ 6 chữ số mã OTP", "Please enter all 6 digits of the OTP code"),
+        { id: "verify-missing-otp" }
+      );
       return;
     }
 
@@ -109,11 +117,15 @@ export function RegisterForm() {
   };
 
   const handleResendOtp = () => {
-    const cleanEmail = registeredEmail.trim();
+    const cleanEmail = registeredEmail.trim().toLowerCase();
     if (!cleanEmail) {
-      toast.error("Vui lòng nhập email trước khi gửi lại OTP", {
-        id: "resend-missing-email",
-      });
+      toast.error(
+        tr(
+          "Vui lòng nhập email trước khi gửi lại OTP",
+          "Please enter your email before resending OTP"
+        ),
+        { id: "resend-missing-email" }
+      );
       return;
     }
     if (resendCountdown > 0) return;
@@ -128,7 +140,7 @@ export function RegisterForm() {
   };
 
   const handleSwitchToVerify = () => {
-    const formEmail = getValues("email")?.trim();
+    const formEmail = getValues("email")?.trim().toLowerCase();
     if (formEmail) {
       setRegisteredEmail(formEmail);
     }
@@ -145,7 +157,7 @@ export function RegisterForm() {
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="size-3.5" />
-          Quay lại form đăng ký
+          {tr("Quay lại form đăng ký", "Back to registration form")}
         </button>
 
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-center">
@@ -153,16 +165,19 @@ export function RegisterForm() {
             <ShieldCheck className="size-6" />
           </div>
           <h3 className="text-lg font-bold text-foreground">
-            Xác thực tài khoản
+            {tr("Xác thực tài khoản", "Verify Account")}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Nhập mã OTP gồm 6 chữ số được gửi về email của bạn để kích hoạt tài khoản.
+            {tr(
+              "Nhập mã OTP gồm 6 chữ số được gửi về email của bạn để kích hoạt tài khoản.",
+              "Enter the 6-digit OTP code sent to your email to activate your account."
+            )}
           </p>
         </div>
 
         {/* EMAIL INPUT (CÓ THỂ XEM VÀ CHỈNH SỬA) */}
         <div className="space-y-1.5">
-          <Label htmlFor="verify-email">Email tài khoản</Label>
+          <Label htmlFor="verify-email">{tr("Email tài khoản", "Account Email")}</Label>
           <Input
             id="verify-email"
             type="email"
@@ -177,8 +192,10 @@ export function RegisterForm() {
         {/* OTP INPUT */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <Label htmlFor="otp">Mã xác thực OTP</Label>
-            <span className="text-[11px] text-muted-foreground">6 chữ số</span>
+            <Label htmlFor="otp">{tr("Mã xác thực OTP", "OTP Verification Code")}</Label>
+            <span className="text-[11px] text-muted-foreground">
+              {tr("6 chữ số", "6 digits")}
+            </span>
           </div>
           <Input
             id="otp"
@@ -195,7 +212,9 @@ export function RegisterForm() {
         </div>
 
         <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">Chưa nhận được mã?</span>
+          <span className="text-muted-foreground">
+            {tr("Chưa nhận được mã?", "Didn't receive the code?")}
+          </span>
           <button
             type="button"
             onClick={handleResendOtp}
@@ -203,10 +222,10 @@ export function RegisterForm() {
             className="font-medium text-primary hover:underline disabled:opacity-50 disabled:no-underline"
           >
             {resendOtpMutation.isPending
-              ? "Đang gửi..."
+              ? tr("Đang gửi...", "Sending...")
               : resendCountdown > 0
-                ? `Gửi lại sau (${resendCountdown}s)`
-                : "Gửi lại mã OTP"}
+                ? tr(`Gửi lại sau (${resendCountdown}s)`, `Resend in (${resendCountdown}s)`)
+                : tr("Gửi lại mã OTP", "Resend OTP code")}
           </button>
         </div>
 
@@ -218,17 +237,17 @@ export function RegisterForm() {
           {verifyEmailMutation.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Đang xác thực...
+              {tr("Đang xác thực...", "Verifying...")}
             </>
           ) : (
-            "Kích hoạt tài khoản"
+            tr("Kích hoạt tài khoản", "Activate Account")
           )}
         </Button>
 
         <div className="text-center text-xs text-muted-foreground pt-1">
-          <span>Đã kích hoạt tài khoản? </span>
+          <span>{tr("Đã kích hoạt tài khoản? ", "Account activated? ")}</span>
           <Link to="/login" className="text-primary hover:underline font-medium">
-            Đăng nhập ngay
+            {tr("Đăng nhập ngay", "Sign in now")}
           </Link>
         </div>
       </form>
@@ -252,24 +271,26 @@ export function RegisterForm() {
             onClick={handleSwitchToVerify}
             className="w-full h-8 text-xs border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
           >
-            Chuyển sang bước nhập mã OTP kích hoạt →
+            {tr("Chuyển sang bước nhập mã OTP kích hoạt →", "Proceed to OTP activation step →")}
           </Button>
         </div>
       )}
 
       {/* FULL NAME */}
       <div className="space-y-2">
-        <Label htmlFor="fullName">Họ và tên</Label>
+        <Label htmlFor="fullName">{tr("Họ và tên", "Full Name")}</Label>
         <Input
           id="fullName"
           type="text"
-          placeholder="Nguyễn Văn A"
+          placeholder={tr("Nguyễn Văn A", "John Doe")}
           {...register("fullName")}
           className={errors.fullName ? "border-destructive" : ""}
           autoComplete="name"
         />
         {errors.fullName && (
-          <p className="text-destructive text-xs">{errors.fullName.message}</p>
+          <p className="text-destructive text-xs">
+            {translateAuthError(errors.fullName.message, tr)}
+          </p>
         )}
       </div>
 
@@ -280,18 +301,24 @@ export function RegisterForm() {
           id="email"
           type="email"
           placeholder="example@gmail.com"
-          {...register("email")}
+          {...register("email", {
+            onChange: (e) => {
+              e.target.value = e.target.value.toLowerCase();
+            },
+          })}
           className={errors.email ? "border-destructive" : ""}
           autoComplete="email"
         />
         {errors.email && (
-          <p className="text-destructive text-xs">{errors.email.message}</p>
+          <p className="text-destructive text-xs">
+            {translateAuthError(errors.email.message, tr)}
+          </p>
         )}
       </div>
 
       {/* PASSWORD */}
       <div className="space-y-2">
-        <Label htmlFor="password">Mật khẩu</Label>
+        <Label htmlFor="password">{tr("Mật khẩu", "Password")}</Label>
         <div className="relative">
           <Input
             id="password"
@@ -311,17 +338,24 @@ export function RegisterForm() {
           </button>
         </div>
         {errors.password ? (
-          <p className="text-destructive text-xs">{errors.password.message}</p>
+          <p className="text-destructive text-xs">
+            {translateAuthError(errors.password.message, tr)}
+          </p>
         ) : (
           <p className="text-[11px] text-muted-foreground">
-            Tối thiểu 8 ký tự, gồm ít nhất 1 chữ hoa, 1 số và 1 ký tự đặc biệt
+            {tr(
+              "Tối thiểu 8 ký tự, gồm ít nhất 1 chữ hoa, 1 số và 1 ký tự đặc biệt",
+              "At least 8 characters, including 1 uppercase letter, 1 number, and 1 special character"
+            )}
           </p>
         )}
       </div>
 
       {/* CONFIRM PASSWORD */}
       <div className="space-y-2">
-        <Label htmlFor="confirmPassword">Xác nhận mật khẩu</Label>
+        <Label htmlFor="confirmPassword">
+          {tr("Xác nhận mật khẩu", "Confirm Password")}
+        </Label>
         <div className="relative">
           <Input
             id="confirmPassword"
@@ -342,7 +376,7 @@ export function RegisterForm() {
         </div>
         {errors.confirmPassword && (
           <p className="text-destructive text-xs">
-            {errors.confirmPassword.message}
+            {translateAuthError(errors.confirmPassword.message, tr)}
           </p>
         )}
       </div>
@@ -350,7 +384,12 @@ export function RegisterForm() {
       {/* OTP NOTICE */}
       <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
         <MailCheck className="size-4 text-primary shrink-0 mt-0.5" />
-        <span>Hệ thống sẽ gửi mã OTP xác thực về email sau khi bạn bấm đăng ký.</span>
+        <span>
+          {tr(
+            "Hệ thống sẽ gửi mã OTP xác thực về email sau khi bạn bấm đăng ký.",
+            "The system will send an OTP verification code to your email after you sign up."
+          )}
+        </span>
       </div>
 
       {/* SUBMIT BUTTON */}
@@ -362,10 +401,10 @@ export function RegisterForm() {
         {registerMutation.isPending || isSubmitting ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Đang đăng ký...
+            {tr("Đang đăng ký...", "Signing up...")}
           </>
         ) : (
-          "Đăng ký"
+          tr("Đăng ký", "Sign up")
         )}
       </Button>
 
@@ -375,13 +414,15 @@ export function RegisterForm() {
           onClick={handleSwitchToVerify}
           className="text-xs text-primary hover:underline font-medium"
         >
-          Nhập mã OTP đã nhận
+          {tr("Nhập mã OTP đã nhận", "Enter received OTP")}
         </button>
 
         <div className="text-sm">
-          <span className="text-muted-foreground">Đã có tài khoản? </span>
+          <span className="text-muted-foreground">
+            {tr("Đã có tài khoản? ", "Already have an account? ")}
+          </span>
           <Link to="/login" className="text-primary hover:underline font-medium">
-            Đăng nhập
+            {tr("Đăng nhập", "Sign in")}
           </Link>
         </div>
       </div>

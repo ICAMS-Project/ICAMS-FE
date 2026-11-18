@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Pencil, Check, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -30,12 +30,14 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState("");
 
-  useEffect(() => {
+  const [prevTranscript, setPrevTranscript] = useState(transcript);
+  if (transcript !== prevTranscript) {
+    setPrevTranscript(transcript);
     if (transcript) {
       setEditText(transcript.transcriptText || "");
       setIsEditing(false);
     }
-  }, [transcript]);
+  }
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
@@ -63,9 +65,10 @@ export function TranscriptDetailModal({ id, onClose }: TranscriptDetailModalProp
       });
       setIsEditing(false);
       toast.success(tr("Cập nhật nội dung transcript thành công!", "Transcript updated successfully!"));
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } } };
       toast.error(
-        err?.response?.data?.message || tr("Cập nhật transcript thất bại!", "Failed to update transcript!")
+        error?.response?.data?.message || tr("Cập nhật transcript thất bại!", "Failed to update transcript!")
       );
     }
   };

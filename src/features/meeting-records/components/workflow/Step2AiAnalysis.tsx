@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Sparkles,
+  Cpu,
   CheckCircle2,
   Loader2,
   ArrowRight,
@@ -37,7 +37,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   audioUploadId,
   onBackToStep1,
   isInitialComplete = false,
-  autoStart = true,
+  autoStart = false,
 }) => {
   const { tr } = useTranslation();
   const queryClient = useQueryClient();
@@ -46,7 +46,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   const [statusMessage, setStatusMessage] = useState(
     isInitialComplete
       ? "Phân tích AI hoàn tất 100%!"
-      : "Đang kết nối hệ thống AI để phân tích & nhận diện người nói..."
+      : "Chưa xử lý AI — sẵn sàng phân tích & nhận diện người nói"
   );
   const [isDone, setIsDone] = useState(isInitialComplete);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -364,18 +364,23 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   return (
     <div className="max-w-2xl mx-auto py-6 animate-in fade-in duration-200">
       <div className="bg-card border border-border/80 rounded-3xl p-6 sm:p-10 shadow-xs space-y-7">
-        {/* Sparkle Icon */}
+        {/* AI Icon */}
         <div className="size-16 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto shadow-2xs">
-          <Sparkles className="size-8" />
+          <Cpu className="size-8" />
         </div>
 
         {/* Title & Subtitle */}
         <div className="text-center space-y-1.5">
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-            {tr("Hệ Thống AI Đang Phân Tích Cuộc Họp", "AI System Is Analyzing the Meeting")}
+            {!hasStarted
+              ? tr("Chưa Xử Lý Phân Tích AI", "AI Analysis Not Started")
+              : tr("Hệ Thống AI Đang Phân Tích Cuộc Họp", "AI System Is Analyzing the Meeting")}
           </h2>
           <p className="text-xs text-muted-foreground font-mono">
-            {audioFileName} • {tr("Đang xử lý trên cụm máy chủ AI", "Processing on AI cluster")}
+            {audioFileName} •{" "}
+            {!hasStarted
+              ? tr("Bấm nút bên dưới để bắt đầu phân tích người nói", "Click below to start speaker analysis")
+              : tr("Đang xử lý trên cụm máy chủ AI", "Processing on AI cluster")}
           </p>
         </div>
 
@@ -648,7 +653,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               onClick={() => runAiAnalysis()}
               className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all"
             >
-              <Sparkles className="size-4" />
+              <Cpu className="size-4" />
               <span>{tr("Bắt đầu phân tích AI", "Start AI Analysis")}</span>
               <ArrowRight className="size-4" />
             </Button>

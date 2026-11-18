@@ -8,18 +8,20 @@ import {
   LogOut,
   Headphones,
   FileEdit,
+  Video,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLogoutMutation } from "@/features/auth/hooks/useAuthMutation";
 import { useTranslation } from "@/shared/i18n";
 
 export function Sidebar() {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const location = useLocation();
 
   const navigation = [
     { name: t("nav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
     { name: t("nav.workspaces"), href: "/workspaces", icon: FolderOpen },
+    { name: tr("Cuộc họp được mời", "Invited Meetings"), href: "/invited-meetings", icon: Video },
     { name: t("nav.revisions"), href: "/revisions", icon: FileEdit },
     { name: t("nav.voiceProfiles"), href: "/voice-samples", icon: Mic },
     { name: t("nav.history"), href: "/history", icon: History },
@@ -64,6 +66,7 @@ export function Sidebar() {
             <Link
               key={item.name}
               to={item.href}
+              data-tour-id={item.href}
               className={cn(
                 "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
                 active

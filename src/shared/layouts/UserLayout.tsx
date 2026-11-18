@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import Header from "./Header";
 import { Sidebar } from "./Sidebar";
@@ -6,12 +6,14 @@ import { useAuthStore } from "@/features/auth/store";
 import { useGetMeQuery } from "@/features/auth/hooks";
 import { isSystemAdmin } from "@/shared/utils/role";
 import { WorkspaceBackground } from "@/shared/components/common/WorkspaceBackground";
+import { CustomerOnboardingGuide } from "@/shared/components/common/CustomerOnboardingGuide";
 
 export function UserLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { access_token, role, user } = useAuthStore();
   const { data: meUser, isLoading } = useGetMeQuery();
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   const currentUser = meUser || user;
   const currentRole = currentUser?.role || role;
@@ -53,7 +55,7 @@ export function UserLayout() {
       </div>
       {/* Main Content Wrapper */}
       <div className="flex flex-1 flex-col w-full min-w-0 h-full overflow-hidden">
-        <Header />
+        <Header onOpenGuide={() => setIsGuideOpen(true)} />
         
         <main className="relative flex-1 w-full overflow-y-auto">
           <WorkspaceBackground />
@@ -62,6 +64,11 @@ export function UserLayout() {
           </div>
         </main>
       </div>
+
+      <CustomerOnboardingGuide
+        open={isGuideOpen}
+        onOpenChange={setIsGuideOpen}
+      />
     </div>
   );
 }

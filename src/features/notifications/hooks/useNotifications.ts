@@ -110,9 +110,10 @@ export function useMarkAllNotificationsRead() {
     onSuccess: () => {
       toast.success("Đã đánh dấu tất cả thông báo là đã đọc");
     },
-    onError: (err: any) => {
+    onError: (err: unknown) => {
+      const error = err as { response?: { data?: { message?: string } } };
       toast.error(
-        err?.response?.data?.message ||
+        error?.response?.data?.message ||
           "Không thể đánh dấu tất cả thông báo là đã đọc"
       );
     },
@@ -168,8 +169,9 @@ export function useDeleteNotification() {
     onSuccess: () => {
       toast.success("Đã xóa thông báo");
     },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.message || "Xóa thông báo thất bại");
+    onError: (err: unknown) => {
+      const error = err as { response?: { data?: { message?: string } } };
+      toast.error(error?.response?.data?.message || "Xóa thông báo thất bại");
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.NOTIFICATIONS });

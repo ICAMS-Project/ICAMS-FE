@@ -19,7 +19,7 @@ import {
   DialogDescription,
 } from "@/shared/components/ui/dialog";
 import { toast } from "sonner";
-import { isSystemAdmin } from "@/shared/utils/role";
+import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 import type { RoleDetailModalProps } from "../types";
 import { useTranslation } from "@/shared/i18n";
 
@@ -56,7 +56,7 @@ export function RoleDetailModal({
             </div>
             <div>
               <DialogTitle className="text-base font-bold text-foreground capitalize">
-                {role.name}
+                {getRoleDisplayName(role.name, isEnglish)}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 {tr("Chi tiết cấu hình và trạng thái của vai trò trong hệ thống", "Configuration details and status of the role in the system")}
@@ -75,7 +75,7 @@ export function RoleDetailModal({
                   {tr("Tên vai trò", "Role Name")}
                 </span>
                 <p className="text-sm font-bold text-foreground capitalize">
-                  {role.name}
+                  {getRoleDisplayName(role.name, isEnglish)}
                 </p>
               </div>
               <div className="flex flex-col items-end gap-1">
@@ -131,7 +131,7 @@ export function RoleDetailModal({
                 {tr("Phân loại vai trò:", "Role Category:")}
               </span>
               <span className="font-semibold text-foreground">
-                {isSystemAdminRole ? tr("Quản trị hệ thống (System Admin)", "System Administrator") : tr("Vai trò người dùng / Nghiệp vụ", "User / Business Role")}
+                {isSystemAdminRole ? tr("Quản trị viên", "Admin") : tr("Khách hàng", "Customer")}
               </span>
             </div>
 

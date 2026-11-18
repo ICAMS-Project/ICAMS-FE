@@ -79,12 +79,14 @@ export const API_ENDPOINTS = {
         UPDATE: (id: string | number) => `/meeting-records/${id}`,
         DELETE: (id: string | number) => `/meeting-records/${id}`,
         USERS: (id: string | number) => `/meeting-records/${id}/users`,
+        EMAILS: "/meeting-records/emails",
         ASSIGN_USER: (id: string | number) => `/meeting-records/${id}/users`,
         REMOVE_USER: (id: string | number, userId: string | number) => `/meeting-records/${id}/users/${userId}`,
     },
     WORKSPACES: {
         BASE: "/workspaces",
         MY_WORKSPACES: "/workspaces/my-workspaces",
+        SEARCH_TRANSCRIPTS: "/workspaces/transcripts/search",
         BY_ID: (id: string | number) => `/workspaces/${id}`,
         ASSIGN_USER: (id: string | number) => `/workspaces/${id}/users`,
         REMOVE_USER: (workspaceId: string | number, userId: string | number) => `/workspaces/${workspaceId}/users/${userId}`,
@@ -149,10 +151,17 @@ export const QUERY_KEYS = {
     MEETING_RECORDS: ["meeting-records"],
     MEETING_RECORD_DETAIL: (id: string | number) => ["meeting-record", id],
     MEETING_RECORD_USERS: (id: string | number) => ["meeting-record", id, "users"],
+    MEETING_RECORD_EMAILS: (meetingRecordId: string | number) => ["meeting-record", meetingRecordId, "emails"],
     WORKSPACE_MEETING_RECORDS: (workspaceId: string | number) => ["meeting-records", "workspace", workspaceId],
     WORKSPACES: ["workspaces"],
     MY_WORKSPACES: ["workspaces", "my"],
     WORKSPACE_DETAIL: (id: string | number) => ["workspace", id],
+    WORKSPACE_TRANSCRIPTS_SEARCH: (params: {
+        q: string;
+        date?: string;
+        startDate?: string;
+        endDate?: string;
+    }) => ["workspaces", "transcripts", "search", params],
     USERS: ["users"],
     USER_DETAIL: (id: string | number) => ["user", id],
     ROLES: ["roles"],

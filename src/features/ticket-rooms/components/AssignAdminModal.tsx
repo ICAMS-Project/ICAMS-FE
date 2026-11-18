@@ -48,8 +48,8 @@ export function AssignAdminModal({
 }: AssignAdminModalProps) {
   const { tr } = useTranslation();
   const currentUser = useAuthStore((state) => state.user);
-  const currentUserId =
-    currentUser?.id || useAuthStore((state) => state.userId) || "";
+  const storedUserId = useAuthStore((state) => state.userId);
+  const currentUserId = currentUser?.id || storedUserId || "";
 
   const [recipientMode, setRecipientMode] =
     useState<TicketRecipientMode>("system_admin");
@@ -75,49 +75,55 @@ export function AssignAdminModal({
     return userWorkspaces.length > 0 ? userWorkspaces : allWorkspaces;
   }, [myWorkspaces, allWorkspaces, currentUserId]);
 
-  useEffect(() => {
-    if (open) {
-      const existingMeta = getTicketRecipientMeta({
-        id: ticketRoomId,
-      } as any);
-      if (existingMeta) {
-        setRecipientMode(existingMeta.recipientMode);
-        if (existingMeta.recipientMode === "workspace") {
-          setSelectedWorkspaceId(existingMeta.workspaceId || "");
-          setSelectedMemberId(existingMeta.recipientId || "");
-        } else {
-          setSelectedAdminId(
-            existingMeta.recipientId || currentAdminId || ""
-          );
-        }
+  const [prevSyncKey, setPrevSyncKey] = useState("");
+  const syncKey = open ? `${ticketRoomId}|${currentAdminId || ""}` : "";
+  if (open && syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    const existingMeta = getTicketRecipientMeta({
+      id: ticketRoomId,
+    } as Parameters<typeof getTicketRecipientMeta>[0]);
+    if (existingMeta) {
+      setRecipientMode(existingMeta.recipientMode);
+      if (existingMeta.recipientMode === "workspace") {
+        setSelectedWorkspaceId(existingMeta.workspaceId || "");
+        setSelectedMemberId(existingMeta.recipientId || "");
       } else {
-        setSelectedAdminId(currentAdminId || "");
+        setSelectedAdminId(existingMeta.recipientId || currentAdminId || "");
       }
-
-      setIsLoadingUsers(true);
-      userService
-        .getAll()
-        .then((users) => {
-          setAllUsers(users || []);
-        })
-        .catch(() => {
-          setAllUsers([]);
-        })
-        .finally(() => {
-          setIsLoadingUsers(false);
-        });
+    } else {
+      setSelectedAdminId(currentAdminId || "");
     }
+    setIsLoadingUsers(true);
+  } else if (!open && prevSyncKey !== "") {
+    setPrevSyncKey("");
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    userService
+      .getAll()
+      .then((users) => {
+        if (active) setAllUsers(users || []);
+      })
+      .catch(() => {
+        if (active) setAllUsers([]);
+      })
+      .finally(() => {
+        if (active) setIsLoadingUsers(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [open, currentAdminId, ticketRoomId]);
 
-  useEffect(() => {
-    if (
-      recipientMode === "workspace" &&
-      !selectedWorkspaceId &&
-      workspaces.length > 0
-    ) {
-      setSelectedWorkspaceId(workspaces[0].id);
-    }
-  }, [recipientMode, selectedWorkspaceId, workspaces]);
+  if (
+    recipientMode === "workspace" &&
+    !selectedWorkspaceId &&
+    workspaces.length > 0
+  ) {
+    setSelectedWorkspaceId(workspaces[0].id);
+  }
 
   const systemAdmins = useMemo(() => {
     const admins = allUsers.filter((u) => isSystemAdmin(u.role));
@@ -147,8 +153,8 @@ export function AssignAdminModal({
           wu.workspaceRole === "Mana" ||
           wu.workspaceRole === "admin" ||
           wu.workspaceRole === "owner"
-            ? tr("Quản lí (Manager)", "Manager")
-            : tr("Thành viên (Member)", "Member");
+            ? tr("Quản lý", "Manager")
+            : tr("Thành viên", "Member");
         return {
           userId: wu.userId,
           fullName,
@@ -193,9 +199,9 @@ export function AssignAdminModal({
         recipientId: String(targetUserId),
         recipientName: admin
           ? admin.fullName || admin.email
-          : "System Admin",
+          : "Admin",
         recipientEmail: admin?.email,
-        recipientRole: "System Admin",
+        recipientRole: "Admin",
         updatedAt: new Date().toISOString(),
       });
     }
@@ -238,7 +244,7 @@ export function AssignAdminModal({
                 {tr("Chọn người nhận / phụ trách hội thoại", "Select Conversation Recipient / Assignee")}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                {tr("Chỉ định System Admin hỗ trợ sự cố hoặc chọn thành viên trong cùng Workspace để trao đổi.", "Assign a System Admin for incident support or select a member in the same Workspace to chat.")}
+                {tr("Chỉ định Quản trị viên hỗ trợ sự cố hoặc chọn thành viên trong cùng Workspace để trao đổi.", "Assign an Admin for incident support or select a member in the same Workspace to chat.")}
               </DialogDescription>
             </div>
           </div>
@@ -257,7 +263,7 @@ export function AssignAdminModal({
               }`}
             >
               <ShieldCheck className="size-4 shrink-0" />
-              <span>{tr("System Admin (Hỗ trợ)", "System Admin (Support)")}</span>
+              <span>{tr("Quản trị viên (Hỗ trợ)", "Admin (Support)")}</span>
             </button>
             <button
               type="button"
@@ -276,7 +282,7 @@ export function AssignAdminModal({
           {recipientMode === "system_admin" ? (
             <div className="space-y-1.5">
               <Label htmlFor="adminSelect" className="text-xs font-semibold">
-                {tr("Chọn Quản trị viên (System Admin)", "Select System Administrator")}
+                {tr("Chọn Quản trị viên", "Select Admin")}
               </Label>
               {isLoadingUsers ? (
                 <div className="text-xs text-muted-foreground py-2">
@@ -290,7 +296,7 @@ export function AssignAdminModal({
                   className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs font-medium shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   disabled={assignMutation.isPending}
                 >
-                  <option value="">{tr("-- Chọn System Admin --", "-- Select System Admin --")}</option>
+                  <option value="">{tr("-- Chọn Quản trị viên --", "-- Select Admin --")}</option>
                   {systemAdmins.map((admin) => (
                     <option key={admin.id} value={admin.id}>
                       {admin.fullName || admin.email} ({admin.email})

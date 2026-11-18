@@ -16,7 +16,7 @@ export const createTicketRoomSchema = z.object({
 export type CreateTicketRoomFormData = z.infer<typeof createTicketRoomSchema>;
 
 export const assignTicketRoomSchema = z.object({
-  adminId: z.string().min(1, "Vui lòng chọn System Admin để phân công xử lý"),
+  adminId: z.string().min(1, "Vui lòng chọn Admin để phân công xử lý"),
 });
 
 export type AssignTicketRoomFormData = z.infer<typeof assignTicketRoomSchema>;

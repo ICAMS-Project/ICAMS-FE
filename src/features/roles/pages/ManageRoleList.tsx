@@ -22,7 +22,7 @@ import { ErrorState } from "@/shared/components/common/ErrorState";
 import { EmptyState } from "@/shared/components/common/EmptyState";
 import { toast } from "sonner";
 import { useRoles, useToggleRoleStatus } from "../hooks";
-import { isSystemAdmin } from "@/shared/utils/role";
+import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 import {
   CreateRoleModal,
   EditRoleModal,
@@ -130,7 +130,7 @@ export default function ManageRoleList() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -150,7 +150,7 @@ export default function ManageRoleList() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {tr("Quản lý các vai trò phân quyền (System Admin, Customer, Manager...) trong toàn hệ thống.", "Manage authorization roles (System Admin, Customer, Manager...) across the system.")}
+                {tr("Quản lý các vai trò phân quyền (Quản trị viên, Khách hàng...) trong toàn hệ thống.", "Manage authorization roles (Admin, Customer...) across the system.")}
               </p>
             </div>
           </div>
@@ -229,7 +229,7 @@ export default function ManageRoleList() {
             <ShieldCheck className="size-4 text-primary" />
           </div>
           <p className="text-2xl font-bold text-primary">{systemRoles}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">System Admin</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">{tr("Quản trị viên", "Admin")}</p>
         </div>
       </div>
 
@@ -355,7 +355,7 @@ export default function ManageRoleList() {
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5 font-bold text-foreground capitalize group-hover/item:text-primary transition-colors">
-                              <span>{role.name}</span>
+                              <span>{getRoleDisplayName(role.name)}</span>
                               {isSystemAdminRole && (
                                 <span className="rounded bg-primary/10 px-1.5 py-0.2 text-[9px] font-bold text-primary border border-primary/20">
                                   {tr("Hệ thống", "System")}
@@ -396,7 +396,7 @@ export default function ManageRoleList() {
                         <div className="flex items-center gap-1.5">
                           <KeyRound className="size-3 text-muted-foreground" />
                           <span className="font-medium text-foreground">
-                            {isSystemAdminRole ? "System Admin" : "Custom Role"}
+                            {getRoleDisplayName(role.name)}
                           </span>
                         </div>
                       </td>

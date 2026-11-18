@@ -23,6 +23,7 @@ import { AddMeetingRecordUserModal } from "./AddMeetingRecordUserModal";
 import { QuickAudioPlayerModal } from "./QuickAudioPlayerModal";
 import { getMeetingAudioInfo } from "../utils/audio";
 import { useTranslation } from "@/shared/i18n";
+import { getMeetingRoleDisplayName, isSecretary } from "@/shared/utils/role";
 
 interface MeetingRecordTableProps {
   meetingRecords: MeetingRecord[];
@@ -105,8 +106,9 @@ function MeetingMembersCell({
           const userObj = u.user;
           const name =
             userObj?.fullName || userObj?.email || `${t("meetingTable.member")} ${idx + 1}`;
-          const role = u.meetingRole || "Participant";
-          const isSec = role.toLowerCase() === "secretary";
+          const rawRole = u.meetingRole || "Participant";
+          const role = getMeetingRoleDisplayName(rawRole);
+          const isSec = isSecretary(rawRole);
           const uObj = userObj as (typeof userObj & { profilePicture?: string; avatar?: string }) | undefined;
           const avatarUrl = uObj?.profilePicture || uObj?.avatar;
 

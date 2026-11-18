@@ -26,10 +26,20 @@ export const notificationService = {
       queryParams.isRead = params.isRead;
     }
 
-    const response: any = await apiClient.get<NotificationListResponse>(
+    const response = (await apiClient.get<NotificationListResponse>(
       API_ENDPOINTS.NOTIFICATIONS.BASE,
       { params: queryParams }
-    );
+    )) as unknown as
+      | AppNotification[]
+      | {
+          data?: AppNotification[];
+          notifications?: AppNotification[];
+          total?: number;
+          unreadCount?: number;
+          page?: number;
+          limit?: number;
+          totalPages?: number;
+        };
 
     // Xử lý chuẩn cấu trúc trả về từ BE (hoặc trường hợp trả mảng trực tiếp)
     if (Array.isArray(response)) {
@@ -83,9 +93,11 @@ export const notificationService = {
    * GET /notifications/unread-count - Lấy số lượng thông báo chưa đọc của người dùng hiện tại
    */
   async getUnreadCount(): Promise<UnreadCountResponse> {
-    const response: any = await apiClient.get<UnreadCountResponse>(
+    const response = (await apiClient.get<UnreadCountResponse>(
       API_ENDPOINTS.NOTIFICATIONS.UNREAD_COUNT
-    );
+    )) as unknown as
+      | number
+      | { unreadCount?: number; data?: { unreadCount?: number } };
 
     if (typeof response === "number") {
       return { unreadCount: response };
@@ -105,30 +117,33 @@ export const notificationService = {
    * PATCH /notifications/{id}/read - Đánh dấu 1 thông báo cụ thể là đã đọc
    */
   async markAsRead(id: string): Promise<AppNotification> {
-    const response: any = await apiClient.patch<AppNotification>(
+    const response = (await apiClient.patch<AppNotification>(
       API_ENDPOINTS.NOTIFICATIONS.MARK_READ(id)
-    );
-    return (response?.data || response?.notification || response) as AppNotification;
+    )) as unknown as { data?: AppNotification; notification?: AppNotification } | AppNotification;
+    const resObj = response as { data?: AppNotification; notification?: AppNotification };
+    return (resObj?.data || resObj?.notification || response) as AppNotification;
   },
 
   /**
    * PATCH /notifications/read-all - Đánh dấu TẤT CẢ thông báo của người dùng là đã đọc
    */
   async markAllAsRead(): Promise<MarkAllReadResponse> {
-    const response: any = await apiClient.patch<MarkAllReadResponse>(
+    const response = (await apiClient.patch<MarkAllReadResponse>(
       API_ENDPOINTS.NOTIFICATIONS.MARK_ALL_READ
-    );
-    return (response?.data || response || { success: true }) as MarkAllReadResponse;
+    )) as unknown as { data?: MarkAllReadResponse } | MarkAllReadResponse;
+    const resObj = response as { data?: MarkAllReadResponse };
+    return (resObj?.data || response || { success: true }) as MarkAllReadResponse;
   },
 
   /**
    * DELETE /notifications/{id} - Xóa 1 thông báo theo ID
    */
   async delete(id: string): Promise<DeleteNotificationResponse> {
-    const response: any = await apiClient.delete<DeleteNotificationResponse>(
+    const response = (await apiClient.delete<DeleteNotificationResponse>(
       API_ENDPOINTS.NOTIFICATIONS.DELETE(id)
-    );
-    return (response?.data || response || { success: true }) as DeleteNotificationResponse;
+    )) as unknown as { data?: DeleteNotificationResponse } | DeleteNotificationResponse;
+    const resObj = response as { data?: DeleteNotificationResponse };
+    return (resObj?.data || response || { success: true }) as DeleteNotificationResponse;
   },
 };
 

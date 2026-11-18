@@ -9,7 +9,7 @@ import {
   DialogFooter,
 } from "@/shared/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { isSystemAdmin } from "@/shared/utils/role";
+import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 import type { ToggleRoleStatusModalProps } from "../types";
 import { useTranslation } from "@/shared/i18n";
 
@@ -56,7 +56,7 @@ export function ToggleRoleStatusModal({
                 <>
                   {tr("Bạn có chắc chắn muốn vô hiệu hóa vai trò", "Are you sure you want to disable role")}{" "}
                   <strong className="text-foreground uppercase tracking-wide">
-                    {role.name}
+                    {getRoleDisplayName(role.name)}
                   </strong>
                   ?
                   <br />
@@ -69,7 +69,7 @@ export function ToggleRoleStatusModal({
                 <>
                   {tr("Bạn có chắc chắn muốn kích hoạt lại vai trò", "Are you sure you want to reactivate role")}{" "}
                   <strong className="text-foreground uppercase tracking-wide">
-                    {role.name}
+                    {getRoleDisplayName(role.name)}
                   </strong>
                   ?
                   <br />
@@ -89,8 +89,8 @@ export function ToggleRoleStatusModal({
             <p className="text-[11px] text-destructive leading-relaxed">
               <strong>{tr("Cảnh báo quan trọng:", "Important Warning:")}</strong>{" "}
               {tr(
-                "Đây là vai trò Quản trị viên cấp cao nhất (System Admin). Vô hiệu hóa vai trò này có thể làm ảnh hưởng đến quyền quản trị hệ thống!",
-                "This is the highest System Administrator role. Disabling this role may affect system administration access!"
+                "Đây là vai trò Quản trị viên cấp cao nhất (Admin). Vô hiệu hóa vai trò này có thể làm ảnh hưởng đến quyền quản trị hệ thống!",
+                "This is the highest Admin role. Disabling this role may affect system administration access!"
               )}
             </p>
           </div>

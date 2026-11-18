@@ -24,7 +24,7 @@ export default function ManageVoiceSampleUpload() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8">
+    <div className="w-full p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <Button
           variant="ghost"

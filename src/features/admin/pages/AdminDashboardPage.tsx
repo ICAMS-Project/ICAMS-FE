@@ -262,20 +262,20 @@ export default function AdminDashboardPage() {
     {
       name: "RBAC & Phân quyền Hệ thống",
       status: "Operational",
-      detail: `${adminUsersCount} System Admin • ${customerUsersCount} ${tr("Thành viên / Khách hàng", "Members / Customers")}`,
+      detail: `${adminUsersCount} ${tr("Quản trị viên", "Admin")} • ${customerUsersCount} ${tr("Khách hàng", "Customer")}`,
       icon: ShieldCheck,
     },
   ];
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto animate-in fade-in duration-300">
+    <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6 animate-in fade-in duration-300">
       {/* Welcome Banner */}
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 sm:p-8 text-card-foreground shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary border border-primary/20">
               <ShieldCheck className="size-3.5" />
-              {tr("Bảng điều khiển Quản trị viên Hệ thống", "System Administrator Dashboard")}
+              {tr("Bảng điều khiển Quản trị viên", "Admin Dashboard")}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {tr("Xin chào", "Welcome")}, {currentUser?.fullName || tr("Quản trị viên", "Administrator")}!

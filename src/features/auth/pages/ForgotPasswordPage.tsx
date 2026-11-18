@@ -1,8 +1,11 @@
 import { Mic, ShieldCheck } from "lucide-react";
 import { AuthVisualCard } from "../components/AuthVisualCard";
 import { ForgotPasswordForm } from "../components/ForgotPasswordForm";
+import { useTranslation } from "@/shared/i18n";
 
 export default function ForgotPasswordPage() {
+  const { tr } = useTranslation();
+
   return (
     <div
       className="
@@ -98,7 +101,7 @@ export default function ForgotPasswordPage() {
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                 <ShieldCheck className="size-3.5" />
-                Khôi phục tài khoản
+                {tr("Khôi phục tài khoản", "Account Recovery")}
               </div>
               <h1
                 className="
@@ -111,11 +114,14 @@ export default function ForgotPasswordPage() {
                   sm:text-3xl
                 "
               >
-                Khôi phục quyền truy cập vào{" "}
+                {tr("Khôi phục quyền truy cập vào", "Restore access to")}{" "}
                 <span className="text-primary">ICAMS</span>
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Chúng tôi sẽ gửi mã OTP bảo mật đến email của bạn để xác thực và tiến hành tạo mật khẩu mới an toàn.
+                {tr(
+                  "Chúng tôi sẽ gửi mã OTP bảo mật đến email của bạn để xác thực và tiến hành tạo mật khẩu mới an toàn.",
+                  "We will send a secure OTP code to your email to verify and safely create a new password."
+                )}
               </p>
             </div>
           </div>
@@ -142,10 +148,13 @@ export default function ForgotPasswordPage() {
           <div className="mx-auto w-full max-w-[360px]">
             <div className="mb-6">
               <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-                Quên mật khẩu?
+                {tr("Quên mật khẩu?", "Forgot password?")}
               </h2>
               <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground">
-                Nhập email của bạn để nhận mã OTP xác thực và đặt lại mật khẩu mới.
+                {tr(
+                  "Nhập email của bạn để nhận mã OTP xác thực và đặt lại mật khẩu mới.",
+                  "Enter your email to receive an OTP verification code and reset your password."
+                )}
               </p>
             </div>
 

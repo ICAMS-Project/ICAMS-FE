@@ -12,31 +12,30 @@ import {
   Avatar,
   AvatarFallback,
 } from "@/shared/components/ui/avatar";
-
-/* =========================================================
-   DATA
-========================================================= */
-
-const recentMeetings = [
-  {
-    title: "Sprint Planning",
-    date: "18/09/2026",
-    duration: "42 phút",
-    status: "Đã có biên bản",
-  },
-  {
-    title: "Project Review",
-    date: "16/09/2026",
-    duration: "1 giờ 12 phút",
-    status: "Đã hoàn thành",
-  },
-];
+import { useTranslation } from "@/shared/i18n";
 
 /* =========================================================
    COMPONENT
 ========================================================= */
 
 export function AuthVisualCard() {
+  const { tr } = useTranslation();
+
+  const recentMeetings = [
+    {
+      title: "Sprint Planning",
+      date: "18/09/2026",
+      duration: tr("42 phút", "42 mins"),
+      status: tr("Đã có biên bản", "Minutes ready"),
+    },
+    {
+      title: "Project Review",
+      date: "16/09/2026",
+      duration: tr("1 giờ 12 phút", "1 hr 12 mins"),
+      status: tr("Đã hoàn thành", "Completed"),
+    },
+  ];
+
   return (
     <div
       className="
@@ -178,7 +177,7 @@ export function AuthVisualCard() {
                   text-foreground
                 "
               >
-                Không gian làm việc
+                {tr("Không gian làm việc", "Workspace")}
               </p>
 
               <p
@@ -187,7 +186,7 @@ export function AuthVisualCard() {
                   text-muted-foreground
                 "
               >
-                Cuộc họp của bạn
+                {tr("Cuộc họp của bạn", "Your meetings")}
               </p>
             </div>
           </div>
@@ -224,7 +223,7 @@ export function AuthVisualCard() {
               "
             />
 
-            Workspace
+            {tr("Không gian", "Workspace")}
           </Badge>
         </div>
 
@@ -264,7 +263,7 @@ export function AuthVisualCard() {
                   text-muted-foreground
                 "
               >
-                Cuộc họp tiếp theo
+                {tr("Cuộc họp tiếp theo", "Upcoming Meeting")}
               </p>
 
               <span
@@ -273,7 +272,7 @@ export function AuthVisualCard() {
                   text-muted-foreground
                 "
               >
-                Hôm nay
+                {tr("Hôm nay", "Today")}
               </span>
             </div>
 
@@ -404,7 +403,7 @@ export function AuthVisualCard() {
                     "
                   />
 
-                  Sắp diễn ra
+                  {tr("Sắp diễn ra", "Upcoming")}
                 </Badge>
               </div>
 
@@ -469,7 +468,7 @@ export function AuthVisualCard() {
                 >
                   <Users className="size-3" />
 
-                  <span>5 thành viên</span>
+                  <span>{tr("5 thành viên", "5 members")}</span>
                 </div>
               </div>
             </div>
@@ -499,7 +498,7 @@ export function AuthVisualCard() {
                   text-muted-foreground
                 "
               >
-                Gần đây
+                {tr("Gần đây", "Recent")}
               </p>
 
               <span
@@ -515,7 +514,7 @@ export function AuthVisualCard() {
                   group-hover:translate-x-1
                 "
               >
-                Xem tất cả
+                {tr("Xem tất cả", "View all")}
               </span>
             </div>
 
@@ -789,7 +788,7 @@ export function AuthVisualCard() {
                 group-hover:text-foreground
               "
             >
-              Cùng nhau làm việc hiệu quả hơn
+              {tr("Cùng nhau làm việc hiệu quả hơn", "Work better together")}
             </p>
           </div>
         </div>

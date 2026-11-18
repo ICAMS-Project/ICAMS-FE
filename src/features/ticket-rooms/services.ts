@@ -15,32 +15,47 @@ import type {
 export const ticketRoomService = {
   // GET /ticket-rooms - Lấy danh sách các phòng hỗ trợ (System Admin: xem tất cả, Customer: xem của bản thân; hỗ trợ lọc theo status)
   async getAll(status?: TicketRoomStatus | string): Promise<TicketRoomListResponse> {
-    const response: any = await apiClient.get<TicketRoomListResponse>(
+    const response = (await apiClient.get<TicketRoomListResponse>(
       API_ENDPOINTS.TICKET_ROOMS.BASE,
       {
         params: status ? { status } : undefined,
       }
-    );
+    )) as unknown as
+      | TicketRoom[]
+      | {
+          ticketRooms?: unknown[];
+          rooms?: unknown[];
+          tickets?: unknown[];
+          data?: unknown[];
+        };
+    const resObj = response as {
+      ticketRooms?: unknown[];
+      rooms?: unknown[];
+      tickets?: unknown[];
+      data?: unknown[];
+    };
     const list = Array.isArray(response)
       ? response
-      : response?.ticketRooms || response?.rooms || response?.tickets || response?.data || [];
-    return (list as any[]).map((item) => item?.ticketRoom || item?.room || item);
+      : resObj?.ticketRooms || resObj?.rooms || resObj?.tickets || resObj?.data || [];
+    return (list as Array<{ ticketRoom?: TicketRoom; room?: TicketRoom } & TicketRoom>).map(
+      (item) => item?.ticketRoom || item?.room || item
+    );
   },
 
   // GET /ticket-rooms/{id} - Lấy thông tin chi tiết một phòng hỗ trợ
   async getById(id: string): Promise<TicketRoom> {
-    const response: any = await apiClient.get<TicketRoom>(
+    const response = (await apiClient.get<TicketRoom>(
       API_ENDPOINTS.TICKET_ROOMS.BY_ID(id)
-    );
+    )) as unknown as { ticketRoom?: TicketRoom; room?: TicketRoom; ticket?: TicketRoom };
     return (response?.ticketRoom || response?.room || response?.ticket || response) as TicketRoom;
   },
 
   // POST /ticket-rooms - Mở một phòng yêu cầu hỗ trợ mới (Ticket Room)
   async create(data: CreateTicketRoomDto): Promise<TicketRoom> {
-    const response: any = await apiClient.post<TicketRoom>(
+    const response = (await apiClient.post<TicketRoom>(
       API_ENDPOINTS.TICKET_ROOMS.BASE,
       data
-    );
+    )) as unknown as { ticketRoom?: TicketRoom; room?: TicketRoom; ticket?: TicketRoom };
     return (response?.ticketRoom || response?.room || response?.ticket || response) as TicketRoom;
   },
 
@@ -49,10 +64,10 @@ export const ticketRoomService = {
     id: string,
     data: AssignTicketRoomDto
   ): Promise<TicketRoom> {
-    const response: any = await apiClient.patch<TicketRoom>(
+    const response = (await apiClient.patch<TicketRoom>(
       API_ENDPOINTS.TICKET_ROOMS.ASSIGN(id),
       data
-    );
+    )) as unknown as { ticketRoom?: TicketRoom; room?: TicketRoom; ticket?: TicketRoom };
     return (response?.ticketRoom || response?.room || response?.ticket || response) as TicketRoom;
   },
 
@@ -61,10 +76,10 @@ export const ticketRoomService = {
     id: string,
     data: UpdateTicketRoomStatusDto
   ): Promise<TicketRoom> {
-    const response: any = await apiClient.patch<TicketRoom>(
+    const response = (await apiClient.patch<TicketRoom>(
       API_ENDPOINTS.TICKET_ROOMS.STATUS(id),
       data
-    );
+    )) as unknown as { ticketRoom?: TicketRoom; room?: TicketRoom; ticket?: TicketRoom };
     return (response?.ticketRoom || response?.room || response?.ticket || response) as TicketRoom;
   },
 
@@ -83,7 +98,9 @@ export const ticketRoomService = {
           limit: params?.limit ?? 50,
         },
       }
-    )) as any;
+    )) as unknown as
+      | TicketMessage[]
+      | { messages?: TicketMessage[]; history_chat?: TicketMessage[]; data?: TicketMessage[] };
     if (Array.isArray(response)) {
       return response;
     }

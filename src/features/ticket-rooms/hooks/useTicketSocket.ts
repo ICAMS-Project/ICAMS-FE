@@ -24,10 +24,13 @@ export function useTicketSocket() {
   const [isConnected, setIsConnected] = useState(false);
   const isAdmin = isSystemAdmin(user?.role || role);
 
+  if (!access_token && isConnected) {
+    setIsConnected(false);
+  }
+
   useEffect(() => {
     if (!access_token) {
       disconnectTicketSocket();
-      setIsConnected(false);
       return;
     }
 
@@ -42,7 +45,7 @@ export function useTicketSocket() {
     };
 
     // 1. Khi server xác thực JWT thành công (FE_CHAT_NOTIFICATION_GUIDE.md Section 3)
-    const handleConnected = (_data: { message?: string; userId?: string; role?: string }) => {
+    const handleConnected = () => {
       setIsConnected(true);
     };
 
@@ -53,9 +56,10 @@ export function useTicketSocket() {
     };
 
     // 3. (Kênh System Admin) Khi có ticket room mới (Section 4.2 ⑥)
-    const handleNewTicketRoom = (data: any) => {
+    const handleNewTicketRoom = (data: unknown) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
-      const room: TicketRoom | undefined = data?.ticketRoom || (data?.id ? data : undefined);
+      const dataObj = data as { ticketRoom?: TicketRoom; id?: string } | null | undefined;
+      const room: TicketRoom | undefined = dataObj?.ticketRoom || (dataObj?.id ? (data as TicketRoom) : undefined);
       if (isAdmin && room) {
         toast.info(`Yêu cầu hỗ trợ mới: "${room.title || "Ticket mới"}"`, {
           description: "Khách hàng vừa mở một phòng yêu cầu hỗ trợ mới.",
@@ -113,7 +117,7 @@ export function useTicketSocket() {
     socket.on("new_notification", handleNewNotification);
 
     if (socket.connected) {
-      setIsConnected(true);
+      queueMicrotask(() => setIsConnected(true));
     }
 
     return () => {

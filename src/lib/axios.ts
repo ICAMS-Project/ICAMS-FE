@@ -59,7 +59,7 @@ apiClient.interceptors.response.use(
         response.data.data !== null
       ) {
         try {
-          (response.data.data as any).meta = response.data.meta;
+          (response.data.data as { meta?: unknown }).meta = response.data.meta;
         } catch {
           // ignore
         }
@@ -139,7 +139,10 @@ apiClient.interceptors.response.use(
       "Đã có lỗi xảy ra, vui lòng thử lại"; //?? la chap nhan cho rong, rong thi chay qua cai sau
     const isLogoutEndpoint = originalRequest.url?.includes("/auth/logout");
     const isAuthEndpoint = originalRequest.url?.includes("/auth");
-    if (!isLogoutEndpoint && !isAuthEndpoint) {
+    const isMissingDefaultVoiceProfile =
+      originalRequest.url?.includes("/profiles/my-default") &&
+      error.response?.status === 404;
+    if (!isLogoutEndpoint && !isAuthEndpoint && !isMissingDefaultVoiceProfile) {
       toast.error(message, { id: message });
     }
     return Promise.reject(error);

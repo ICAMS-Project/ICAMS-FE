@@ -42,15 +42,15 @@ export default function TicketRoomsPage() {
   }, [rooms, selectedRoomId]);
 
   const handleSelectRoom = useCallback((room: TicketRoom) => {
-    const normalized = (room as any)?.ticketRoom || room;
+    const normalized = (room as unknown as { ticketRoom?: TicketRoom })?.ticketRoom || room;
     if (normalized?.id) {
       setSelectedRoomId(normalized.id);
     }
     setShowMobileChat(true);
   }, []);
 
-  const handleCreatedRoom = useCallback((room: any) => {
-    const normalized = (room as any)?.ticketRoom || room;
+  const handleCreatedRoom = useCallback((room: TicketRoom | { ticketRoom?: TicketRoom }) => {
+    const normalized = (room as { ticketRoom?: TicketRoom })?.ticketRoom || (room as TicketRoom);
     if (normalized?.id) {
       setSelectedRoomId(normalized.id);
     }

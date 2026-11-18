@@ -130,8 +130,13 @@ export function TicketRoomList({
           </div>
         ) : (
           filteredRooms.map((room, index) => {
-            const targetRoom = (room as any)?.ticketRoom || (room as any)?.room || room;
-            const roomId = targetRoom?.id || (targetRoom as any)?._id || String(index);
+            const roomWrapper = room as unknown as {
+              ticketRoom?: typeof room & { _id?: string };
+              room?: typeof room & { _id?: string };
+              _id?: string;
+            };
+            const targetRoom = roomWrapper?.ticketRoom || roomWrapper?.room || room;
+            const roomId = targetRoom?.id || (targetRoom as { _id?: string })?._id || String(index);
             const isSelected = selectedRoomId === roomId;
             const formattedDate = targetRoom?.createdAt && !isNaN(new Date(targetRoom.createdAt).getTime())
               ? new Date(targetRoom.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN", {
@@ -204,9 +209,9 @@ export function TicketRoomList({
                         <span className="inline-flex items-center gap-1 font-semibold text-primary truncate max-w-[150px]">
                           <ShieldCheck className="size-3 shrink-0" />
                           <span className="truncate">
-                            {(room.assignedAdmin as any)?.fullName ||
+                            {(room.assignedAdmin as { fullName?: string } | undefined)?.fullName ||
                               meta?.recipientName ||
-                              "System Admin"}
+                              tr("Quản trị viên", "Admin")}
                           </span>
                         </span>
                       );
@@ -214,7 +219,7 @@ export function TicketRoomList({
                     return (
                       <span className="inline-flex items-center gap-1 text-primary/80 font-medium">
                         <ShieldCheck className="size-3 shrink-0" />
-                        <span>System Admin</span>
+                        <span>{tr("Quản trị viên", "Admin")}</span>
                       </span>
                     );
                   })()}

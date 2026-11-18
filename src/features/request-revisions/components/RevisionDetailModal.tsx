@@ -14,6 +14,7 @@ import {
   XCircle,
   Loader2,
   Zap,
+  Mail,
 } from "lucide-react";
 import {
   Dialog,
@@ -28,6 +29,7 @@ import {
   useUpdateRequestRevision,
   useDeleteRequestRevision,
 } from "../hooks";
+import { useAuthStore } from "@/features/auth/store";
 import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision, RequestRevisionStatus } from "../types";
 
@@ -37,6 +39,9 @@ export interface RevisionDetailModalProps {
   onOpenChange: (open: boolean) => void;
   onEditClick?: (revision: RequestRevision) => void;
   onApproved?: () => void;
+  readOnly?: boolean;
+  onAdminDecision?: (status: "approved" | "rejected") => void;
+  adminPendingStatus?: "approved" | "rejected" | null;
 }
 
 export function RevisionDetailModal({
@@ -45,8 +50,13 @@ export function RevisionDetailModal({
   onOpenChange,
   onEditClick,
   onApproved,
+  readOnly = false,
+  onAdminDecision,
+  adminPendingStatus = null,
 }: RevisionDetailModalProps) {
   const { tr, isEnglish } = useTranslation();
+  const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
+  const currentUserEmail = useAuthStore((s) => s.user?.email);
   const [copied, setCopied] = useState(false);
   const [pendingActionStatus, setPendingActionStatus] = useState<RequestRevisionStatus | null>(null);
 
@@ -59,8 +69,38 @@ export function RevisionDetailModal({
 
   if (!revision) return null;
 
-  const isCompletedStatus = revision.status === "yes" || revision.status === "completed";
-  const isRejectedStatus = revision.status === "no" || revision.status === "rejected";
+  const normStatus = (revision.status || "").toLowerCase();
+  const isCompletedStatus =
+    normStatus === "yes" || normStatus === "completed" || normStatus === "approved";
+  const isRejectedStatus = normStatus === "no" || normStatus === "rejected";
+  const isFinalStatus = isCompletedStatus || isRejectedStatus;
+  const senderId = String(
+    revision.senderId ||
+      revision.secretaryId ||
+      revision.sender?.id ||
+      revision.secretary?.id ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+  const senderEmail = String(
+    revision.sender?.email || revision.secretary?.email || ""
+  )
+    .trim()
+    .toLowerCase();
+  const isCurrentUserSender =
+    Boolean(
+      currentUserId &&
+        senderId &&
+        String(currentUserId).trim().toLowerCase() === senderId
+    ) ||
+    Boolean(
+      currentUserEmail &&
+        senderEmail &&
+        String(currentUserEmail).trim().toLowerCase() === senderEmail
+    );
+  const hideActions = readOnly || isFinalStatus;
+  const hideStatusActions = hideActions || isCurrentUserSender;
 
   const handleCopyId = () => {
     if (revision.id) {
@@ -99,8 +139,8 @@ export function RevisionDetailModal({
   };
 
   const meeting = revision.meetingRecord;
-  const manager = revision.manager;
-  const secretary = revision.secretary;
+  const manager = revision.reviewer || revision.manager;
+  const secretary = revision.sender || revision.secretary;
 
   const createdAtStr = revision.createdAt
     ? new Date(revision.createdAt).toLocaleString(isEnglish ? "en-GB" : "vi-VN")
@@ -165,20 +205,24 @@ export function RevisionDetailModal({
             <div className="p-3 rounded-xl bg-background border border-border space-y-1">
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <User className="size-3 text-blue-500" />
-                <span>{tr("Thư ký gửi yêu cầu (Secretary)", "Submitted by (Secretary)")}</span>
+                <span>{tr("Thư ký gửi yêu cầu", "Submitted by (Secretary)")}</span>
               </span>
               <p className="font-semibold text-foreground truncate">
-                {(secretary as any)?.fullName || (secretary as any)?.email || tr("Thư ký", "Secretary")}
+                {(secretary as { fullName?: string; email?: string } | undefined)?.fullName ||
+                  (secretary as { fullName?: string; email?: string } | undefined)?.email ||
+                  tr("Thư ký", "Secretary")}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-background border border-border space-y-1">
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <Shield className="size-3 text-amber-500" />
-                <span>{tr("Quản lý phê duyệt (Manager)", "Reviewed by (Manager)")}</span>
+                <span>{tr("Chủ trì phê duyệt", "Approved by (Host)")}</span>
               </span>
               <p className="font-semibold text-foreground truncate">
-                {(manager as any)?.fullName || (manager as any)?.email || tr("Quản lý", "Manager")}
+                {(manager as { fullName?: string; email?: string } | undefined)?.fullName ||
+                  (manager as { fullName?: string; email?: string } | undefined)?.email ||
+                  tr("Chủ trì", "Host")}
               </p>
             </div>
           </div>
@@ -189,13 +233,37 @@ export function RevisionDetailModal({
               {tr("Chỉ dẫn nội dung cần chỉnh sửa:", "Revision Instructions:")}
             </span>
             <div className="p-3.5 rounded-xl bg-muted/30 border border-border text-foreground leading-relaxed whitespace-pre-wrap">
-              {revision.content || (
+              {(revision.content || "")
+                .replace(/<!--ADD_MEMBER_METADATA:[\s\S]*?-->/g, "")
+                .trim() || (
                 <span className="italic text-muted-foreground">
                   {tr("(Không có nội dung đính kèm)", "(No content attached)")}
                 </span>
               )}
             </div>
           </div>
+
+          {/* Recipient Emails */}
+          {Array.isArray(revision.emails) && revision.emails.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <Mail className="size-3.5 text-primary" />
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                  {tr("Email nhận biên bản", "Recipient Emails")} ({revision.emails.length})
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-muted/30 border border-border flex flex-wrap gap-1.5">
+                {revision.emails.map((email) => (
+                  <span
+                    key={email}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-background border border-border/80 text-[11px] font-medium text-foreground"
+                  >
+                    {email}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Timestamps */}
           {(createdAtStr || updatedAtStr) && (
@@ -211,52 +279,54 @@ export function RevisionDetailModal({
           )}
 
           {/* Quick Status Workflow Action Buttons */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-primary/5 via-muted/50 to-muted/30 border border-primary/20 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Zap className="size-3.5" />
+          {!hideStatusActions && (
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-primary/5 via-muted/50 to-muted/30 border border-primary/20 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Zap className="size-3.5" />
+                </div>
+                <span className="text-xs font-bold text-foreground">
+                  {tr("Đổi nhanh tiến độ:", "Quick status update:")}
+                </span>
               </div>
-              <span className="text-xs font-bold text-foreground">
-                {tr("Đổi nhanh tiến độ:", "Quick status update:")}
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => !isCompletedStatus && handleQuickStatusChange("yes")}
+                  disabled={updateMutation.isPending}
+                  className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
+                    isCompletedStatus
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/30 cursor-default"
+                      : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-md hover:shadow-emerald-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
+                  }`}
+                >
+                  {updateMutation.isPending && pendingActionStatus === "yes" ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="size-3.5" />
+                  )}
+                  <span>{tr("Hoàn thành", "Complete")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => !isRejectedStatus && handleQuickStatusChange("no")}
+                  disabled={updateMutation.isPending}
+                  className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
+                    isRejectedStatus
+                      ? "bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-600/25 ring-2 ring-rose-500/30 cursor-default"
+                      : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-600 hover:text-white hover:border-rose-600 hover:shadow-md hover:shadow-rose-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
+                  }`}
+                >
+                  {updateMutation.isPending && pendingActionStatus === "no" ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <XCircle className="size-3.5" />
+                  )}
+                  <span>{tr("Từ chối", "Reject")}</span>
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => !isCompletedStatus && handleQuickStatusChange("yes")}
-                disabled={updateMutation.isPending}
-                className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
-                  isCompletedStatus
-                    ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/30 cursor-default"
-                    : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-md hover:shadow-emerald-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
-                }`}
-              >
-                {updateMutation.isPending && pendingActionStatus === "yes" ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="size-3.5" />
-                )}
-                <span>{tr("Hoàn thành", "Complete")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => !isRejectedStatus && handleQuickStatusChange("no")}
-                disabled={updateMutation.isPending}
-                className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
-                  isRejectedStatus
-                    ? "bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-600/25 ring-2 ring-rose-500/30 cursor-default"
-                    : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-600 hover:text-white hover:border-rose-600 hover:shadow-md hover:shadow-rose-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
-                }`}
-              >
-                {updateMutation.isPending && pendingActionStatus === "no" ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <XCircle className="size-3.5" />
-                )}
-                <span>{tr("Từ chối", "Reject")}</span>
-              </button>
-            </div>
-          </div>
+          )}
 
           {revision.status === "yes" && (
             <div className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs animate-in fade-in">
@@ -271,33 +341,76 @@ export function RevisionDetailModal({
           )}
         </div>
 
-        <DialogFooter className="flex items-center justify-between gap-2 pt-2 sm:justify-between">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
-            className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/80 hover:bg-rose-600 hover:text-white hover:border-rose-600 hover:shadow-md hover:shadow-rose-600/20 active:scale-95 transition-all gap-1.5 cursor-pointer"
-          >
-            <Trash2 className="size-3.5" />
-            <span>{tr("Xóa", "Delete")}</span>
-          </Button>
-
-          <div className="flex items-center gap-2">
+        <DialogFooter
+          className={`flex items-center gap-2 pt-2 ${
+            hideActions && !(onAdminDecision && !isFinalStatus)
+              ? "justify-end sm:justify-end"
+              : "justify-between sm:justify-between"
+          }`}
+        >
+          {!hideActions ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => {
-                onOpenChange(false);
-                onEditClick?.(revision);
-              }}
-              className="h-8 text-xs gap-1.5"
+              onClick={handleDelete}
+              disabled={deleteMutation.isPending}
+              className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/80 hover:bg-rose-600 hover:text-white hover:border-rose-600 hover:shadow-md hover:shadow-rose-600/20 active:scale-95 transition-all gap-1.5 cursor-pointer"
             >
-              <Edit className="size-3.5" />
-              <span>{tr("Sửa", "Edit")}</span>
+              <Trash2 className="size-3.5" />
+              <span>{tr("Xóa", "Delete")}</span>
             </Button>
+          ) : onAdminDecision && !isFinalStatus ? (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={Boolean(adminPendingStatus)}
+                onClick={() => onAdminDecision("approved")}
+                className="h-8.5 px-3.5 rounded-xl text-xs font-semibold text-emerald-600 border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed gap-1.5"
+              >
+                {adminPendingStatus === "approved" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="size-3.5" />
+                )}
+                <span>{tr("Phê duyệt", "Approve")}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={Boolean(adminPendingStatus)}
+                onClick={() => onAdminDecision("rejected")}
+                className="h-8.5 px-3.5 rounded-xl text-xs font-semibold text-rose-600 border-rose-500/30 bg-rose-500/10 hover:bg-rose-500 hover:text-white cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed gap-1.5"
+              >
+                {adminPendingStatus === "rejected" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <XCircle className="size-3.5" />
+                )}
+                <span>{tr("Từ chối", "Reject")}</span>
+              </Button>
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2">
+            {!hideActions && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onOpenChange(false);
+                  onEditClick?.(revision);
+                }}
+                className="h-8 text-xs gap-1.5"
+              >
+                <Edit className="size-3.5" />
+                <span>{tr("Sửa", "Edit")}</span>
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"

@@ -35,7 +35,10 @@ export interface RequestRevision {
   meetingRecordId: string;
   managerId: string;
   secretaryId: string;
+  senderId?: string;
+  reviewerId?: string;
   status: RequestRevisionStatus;
+  emails?: string[] | null;
   createdAt?: string;
   updatedAt?: string;
 
@@ -43,13 +46,28 @@ export interface RequestRevision {
   meetingRecord?: RequestRevisionMeeting | MeetingRecord;
   manager?: RequestRevisionUser | CurrentUser | User;
   secretary?: RequestRevisionUser | CurrentUser | User;
+  sender?: RequestRevisionUser | CurrentUser | User;
+  reviewer?: RequestRevisionUser | CurrentUser | User;
 }
 
-export type RequestRevisionListResponse = RequestRevision[];
+export interface RequestRevisionPaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export type RequestRevisionListResponse = RequestRevision[] & {
+  meta?: RequestRevisionPaginationMeta;
+};
 
 export interface GetRequestRevisionsQueryParams {
   meetingRecordId?: string;
   status?: RequestRevisionStatus | string;
+  page?: number;
+  limit?: number;
 }
 
 export interface CreateRequestRevisionDto {
@@ -58,14 +76,17 @@ export interface CreateRequestRevisionDto {
   managerId: string;
   secretaryId: string;
   status?: RequestRevisionStatus;
+  emails?: string[];
 }
 
 export interface UpdateRequestRevisionDto {
   content?: string;
   meetingRecordId?: string;
+  meetingId?: string;
   managerId?: string;
   secretaryId?: string;
   status?: RequestRevisionStatus;
+  emails?: string[];
 }
 
 export interface RequestRevisionStats {

@@ -1,5 +1,6 @@
 import type { RoleInfo } from "@/features/auth/types";
 import type { UserRole } from "@/shared/types";
+import { useLanguageStore } from "@/shared/i18n";
 
 export type RoleInput = string | RoleInfo | UserRole | null | undefined;
 
@@ -55,15 +56,42 @@ export const hasAdminAccess = (
 };
 
 /**
- * Tên hiển thị người dùng thân thiện cho role
+ * Tên hiển thị người dùng thân thiện cho role hệ thống:
+ * - Tiếng Anh: "Admin" hoặc "Customer"
+ * - Tiếng Việt: "Quản trị viên" hoặc "Khách hàng"
  */
-export const getRoleDisplayName = (role: RoleInput): string => {
-  if (isSystemAdmin(role)) return "System Admin";
+export const getRoleDisplayName = (role: RoleInput, isEnglish?: boolean): string => {
+  const en = isEnglish ?? useLanguageStore.getState().language === "en";
+  if (isSystemAdmin(role)) return en ? "Admin" : "Quản trị viên";
   const name = extractRoleName(role);
-  if (!name) return "Người dùng";
-  if (name.toLowerCase() === "user") return "Người dùng";
-  if (name.toLowerCase() === "customer") return "Khách hàng";
+  if (!name || isCustomer(role) || name.toLowerCase() === "user") {
+    return en ? "Customer" : "Khách hàng";
+  }
   return name;
+};
+
+/**
+ * Tên hiển thị chuẩn hóa cho vai trò trong cuộc họp (Meeting Role):
+ * - Tiếng Anh: "Host", "Participant", "Secretary"
+ * - Tiếng Việt: "Người chủ trì", "Người tham gia", "Thư ký"
+ */
+export const getMeetingRoleDisplayName = (role: RoleInput, isEnglish?: boolean): string => {
+  const en = isEnglish ?? useLanguageStore.getState().language === "en";
+  const raw = extractRoleName(role).toLowerCase().trim();
+  if (
+    raw === "manager" ||
+    raw === "host" ||
+    raw.includes("chủ trì") ||
+    raw.includes("chu tri") ||
+    raw.includes("quản lí") ||
+    raw.includes("quản lý")
+  ) {
+    return en ? "Host" : "Người chủ trì";
+  }
+  if (raw === "secretary" || raw.includes("thư ký") || raw.includes("thu ky")) {
+    return en ? "Secretary" : "Thư ký";
+  }
+  return en ? "Participant" : "Người tham gia";
 };
 
 /**
@@ -75,7 +103,7 @@ export const isSecretary = (role: RoleInput): boolean => {
   if (!raw) return false;
 
   const normalized = raw.toLowerCase().replace(/[\s_-]+/g, "");
-  return normalized === "secretary" || normalized === "thuky";
+  return normalized === "secretary" || normalized === "thuky" || normalized === "thưký";
 };
 
 /**
@@ -91,7 +119,11 @@ export const isManager = (role: RoleInput): boolean => {
     normalized === "manager" ||
     normalized === "host" ||
     normalized === "chutri" ||
+    normalized === "nguoichutri" ||
+    normalized === "ngườichủtrì" ||
     normalized === "quanly" ||
+    normalized === "quảnlý" ||
+    normalized === "quảnlí" ||
     normalized === "chair" ||
     normalized === "lead" ||
     normalized === "admin" ||

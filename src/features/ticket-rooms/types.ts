@@ -25,7 +25,7 @@ export interface TicketMessageSender {
   profilePicture?: string;
   role?: {
     name?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   } | string;
 }
 
@@ -153,7 +153,7 @@ export interface JoinRoomAck {
   roomStatus?: TicketRoomStatus;
   history_chat?: TicketMessage[];
   messages?: TicketMessage[];
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface LeaveRoomPayload {
