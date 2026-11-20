@@ -14,7 +14,11 @@ import { cn } from "@/lib/utils";
 import { useLogoutMutation } from "@/features/auth/hooks/useAuthMutation";
 import { useTranslation } from "@/shared/i18n";
 
-export function Sidebar() {
+interface SidebarProps {
+  onCloseMobile?: () => void;
+}
+
+export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
   const { t, tr } = useTranslation();
   const location = useLocation();
 
@@ -43,7 +47,7 @@ export function Sidebar() {
   };
 
   return (
-    <div className="flex h-screen w-[260px] flex-col border-r border-border bg-background px-4 py-6 justify-between">
+    <div className="flex h-full w-[260px] flex-col border-r border-border bg-background px-4 py-6 justify-between overflow-y-auto">
       <div>
       <div className="flex items-center gap-3 px-2 mb-8">
         <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold shadow-sm">
@@ -67,6 +71,7 @@ export function Sidebar() {
               key={item.name}
               to={item.href}
               data-tour-id={item.href}
+              onClick={onCloseMobile}
               className={cn(
                 "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
                 active

@@ -1372,7 +1372,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                               return (
                                 <div
                                   key={`${group.participant.id}-${comp.other.id}`}
-                                  className={`px-3 py-2 flex items-center justify-between gap-3 text-[11px] ${
+                                  className={`px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 text-[11px] ${
                                     isRed
                                       ? "bg-rose-50/70 dark:bg-rose-950/30"
                                       : isOrange
@@ -1380,7 +1380,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                                       : "hover:bg-muted/20"
                                   }`}
                                 >
-                                  <div className="flex items-center gap-1.5 min-w-0 w-[34%] shrink-0">
+                                  <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-[34%] shrink-0">
                                     <span className="text-muted-foreground shrink-0">↔</span>
                                     <span className="font-semibold text-foreground truncate">
                                       {comp.other.name}

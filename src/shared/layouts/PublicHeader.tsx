@@ -62,7 +62,8 @@ export function PublicHeader() {
           flex
           items-center
           justify-between
-          px-6
+          px-3.5
+          sm:px-6
           pointer-events-auto
         "
       >
@@ -121,7 +122,7 @@ export function PublicHeader() {
         </Link>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3">
           {/* Language Toggle next to Dark/Light mode button */}
           <LanguageToggle />
 
@@ -140,8 +141,8 @@ export function PublicHeader() {
             variant={location.pathname === "/login" ? "default" : "ghost"}
             className={
               location.pathname === "/login"
-                ? "h-8 rounded-full bg-primary/10 px-4 text-sm font-semibold text-primary shadow-none hover:bg-primary/20"
-                : "hidden h-8 rounded-full text-sm font-semibold sm:flex"
+                ? "h-8 rounded-full bg-primary/10 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-primary shadow-none hover:bg-primary/20"
+                : "h-8 rounded-full px-3 sm:px-4 text-xs sm:text-sm font-semibold"
             }
           >
             <Link to="/login">

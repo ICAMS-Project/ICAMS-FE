@@ -8,6 +8,9 @@ import {
   Sun,
   Moon,
   KeyRound,
+  Menu,
+  Search,
+  X,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
@@ -32,9 +35,10 @@ import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 
 interface HeaderProps {
   onOpenGuide?: () => void;
+  onToggleMobileSidebar?: () => void;
 }
 
-const Header = ({ onOpenGuide }: HeaderProps) => {
+const Header = ({ onOpenGuide, onToggleMobileSidebar }: HeaderProps) => {
   const { t, tr, isEnglish } = useTranslation();
   const logoutMutation = useLogoutMutation();
   const { data: meUser } = useGetMeQuery();
@@ -68,6 +72,7 @@ const Header = ({ onOpenGuide }: HeaderProps) => {
     );
   });
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   useEffect(() => {
     if (isDark) {
@@ -86,18 +91,40 @@ const Header = ({ onOpenGuide }: HeaderProps) => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-background border-b border-border/50">
-      <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50">
+      <div className="flex h-16 items-center justify-between px-3 sm:px-6 lg:px-8 gap-2">
         
-        {/* Left: Search Bar */}
-        <div className="flex flex-1 items-center gap-4 mr-4">
+        {/* Left: Mobile Menu Toggle & Desktop Search Bar */}
+        <div className="flex flex-1 items-center gap-2 sm:gap-4 min-w-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onToggleMobileSidebar}
+            className="lg:hidden size-9 shrink-0 rounded-xl text-muted-foreground hover:bg-muted cursor-pointer"
+            aria-label={tr("Mở menu điều hướng", "Open navigation menu")}
+          >
+            <Menu className="size-5" />
+          </Button>
+
           <div className="relative w-full max-w-3xl hidden md:block">
             <GlobalTranscriptSearchBar />
           </div>
         </div>
 
         {/* Right: Actions & Profile */}
-        <div className="ml-auto flex items-center gap-3 sm:gap-4">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsMobileSearchOpen((prev) => !prev)}
+            className="md:hidden size-8.5 rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
+            aria-label={tr("Tìm kiếm", "Search")}
+          >
+            {isMobileSearchOpen ? <X className="size-4.5" /> : <Search className="size-4.5" />}
+          </Button>
+
           {/* Language Toggle next to Dark/Light mode button */}
           <LanguageToggle />
 
@@ -196,6 +223,13 @@ const Header = ({ onOpenGuide }: HeaderProps) => {
           />
         </div>
       </div>
+
+      {/* Mobile Search Bar */}
+      {isMobileSearchOpen && (
+        <div className="md:hidden border-t border-border/50 px-3 py-2.5 bg-background">
+          <GlobalTranscriptSearchBar />
+        </div>
+      )}
     </header>
   );
 };

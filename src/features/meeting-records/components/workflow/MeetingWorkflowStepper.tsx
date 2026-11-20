@@ -27,7 +27,7 @@ export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
   ];
 
   return (
-    <div className="w-full bg-white dark:bg-card border border-border/80 rounded-2xl px-6 py-4 shadow-xs">
+    <div className="w-full bg-white dark:bg-card border border-border/80 rounded-2xl px-3 sm:px-6 py-3 sm:py-4 shadow-xs">
       <div className="flex items-center justify-between max-w-2xl mx-auto text-xs font-medium">
         {steps.map((step, index) => {
           const isCurrent = currentStep === step.number;
@@ -45,11 +45,11 @@ export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
               <button
                 type="button"
                 onClick={() => onStepChange?.(step.number)}
-                className="flex items-center gap-2.5 transition-opacity hover:opacity-90 focus:outline-hidden cursor-pointer"
+                className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2.5 text-center sm:text-left transition-opacity hover:opacity-90 focus:outline-hidden cursor-pointer"
               >
                 {/* Step Circle */}
                 <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-all ${
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-all shrink-0 ${
                     isDone
                       ? `bg-emerald-600 text-white shadow-2xs ${
                           isCurrent
@@ -70,7 +70,7 @@ export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
 
                 {/* Step Label */}
                 <span
-                  className={`text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`text-[10px] sm:text-xs font-semibold leading-tight sm:whitespace-nowrap transition-colors ${
                     isCurrent
                       ? isDone
                         ? "text-emerald-700 dark:text-emerald-400 font-bold"
@@ -87,7 +87,7 @@ export const MeetingWorkflowStepper: React.FC<MeetingWorkflowStepperProps> = ({
               {/* Connector line between steps */}
               {index < steps.length - 1 && (
                 <div
-                  className={`flex-1 max-w-[60px] sm:max-w-[100px] h-[1px] mx-3 transition-colors ${
+                  className={`flex-1 max-w-[40px] sm:max-w-[100px] h-[1px] mx-1.5 sm:mx-3 transition-colors ${
                     (step.number === 1 && isAudioUploaded) ||
                     (step.number === 2 && isAiComplete)
                       ? "bg-emerald-300 dark:bg-emerald-800/70"
