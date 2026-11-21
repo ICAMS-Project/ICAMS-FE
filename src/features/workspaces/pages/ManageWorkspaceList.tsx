@@ -12,11 +12,15 @@ import type { Workspace, WorkspacePaginationMeta } from "../types";
 import { useTranslation } from "@/shared/i18n";
 import { Pagination } from "@/shared/components/common/Pagination";
 import type { PaginationMeta } from "@/shared/types";
+import { useAuthStore } from "@/features/auth/store";
+import { isSystemAdmin } from "@/shared/utils/role";
 
 export default function ManageWorkspaceList() {
   const location = useLocation();
   const { tr } = useTranslation();
+  const { user, role } = useAuthStore();
   const isAdminPath = location.pathname.startsWith("/admin");
+  const canCreateWorkspace = isAdminPath && isSystemAdmin(user?.role || role);
   const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -154,14 +158,16 @@ export default function ManageWorkspaceList() {
             {tr("Làm mới", "Refresh")}
           </Button>
 
-          <Button
-            size="sm"
-            onClick={() => setIsCreateOpen(true)}
-            className="shadow-sm text-xs h-9"
-          >
-            <FolderPlus className="mr-2 size-3.5" />
-            {tr("Tạo Workspace mới", "New Workspace")}
-          </Button>
+          {canCreateWorkspace && (
+            <Button
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              className="shadow-sm text-xs h-9"
+            >
+              <FolderPlus className="mr-2 size-3.5" />
+              {tr("Tạo Workspace mới", "New Workspace")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -248,34 +254,38 @@ export default function ManageWorkspaceList() {
         </div>
       </div>
 
-      {/* Standalone Workspace Folders on Screen (Pure Folder Icons) */}
+      {/* Workspace Folders Container */}
       {isLoading ? (
-        <div className="flex flex-wrap gap-6 sm:gap-8 pt-2">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="flex flex-col items-center w-32 sm:w-36 animate-pulse space-y-2.5 p-1.5">
-              <div className="size-24 sm:size-28 rounded-2xl bg-muted/50 border border-border/40" />
-              <div className="h-3.5 w-20 rounded bg-muted/70" />
-              <div className="h-2.5 w-14 rounded bg-muted/40" />
-            </div>
-          ))}
+        <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-6 shadow-xs min-h-[calc(100vh-370px)]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-4 sm:gap-6 justify-items-center">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <div key={n} className="flex flex-col items-center w-32 sm:w-36 animate-pulse space-y-2.5 p-1.5">
+                <div className="size-24 sm:size-28 rounded-2xl bg-muted/50 border border-border/40" />
+                <div className="h-3.5 w-20 rounded bg-muted/70" />
+                <div className="h-2.5 w-14 rounded bg-muted/40" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : displayedWorkspaces.length > 0 ? (
-        <div className="space-y-6">
-          <div className="flex flex-wrap gap-6 sm:gap-8 pt-2">
-            {displayedWorkspaces.map((ws) => (
-              <WorkspaceCard
-                key={ws.id}
-                workspace={ws}
-                basePath={basePath}
-                onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
-                onEdit={(target) => setSelectedWorkspaceForEdit(target)}
-                onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
-              />
-            ))}
+        <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md shadow-xs overflow-hidden flex flex-col justify-between min-h-[calc(100vh-370px)]">
+          <div className="p-5 sm:p-6 flex-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-4 sm:gap-6 justify-items-center">
+              {displayedWorkspaces.map((ws) => (
+                <WorkspaceCard
+                  key={ws.id}
+                  workspace={ws}
+                  basePath={basePath}
+                  onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
+                  onEdit={(target) => setSelectedWorkspaceForEdit(target)}
+                  onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
+                />
+              ))}
+            </div>
           </div>
 
           {/* Pagination Footer */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card/80 backdrop-blur-sm px-6 py-4 shadow-2xs">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-border/70 bg-muted/20 px-6 py-3.5">
             <div className="text-xs text-muted-foreground">
               {tr("Hiển thị", "Showing")}{" "}
               <strong className="text-foreground">
@@ -294,7 +304,7 @@ export default function ManageWorkspaceList() {
               <strong className="text-foreground">
                 {paginationMeta.totalItems}
               </strong>{" "}
-              Workspace
+              {tr("Không gian làm việc", "Workspaces")}
             </div>
 
             <Pagination
@@ -327,11 +337,11 @@ export default function ManageWorkspaceList() {
                   "There are no Workspaces in the system yet. Create your first Workspace now!"
                 )
               : tr(
-                  "Tài khoản của bạn hiện chưa được gán vào Workspace nào. Bạn có thể tạo Workspace mới hoặc liên hệ Quản trị viên để được cấp quyền.",
-                  "Your account is not assigned to any Workspace yet. You can create a new Workspace or contact an Administrator for access."
+                  "Tài khoản của bạn hiện chưa được gán vào Workspace nào. Vui lòng liên hệ Quản trị viên để được cấp quyền truy cập.",
+                  "Your account is not assigned to any Workspace yet. Please contact an Administrator for access."
                 )}
           </p>
-          {!searchTerm && (
+          {!searchTerm && canCreateWorkspace && (
             <Button
               size="sm"
               onClick={() => setIsCreateOpen(true)}
@@ -345,10 +355,12 @@ export default function ManageWorkspaceList() {
       )}
 
       {/* Modals */}
-      <CreateWorkspaceModal
-        open={isCreateOpen}
-        onOpenChange={setIsCreateOpen}
-      />
+      {canCreateWorkspace && (
+        <CreateWorkspaceModal
+          open={isCreateOpen}
+          onOpenChange={setIsCreateOpen}
+        />
+      )}
 
       <EditWorkspaceModal
         workspace={selectedWorkspaceForEdit}

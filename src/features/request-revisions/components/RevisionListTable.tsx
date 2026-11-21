@@ -40,6 +40,7 @@ export function RevisionListTable({
   const statusTabs = [
     { key: undefined, label: tr("Tất cả", "All") },
     { key: "pending", label: tr("Chờ xử lý", "Pending") },
+    { key: "ok", label: tr("Chờ Manager", "Host Accepted") },
     { key: "yes", label: tr("Hoàn thành", "Completed") },
     { key: "no", label: tr("Từ chối", "Rejected") },
   ];
@@ -150,7 +151,7 @@ export function RevisionListTable({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/30 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                <th className="py-3 px-4">{tr("Cuộc họp", "Meeting")}</th>
+                <th className="py-3 px-4">{tr("Thông tin cuộc họp", "Meeting Information")}</th>
                 <th className="py-3 px-4">{tr("Nội dung yêu cầu", "Request Content")}</th>
                 <th className="py-3 px-4">{tr("Người gửi / Người xử lý", "Sender / Handler")}</th>
                 <th className="py-3 px-4">{tr("Trạng thái", "Status")}</th>

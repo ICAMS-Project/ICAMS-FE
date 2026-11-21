@@ -4,6 +4,8 @@ import type { MeetingRecord } from "../meeting-records/types";
 
 export type RequestRevisionStatus =
   | "pending"
+  | "new"
+  | "ok"
   | "in_progress"
   | "approved"
   | "rejected"

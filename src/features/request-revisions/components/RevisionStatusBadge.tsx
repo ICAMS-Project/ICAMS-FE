@@ -33,6 +33,13 @@ const statusConfig: Record<
       "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
     icon: RefreshCw,
   },
+  ok: {
+    labelVi: "Chờ Manager duyệt",
+    labelEn: "Host Accepted",
+    className:
+      "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+    icon: Clock,
+  },
   approved: {
     labelVi: "Hoàn thành",
     labelEn: "Completed",
@@ -82,6 +89,8 @@ export function RevisionStatusBadge({
       ? normStatus
       : normStatus === "no" || normStatus === "rejected"
       ? normStatus
+      : normStatus === "ok"
+      ? "ok"
       : "pending";
   const config = statusConfig[resolvedKey];
   const label = tr(config.labelVi, config.labelEn);

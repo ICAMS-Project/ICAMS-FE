@@ -293,7 +293,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           {/* Meeting Metadata Summary Box */}
           <div className="bg-slate-50 dark:bg-muted/30 border border-border/80 rounded-2xl p-4 text-xs space-y-2.5 text-left max-w-lg mx-auto">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground shrink-0">{tr("Cuộc họp:", "Meeting:")}</span>
+              <span className="text-muted-foreground shrink-0">{tr("Thông tin cuộc họp:", "Meeting Information:")}</span>
               <span className="font-bold text-foreground text-right truncate max-w-[320px]">
                 {meetingTitle || tr("Cuộc họp", "Meeting")}
               </span>

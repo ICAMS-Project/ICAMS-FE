@@ -15,6 +15,7 @@ import {
 } from "../components";
 import { useRequestRevisions } from "../hooks";
 import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMyWorkspaces } from "@/features/workspaces/hooks";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useAuthStore } from "@/features/auth/store";
 import { hasAdminAccess } from "@/shared/utils/role";
@@ -39,8 +40,55 @@ export default function RequestRevisionsPage() {
   });
 
   const { data: allMeetings = [] } = useMeetingRecords();
+  const { data: myWorkspaces = [] } = useMyWorkspaces();
 
-  // Customer chỉ thấy những yêu cầu mà bản thân là người liên quan (sender hoặc reviewer)
+  const managedWorkspaceIds = useMemo(() => {
+    const ids = new Set<string>();
+    const myId = currentUser?.id ? String(currentUser.id).trim().toLowerCase() : "";
+    const myEmail = (currentUser?.email || "").trim().toLowerCase();
+
+    const isWsManagerRole = (role?: string | null) => {
+      const r = (role || "").trim().toLowerCase();
+      return r === "mana" || r === "manager" || r === "admin" || r === "owner";
+    };
+
+    if (Array.isArray(myWorkspaces)) {
+      myWorkspaces.forEach((ws) => {
+        const wsMembers = (ws as { workspaceUsers?: Array<{ userId?: string; workspaceRole?: string; user?: { email?: string } }> })?.workspaceUsers;
+        if (!Array.isArray(wsMembers)) return;
+        const matched = wsMembers.some((u) => {
+          const uid = String(u.userId || "").trim().toLowerCase();
+          const uemail = (u.user?.email || "").trim().toLowerCase();
+          const isMe = (myId && uid === myId) || (myEmail && uemail === myEmail);
+          return isMe && isWsManagerRole(u.workspaceRole);
+        });
+        if (matched && ws.id) ids.add(String(ws.id).trim());
+      });
+    }
+
+    const userWsRoles = (currentUser as { workspaceRoles?: Array<{ workspaceId?: string; workspaceRole?: string }> } | undefined)?.workspaceRoles;
+    if (Array.isArray(userWsRoles)) {
+      userWsRoles.forEach((item) => {
+        if (item?.workspaceId && isWsManagerRole(item.workspaceRole)) {
+          ids.add(String(item.workspaceId).trim());
+        }
+      });
+    }
+
+    return ids;
+  }, [myWorkspaces, currentUser]);
+
+  const meetingWorkspaceMap = useMemo(() => {
+    const map = new Map<string, string>();
+    allMeetings.forEach((m) => {
+      if (m.id && m.workspaceId) {
+        map.set(String(m.id).trim(), String(m.workspaceId).trim());
+      }
+    });
+    return map;
+  }, [allMeetings]);
+
+  // Customer chỉ thấy những yêu cầu mà bản thân là người liên quan (sender, reviewer hoặc Workspace Manager của cuộc họp khi Host đã Accept)
   const visibleRevisions = useMemo(() => {
     if (isAdmin) return revisions;
     const myId = currentUser?.id ? String(currentUser.id).trim() : "";
@@ -72,16 +120,43 @@ export default function RequestRevisionsPage() {
         .filter(Boolean)
         .map((email) => String(email).trim().toLowerCase());
 
-      return Boolean(myEmail && relatedEmails.includes(myEmail));
+      if (myEmail && relatedEmails.includes(myEmail)) return true;
+
+      // Workspace Manager nhận được request sau khi Host đã Accept (status: "ok" và các trạng thái sau đó)
+      const normStatus = (rev.status || "").trim().toLowerCase();
+      const isHostAcceptedOrLater =
+        normStatus === "ok" ||
+        normStatus === "yes" ||
+        normStatus === "completed" ||
+        normStatus === "approved" ||
+        normStatus === "no" ||
+        normStatus === "rejected";
+      if (isHostAcceptedOrLater) {
+        const wsId =
+          rev.meetingRecord?.workspaceId ||
+          meetingWorkspaceMap.get(String(rev.meetingRecordId || "").trim()) ||
+          "";
+        if (wsId && managedWorkspaceIds.has(String(wsId).trim())) {
+          return true;
+        }
+      }
+
+      return false;
     });
-  }, [revisions, isAdmin, currentUser]);
+  }, [revisions, isAdmin, currentUser, managedWorkspaceIds, meetingWorkspaceMap]);
 
   // Statistics
   const stats = useMemo(() => {
     const total = visibleRevisions.length;
-    const pending = visibleRevisions.filter((r) => r.status === "pending").length;
+    const pending = visibleRevisions.filter(
+      (r) => r.status === "pending" || r.status === "new"
+    ).length;
     const inProgress = visibleRevisions.filter(
-      (r) => r.status === "in_progress" || r.status === "no" || r.status === "rejected"
+      (r) =>
+        r.status === "ok" ||
+        r.status === "in_progress" ||
+        r.status === "no" ||
+        r.status === "rejected"
     ).length;
     const completed = visibleRevisions.filter(
       (r) =>

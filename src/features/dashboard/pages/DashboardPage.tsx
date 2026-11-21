@@ -420,7 +420,7 @@ export default function DashboardPage() {
               <p className="text-xs sm:text-sm text-muted-foreground">
                 {tr("Hệ thống đang theo dõi", "Tracking")}{" "}
                 <span className="font-semibold text-primary">
-                  {userMeetings.length} {tr("cuộc họp", "meetings")}
+                  {userMeetings.length} {tr("thông tin cuộc họp", "meeting information")}
                 </span>{" "}
                 {tr("và có", "with")}{" "}
                 <span className="font-semibold text-rose-600 dark:text-rose-400">
@@ -515,7 +515,7 @@ export default function DashboardPage() {
 
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("TỔNG SỐ CUỘC HỌP", "TOTAL MEETINGS")}
+              {tr("TỔNG SỐ THÔNG TIN CUỘC HỌP", "TOTAL MEETING INFORMATION")}
             </p>
             <div className="flex items-baseline gap-1.5 mt-1">
               <span className="text-3xl font-extrabold text-foreground">
@@ -645,7 +645,7 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-foreground">
-                  {tr("Danh sách cuộc họp gần đây", "Recent Meetings")}
+                  {tr("Thông tin cuộc họp gần đây", "Recent Meeting Information")}
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {tr(
@@ -665,7 +665,7 @@ export default function DashboardPage() {
                     setMeetingSearch(e.target.value);
                     setCurrentPage(1);
                   }}
-                  placeholder={tr("Lọc phiên họp...", "Filter meetings...")}
+                  placeholder={tr("Lọc thông tin cuộc họp...", "Filter meeting information...")}
                   className="w-full h-9 pl-8 pr-3 rounded-xl border border-border bg-muted/30 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
               </div>
@@ -711,12 +711,12 @@ export default function DashboardPage() {
             {/* Meetings Table */}
             {isLoadingMeetings ? (
               <div className="py-12 text-center text-xs text-muted-foreground">
-                {tr("Đang tải danh sách cuộc họp...", "Loading meetings...")}
+                {tr("Đang tải thông tin cuộc họp...", "Loading meeting information...")}
               </div>
             ) : paginatedMeetings.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border p-8 text-center space-y-2 bg-muted/10">
                 <p className="text-xs font-semibold text-foreground">
-                  {tr("Không tìm thấy cuộc họp phù hợp", "No matching meetings found")}
+                  {tr("Không tìm thấy thông tin cuộc họp phù hợp", "No matching meeting information found")}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
                   {tr(
@@ -730,7 +730,7 @@ export default function DashboardPage() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-border/60 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      <th className="py-2.5 pr-3">{tr("TÊN CUỘC HỌP", "MEETING")}</th>
+                      <th className="py-2.5 pr-3">{tr("THÔNG TIN CUỘC HỌP", "MEETING INFORMATION")}</th>
                       <th className="py-2.5 px-3">{tr("THỜI GIAN", "TIME")}</th>
                       <th className="py-2.5 px-3">{tr("CHỦ TRÌ & THƯ KÝ", "HOST & SECRETARY")}</th>
                       <th className="py-2.5 pl-3 text-right">{tr("TRẠNG THÁI", "STATUS")}</th>
@@ -821,7 +821,7 @@ export default function DashboardPage() {
                   </strong>{" "}
                   {tr("trong số", "of")}{" "}
                   <strong className="text-foreground">{filteredMeetings.length}</strong>{" "}
-                  {tr("cuộc họp", "meetings")}
+                  {tr("thông tin cuộc họp", "meeting information")}
                 </span>
 
                 <div className="flex items-center gap-1.5">

@@ -180,20 +180,6 @@ export function WorkspaceBackground() {
       </div>
 
       {/* ================= 6. FLOATING AUDIO SPECTRUM & EQUALIZERS ================= */}
-      {/* Top right equalizer pill */}
-      <div className="absolute top-16 right-10 hidden lg:flex items-center gap-2 rounded-2xl border border-blue-200/50 dark:border-blue-800/30 bg-card/50 dark:bg-card/30 backdrop-blur-md px-3 py-1.5 shadow-2xs opacity-[0.55] dark:opacity-[0.35]">
-        <div className="flex items-end gap-1 h-5">
-          <span className="w-1 h-2.5 rounded-full bg-linear-to-t from-blue-600 to-cyan-400 animate-pulse" style={{ animationDuration: "2.4s" }} />
-          <span className="w-1 h-5 rounded-full bg-linear-to-t from-blue-600 to-indigo-500 animate-pulse" style={{ animationDuration: "1.8s" }} />
-          <span className="w-1 h-3.5 rounded-full bg-linear-to-t from-blue-600 to-cyan-400 animate-pulse" style={{ animationDuration: "2.8s" }} />
-          <span className="w-1 h-4.5 rounded-full bg-linear-to-t from-indigo-600 to-blue-400 animate-pulse" style={{ animationDuration: "2.1s" }} />
-          <span className="w-1 h-2 rounded-full bg-linear-to-t from-blue-600 to-cyan-400 animate-pulse" style={{ animationDuration: "2.6s" }} />
-        </div>
-        <span className="text-[9px] font-mono font-medium tracking-wider text-blue-600/90 dark:text-blue-400/90 uppercase">
-          AI Audio
-        </span>
-      </div>
-
       {/* Bottom left equalizer bars */}
       <div className="absolute bottom-20 left-8 hidden lg:flex items-end gap-1 opacity-[0.38] dark:opacity-[0.24]">
         <span className="w-1 h-4 rounded-full bg-linear-to-t from-indigo-600 to-teal-400 animate-pulse" style={{ animationDuration: "2.2s" }} />

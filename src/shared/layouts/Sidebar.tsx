@@ -25,7 +25,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
   const navigation = [
     { name: t("nav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
     { name: t("nav.workspaces"), href: "/workspaces", icon: FolderOpen },
-    { name: tr("Cuộc họp được mời", "Invited Meetings"), href: "/invited-meetings", icon: Video },
+    { name: tr("Thông tin cuộc họp được mời", "Invited Meeting Information"), href: "/invited-meetings", icon: Video },
     { name: t("nav.revisions"), href: "/revisions", icon: FileEdit },
     { name: t("nav.voiceProfiles"), href: "/voice-samples", icon: Mic },
     { name: t("nav.history"), href: "/history", icon: History },

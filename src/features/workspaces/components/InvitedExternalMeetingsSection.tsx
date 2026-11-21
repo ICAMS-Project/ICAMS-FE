@@ -241,7 +241,7 @@ export function InvitedExternalMeetingsSection({
     return (
       <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
         <EmptyState
-          title={tr("Chưa có cuộc họp được mời nào", "No invited meetings yet")}
+          title={tr("Chưa có thông tin cuộc họp được mời nào", "No invited meeting information yet")}
           description={tr(
             "Hiện tại tài khoản của bạn chưa được thêm vào cuộc họp nào ngoài các Không gian làm việc đang tham gia.",
             "Your account has not been added to any meetings outside your workspaces yet."

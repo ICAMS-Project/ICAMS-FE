@@ -40,6 +40,8 @@ export interface RevisionDetailModalProps {
   onEditClick?: (revision: RequestRevision) => void;
   onApproved?: () => void;
   readOnly?: boolean;
+  isHost?: boolean;
+  isWorkspaceManager?: boolean;
   onAdminDecision?: (status: "approved" | "rejected") => void;
   adminPendingStatus?: "approved" | "rejected" | null;
 }
@@ -51,6 +53,8 @@ export function RevisionDetailModal({
   onEditClick,
   onApproved,
   readOnly = false,
+  isHost,
+  isWorkspaceManager,
   onAdminDecision,
   adminPendingStatus = null,
 }: RevisionDetailModalProps) {
@@ -69,11 +73,14 @@ export function RevisionDetailModal({
 
   if (!revision) return null;
 
-  const normStatus = (revision.status || "").toLowerCase();
+  const normStatus = (revision.status || "").trim().toLowerCase();
   const isCompletedStatus =
     normStatus === "yes" || normStatus === "completed" || normStatus === "approved";
   const isRejectedStatus = normStatus === "no" || normStatus === "rejected";
   const isFinalStatus = isCompletedStatus || isRejectedStatus;
+  const isHostStep =
+    normStatus === "new" || normStatus === "pending" || normStatus === "in_progress";
+  const isManagerStep = normStatus === "ok";
   const senderId = String(
     revision.senderId ||
       revision.secretaryId ||
@@ -99,8 +106,14 @@ export function RevisionDetailModal({
         senderEmail &&
         String(currentUserEmail).trim().toLowerCase() === senderEmail
     );
+  const canActAsHost =
+    isHostStep && !isCurrentUserSender && (isHost !== undefined ? isHost : true);
+  const canActAsManager =
+    isManagerStep &&
+    !isCurrentUserSender &&
+    (isWorkspaceManager !== undefined ? isWorkspaceManager : true);
   const hideActions = readOnly || isFinalStatus;
-  const hideStatusActions = hideActions || isCurrentUserSender;
+  const hideStatusActions = hideActions || (!canActAsHost && !canActAsManager);
 
   const handleCopyId = () => {
     if (revision.id) {
@@ -290,23 +303,37 @@ export function RevisionDetailModal({
                 </span>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => !isCompletedStatus && handleQuickStatusChange("yes")}
-                  disabled={updateMutation.isPending}
-                  className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
-                    isCompletedStatus
-                      ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/30 cursor-default"
-                      : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-md hover:shadow-emerald-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
-                  }`}
-                >
-                  {updateMutation.isPending && pendingActionStatus === "yes" ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="size-3.5" />
-                  )}
-                  <span>{tr("Hoàn thành", "Complete")}</span>
-                </button>
+                {(() => {
+                  const targetAcceptStatus: RequestRevisionStatus = isManagerStep
+                    ? "yes"
+                    : "ok";
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        !isCompletedStatus && handleQuickStatusChange(targetAcceptStatus)
+                      }
+                      disabled={updateMutation.isPending}
+                      className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
+                        isCompletedStatus
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/30 cursor-default"
+                          : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-md hover:shadow-emerald-600/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-pointer"
+                      }`}
+                    >
+                      {updateMutation.isPending &&
+                      pendingActionStatus === targetAcceptStatus ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="size-3.5" />
+                      )}
+                      <span>
+                        {isManagerStep
+                          ? tr("Hoàn thành", "Complete")
+                          : tr("Chấp nhận", "Accept")}
+                      </span>
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={() => !isRejectedStatus && handleQuickStatusChange("no")}

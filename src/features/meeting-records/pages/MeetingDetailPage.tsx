@@ -252,6 +252,24 @@ export default function MeetingDetailPage() {
   const { data: workspaceData } =
     useWorkspaceDetail(targetWorkspaceId);
 
+  const isUserWorkspaceManager = useMemo(() => {
+    if (isSystemAdmin(currentUserSystemRole)) return true;
+    if (!currentUserId) return false;
+    const ws = workspaceData as
+      | { workspaceUsers?: { userId: string; workspaceRole: string }[] }
+      | undefined;
+    const wsMember = ws?.workspaceUsers?.find(
+      (u) => String(u.userId) === String(currentUserId)
+    );
+    const wsRole = (wsMember?.workspaceRole || "").trim().toLowerCase();
+    return (
+      wsRole === "mana" ||
+      wsRole === "manager" ||
+      wsRole === "admin" ||
+      wsRole === "owner"
+    );
+  }, [workspaceData, currentUserId, currentUserSystemRole]);
+
   // Extract participants: STRICTLY from current workspace, with meeting role if assigned!
   const participants: ParticipantItem[] = useMemo(() => {
     return getParticipantsList(workspaceData, meetingMembers, isEnglish);
@@ -839,6 +857,7 @@ export default function MeetingDetailPage() {
           userMeetingRole={currentUserMeetingRole}
           isSecretary={isUserSecretary}
           isManager={isUserManager}
+          isWorkspaceManager={isUserWorkspaceManager}
         />
       )}
 

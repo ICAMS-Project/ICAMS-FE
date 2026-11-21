@@ -26,7 +26,7 @@ export default function InvitedMeetingsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-5">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {tr("Cuộc họp được mời", "Invited Meetings")}
+            {tr("Thông tin cuộc họp được mời", "Invited Meeting Information")}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {tr(

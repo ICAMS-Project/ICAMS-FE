@@ -219,6 +219,7 @@ interface Step3ReviewApproveProps {
   userMeetingRole?: string | null;
   isSecretary?: boolean;
   isManager?: boolean;
+  isWorkspaceManager?: boolean;
 }
 
 export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
@@ -234,6 +235,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   userMeetingRole: propUserMeetingRole,
   isSecretary: propIsSecretary,
   isManager: propIsManager,
+  isWorkspaceManager,
 }) => {
   const { tr } = useTranslation();
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
@@ -2536,6 +2538,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     meetingTitle={meetingTitle}
                     managers={meetingManagers}
                     canCreate={isUserSecretary || isUserManager}
+                    isHost={isUserManager}
+                    isWorkspaceManager={isWorkspaceManager}
                     onApproved={async () => {
                       setMinutes((prev) => ({
                         ...prev,

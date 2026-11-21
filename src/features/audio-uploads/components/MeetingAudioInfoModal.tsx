@@ -258,7 +258,7 @@ export function MeetingAudioInfoModal({ upload, onClose }: MeetingAudioInfoModal
                     </div>
                     <div className="min-w-0">
                       <div className="text-[11px] text-muted-foreground">
-                        {tr("Thuộc cuộc họp", "Meeting")}
+                        {tr("Thông tin cuộc họp", "Meeting Information")}
                       </div>
                       <div className="text-xs font-semibold text-foreground break-words mt-0.5">
                         {meeting?.title || tr("Chưa gắn cuộc họp", "Unassigned meeting")}

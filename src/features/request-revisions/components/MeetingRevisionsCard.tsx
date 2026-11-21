@@ -26,6 +26,8 @@ export interface MeetingRevisionsCardProps {
   managers?: Array<{ id: string; fullName?: string; email?: string }>;
   secretaries?: Array<{ id: string; fullName?: string; email?: string }>;
   canCreate?: boolean;
+  isHost?: boolean;
+  isWorkspaceManager?: boolean;
   onApproved?: () => void;
   className?: string;
 }
@@ -36,6 +38,8 @@ export function MeetingRevisionsCard({
   managers,
   secretaries,
   canCreate = true,
+  isHost,
+  isWorkspaceManager,
   onApproved,
   className,
 }: MeetingRevisionsCardProps) {
@@ -50,7 +54,7 @@ export function MeetingRevisionsCard({
   const [editModalMode, setEditModalMode] = useState<"edit" | "reject">("edit");
   const [pendingAction, setPendingAction] = useState<{
     id: string;
-    status: "yes" | "no";
+    status: "ok" | "yes" | "no";
   } | null>(null);
 
   const { data: revisions = [], isLoading } = useRequestRevisions({
@@ -63,7 +67,7 @@ export function MeetingRevisionsCard({
     return revisions
       .filter((r) => {
         const s = (r.status || "").trim().toLowerCase();
-        return s === "new" || s === "yes" || s === "no";
+        return s === "new" || s === "pending" || s === "ok" || s === "yes" || s === "no";
       })
       .sort((a, b) => {
         const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -72,10 +76,17 @@ export function MeetingRevisionsCard({
       });
   }, [revisions]);
 
-  const pendingCount = useMemo(() => {
+  const pendingHostCount = useMemo(() => {
     return sortedRevisions.filter((r) => {
       const s = (r.status || "").trim().toLowerCase();
-      return s === "new";
+      return s === "new" || s === "pending";
+    }).length;
+  }, [sortedRevisions]);
+
+  const pendingManagerCount = useMemo(() => {
+    return sortedRevisions.filter((r) => {
+      const s = (r.status || "").trim().toLowerCase();
+      return s === "ok";
     }).length;
   }, [sortedRevisions]);
 
@@ -104,10 +115,15 @@ export function MeetingRevisionsCard({
               )}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              {pendingCount > 0
+              {pendingHostCount > 0
                 ? tr(
-                    `Có ${pendingCount} yêu cầu đang chờ Chủ trì phê duyệt`,
-                    `${pendingCount} request(s) pending Host approval`
+                    `Có ${pendingHostCount} yêu cầu đang chờ Chủ trì chấp nhận`,
+                    `${pendingHostCount} request(s) pending Host acceptance`
+                  )
+                : pendingManagerCount > 0
+                ? tr(
+                    `Có ${pendingManagerCount} yêu cầu đang chờ Manager hoàn tất`,
+                    `${pendingManagerCount} request(s) pending Manager completion`
                   )
                 : tr(
                     "Thư ký gửi yêu cầu chỉnh sửa biên bản đến Chủ trì xét duyệt",
@@ -166,13 +182,18 @@ export function MeetingRevisionsCard({
             const cleanContent = (rev.content || "")
               .replace(/<!--ADD_MEMBER_METADATA:[\s\S]*?-->/g, "")
               .trim();
-            const normStatus = (rev.status || "").toLowerCase();
+            const normStatus = (rev.status || "").trim().toLowerCase();
             const isFinalStatus =
               normStatus === "approved" ||
               normStatus === "yes" ||
               normStatus === "completed" ||
               normStatus === "no" ||
               normStatus === "rejected";
+            const isHostStep =
+              normStatus === "new" ||
+              normStatus === "pending" ||
+              normStatus === "in_progress";
+            const isManagerStep = normStatus === "ok";
             const senderId = String(
               rev.senderId || rev.secretaryId || rev.sender?.id || rev.secretary?.id || ""
             )
@@ -192,7 +213,14 @@ export function MeetingRevisionsCard({
                   senderEmail &&
                   String(currentUserEmail).trim().toLowerCase() === senderEmail
               );
-            const hideDecisionButtons = isFinalStatus || isCurrentUserSender;
+            const canActAsHost =
+              isHostStep && !isCurrentUserSender && (isHost !== undefined ? isHost : true);
+            const canActAsManager =
+              isManagerStep &&
+              !isCurrentUserSender &&
+              (isWorkspaceManager !== undefined ? isWorkspaceManager : true);
+            const hideDecisionButtons =
+              isFinalStatus || (!canActAsHost && !canActAsManager);
             const dateStr = rev.createdAt
               ? new Date(rev.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")
               : "";
@@ -232,9 +260,11 @@ export function MeetingRevisionsCard({
                   )}
                 >
                   {!hideDecisionButtons && (() => {
+                    const targetAcceptStatus: "ok" | "yes" = isManagerStep ? "yes" : "ok";
                     const isRowPending =
                       updateMutation.isPending && pendingAction?.id === rev.id;
-                    const isCompleting = isRowPending && pendingAction?.status === "yes";
+                    const isAcceptingOrCompleting =
+                      isRowPending && pendingAction?.status === targetAcceptStatus;
                     const isRejecting = isRowPending && pendingAction?.status === "no";
 
                     return (
@@ -243,18 +273,20 @@ export function MeetingRevisionsCard({
                           type="button"
                           onClick={() => {
                             if (isRowPending) return;
-                            setPendingAction({ id: rev.id, status: "yes" });
+                            setPendingAction({ id: rev.id, status: targetAcceptStatus });
                             updateMutation.mutate(
                               {
                                 id: rev.id,
                                 data: {
-                                  status: "yes",
+                                  status: targetAcceptStatus,
                                   meetingRecordId: rev.meetingRecordId,
                                 },
                               },
                               {
                                 onSuccess: () => {
-                                  onApproved?.();
+                                  if (targetAcceptStatus === "yes") {
+                                    onApproved?.();
+                                  }
                                 },
                                 onSettled: () => {
                                   setPendingAction(null);
@@ -265,22 +297,26 @@ export function MeetingRevisionsCard({
                           disabled={isRowPending || updateMutation.isPending}
                           className={cn(
                             "px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all",
-                            isCompleting
+                            isAcceptingOrCompleting
                               ? "bg-emerald-600 text-white border-emerald-600 shadow-xs cursor-wait"
                               : isRejecting
                               ? "bg-muted/40 text-muted-foreground border-border/60 opacity-45 cursor-not-allowed"
                               : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           )}
                         >
-                          {isCompleting ? (
+                          {isAcceptingOrCompleting ? (
                             <Loader2 className="size-3 animate-spin" />
                           ) : (
                             <CheckCheck className="size-3" />
                           )}
                           <span>
-                            {isCompleting
-                              ? tr("Đang xử lý...", "Completing...")
-                              : tr("Hoàn thành", "Complete")}
+                            {isAcceptingOrCompleting
+                              ? isManagerStep
+                                ? tr("Đang xử lý...", "Completing...")
+                                : tr("Đang chấp nhận...", "Accepting...")
+                              : isManagerStep
+                              ? tr("Hoàn thành", "Complete")
+                              : tr("Chấp nhận", "Accept")}
                           </span>
                         </button>
                         <button
@@ -296,7 +332,7 @@ export function MeetingRevisionsCard({
                             "px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all",
                             isRejecting
                               ? "bg-rose-600 text-white border-rose-600 shadow-xs cursor-wait"
-                              : isCompleting
+                              : isAcceptingOrCompleting
                               ? "bg-muted/40 text-muted-foreground border-border/60 opacity-45 cursor-not-allowed"
                               : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           )}
@@ -353,6 +389,8 @@ export function MeetingRevisionsCard({
         }
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
+        isHost={isHost}
+        isWorkspaceManager={isWorkspaceManager}
         onApproved={onApproved}
         onEditClick={(rev) => {
           setSelectedRevision(rev);

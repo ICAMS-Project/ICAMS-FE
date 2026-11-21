@@ -222,7 +222,7 @@ export function CustomerOnboardingGuide({
       {
         icon: Video,
         iconBg: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
-        title: tr("Cuộc họp được mời", "Invited Meetings"),
+        title: tr("Thông tin cuộc họp được mời", "Invited Meeting Information"),
         subtitle: tr(
           "Truy cập nhanh các cuộc họp bạn được thêm trực tiếp từ workspace khác.",
           "Quickly access meetings you were directly invited to from other workspaces."
