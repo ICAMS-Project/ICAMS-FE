@@ -124,6 +124,16 @@ export const API_ENDPOINTS = {
         MARK_ALL_READ: "/notifications/read-all",
         DELETE: (id: string | number) => `/notifications/${id}`,
     },
+    PDF: {
+        MEETING_MINUTES: (meetingRecordId: string | number) =>
+            `/pdf/meeting-minutes/${meetingRecordId}`,
+        MEETING_MINUTES_URL: (meetingRecordId: string | number) =>
+            `/pdf/meeting-minutes/${meetingRecordId}/url`,
+        QUICK_URL: (meetingRecordId: string | number) =>
+            `/pdf/url/${meetingRecordId}`,
+        SEND_EMAIL: (meetingRecordId: string | number) =>
+            `/pdf/meeting-minutes/${meetingRecordId}/send-email`,
+    },
 };
 
 export const QUERY_KEYS = {
@@ -183,4 +193,21 @@ export const QUERY_KEYS = {
         params || {},
     ],
     NOTIFICATIONS_UNREAD_COUNT: ["notifications", "unread-count"],
+    PDF: ["pdf"],
+    PDF_MEETING_MINUTES: (params: {
+        meetingRecordId: string;
+        format?: string;
+        redirect?: boolean;
+    }) => ["pdf", "meeting-minutes", params],
+    PDF_MEETING_MINUTES_URL: (meetingRecordId: string | number) => [
+        "pdf",
+        "meeting-minutes",
+        meetingRecordId,
+        "url",
+    ],
+    PDF_QUICK_URL: (meetingRecordId: string | number) => [
+        "pdf",
+        "url",
+        meetingRecordId,
+    ],
 };

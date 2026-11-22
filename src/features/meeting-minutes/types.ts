@@ -23,6 +23,18 @@ export interface MeetingMinuteMeeting {
   workspaceId?: string;
 }
 
+export interface MeetingMinutePdfStorage {
+  id: string;
+  bucketName?: string;
+  objectKey?: string;
+  originalFileName?: string;
+  fileType?: string;
+  fileSize?: number;
+  createdAt?: string;
+  url?: string | null;
+  downloadUrl?: string | null;
+}
+
 export interface MeetingMinute {
   id: string | number;
   audioUploadId: string | number;
@@ -38,6 +50,11 @@ export interface MeetingMinute {
   generatedAt: string;
   actionItems: ActionItem[];
   version?: number;
+  pdfStorageId?: string | null;
+  pdfUrl?: string | null;
+  url?: string | null;
+  downloadUrl?: string | null;
+  pdfStorage?: MeetingMinutePdfStorage | null;
 }
 
 export interface UpdateMeetingMinuteDto {

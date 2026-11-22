@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -21,12 +23,12 @@ import {
   FileSignature,
   type LucideIcon,
 } from "lucide-react";
+import { QUERY_KEYS } from "@/shared/constants";
 import {
   addMeetingRecordUserSchema,
   type AddMeetingRecordUserFormData,
 } from "../schema";
 import {
-  useAddMeetingRecordUser,
   useRemoveMeetingRecordUser,
   useMeetingRecordUsers,
 } from "../hooks";
@@ -58,6 +60,7 @@ export function AddMeetingRecordUserModal({
   onOpenChange,
 }: AddMeetingRecordUserModalProps) {
   const { tr } = useTranslation();
+  const queryClient = useQueryClient();
   // Fetch real-time meeting users from GET /meeting-records/{id}/users
   const { data: meetingUsersData, isLoading: isLoadingMeetingUsers } =
     useMeetingRecordUsers(open && meetingRecordId ? meetingRecordId : undefined);
@@ -95,9 +98,14 @@ export function AddMeetingRecordUserModal({
 
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const [searchFilter, setSearchFilter] = useState("");
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
 
   const {
-    handleSubmit,
     reset,
     setValue,
     clearErrors,
@@ -111,13 +119,15 @@ export function AddMeetingRecordUserModal({
     },
   });
 
-  const selectedUserId = watch("userId");
   const selectedRole = watch("meetingRole");
 
   useEffect(() => {
     if (open) {
       reset({ userId: "", meetingRole: "Participant" });
       setSearchFilter("");
+      setSelectedUserIds([]);
+      setIsBatchSubmitting(false);
+      setBatchProgress(null);
     }
   }, [open, reset]);
 
@@ -207,33 +217,107 @@ export function AddMeetingRecordUserModal({
     isLoadingUsers ||
     (isLoadingWorkspace && (!workspaceUsers || workspaceUsers.length === 0));
 
-  const addMutation = useAddMeetingRecordUser({
-    onSuccess: () => {
-      reset({ userId: "", meetingRole: "Participant" });
-      setSearchFilter("");
-    },
-  });
-
   const removeMutation = useRemoveMeetingRecordUser();
 
-  const onSubmit = async (data: AddMeetingRecordUserFormData) => {
-    const targetUserId = data.userId.trim();
+  const toggleUserSelection = (userId: string) => {
+    if (isBatchSubmitting) return;
+    clearErrors("userId");
+    setSelectedUserIds((prev) => {
+      const next = prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId];
+      setValue("userId", next[0] || "", { shouldValidate: false });
+      return next;
+    });
+  };
 
-    if (existingUserIds.has(targetUserId)) {
+  const handleToggleSelectAllFiltered = () => {
+    if (isBatchSubmitting || filteredUsers.length === 0) return;
+    clearErrors("userId");
+    const filteredIds = filteredUsers.map((u) => u.id);
+    const allFilteredSelected = filteredIds.every((id) =>
+      selectedUserIds.includes(id)
+    );
+    setSelectedUserIds((prev) => {
+      const next = allFilteredSelected
+        ? prev.filter((id) => !filteredIds.includes(id))
+        : Array.from(new Set([...prev, ...filteredIds]));
+      setValue("userId", next[0] || "", { shouldValidate: false });
+      return next;
+    });
+  };
+
+  const handleBatchAddUsers = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedUserIds.length === 0 || isBatchSubmitting) return;
+
+    setIsBatchSubmitting(true);
+    setBatchProgress({ current: 0, total: selectedUserIds.length });
+
+    let successCount = 0;
+    let failCount = 0;
+    let lastErrorMsg = "";
+
+    for (let i = 0; i < selectedUserIds.length; i++) {
+      const targetUserId = selectedUserIds[i].trim();
+      setBatchProgress({ current: i + 1, total: selectedUserIds.length });
+
+      if (existingUserIds.has(targetUserId)) {
+        try {
+          await meetingRecordService.removeUser(meetingRecordId, targetUserId);
+        } catch {
+          // Ignore if already removed
+        }
+      }
+
       try {
-        await meetingRecordService.removeUser(meetingRecordId, targetUserId);
-      } catch {
-        // Ignore if already removed
+        await meetingRecordService.addUser(meetingRecordId, {
+          userId: targetUserId,
+          meetingRole: selectedRole as MeetingRole,
+        });
+        successCount += 1;
+      } catch (error: unknown) {
+        failCount += 1;
+        lastErrorMsg =
+          (error as { response?: { data?: { message?: string } } })?.response?.data
+            ?.message || "";
       }
     }
 
-    addMutation.mutate({
-      meetingRecordId,
-      data: {
-        userId: targetUserId,
-        meetingRole: data.meetingRole as MeetingRole,
-      },
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(meetingRecordId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(meetingRecordId),
+      }),
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+    ]);
+
+    setIsBatchSubmitting(false);
+    setBatchProgress(null);
+
+    if (successCount > 0) {
+      toast.success(
+        tr(
+          `Đã thêm ${successCount} thành viên vào cuộc họp thành công!`,
+          `Successfully added ${successCount} participant(s) to the meeting!`
+        )
+      );
+      setSelectedUserIds([]);
+      setValue("userId", "");
+      setSearchFilter("");
+    }
+
+    if (failCount > 0) {
+      toast.error(
+        lastErrorMsg ||
+          tr(
+            `Có ${failCount} thành viên thêm thất bại, vui lòng kiểm tra lại.`,
+            `Failed to add ${failCount} participant(s).`
+          )
+      );
+    }
   };
 
   const handleRemoveUser = (userId: string) => {
@@ -290,7 +374,7 @@ export function AddMeetingRecordUserModal({
 
         <div className="flex-1 overflow-y-auto space-y-5 pr-1 py-1">
           {/* Form thêm thành viên */}
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleBatchAddUsers} className="space-y-4">
             {/* Chọn vai trò cuộc họp */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground">
@@ -343,13 +427,34 @@ export function AddMeetingRecordUserModal({
 
             {/* Chọn người dùng */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-foreground">
-                  {tr("Chọn người dùng", "Select User")} <span className="text-destructive">*</span>
+                  {tr("Chọn người dùng", "Select User")}{" "}
+                  <span className="text-destructive">*</span>
+                  {selectedUserIds.length > 0 && (
+                    <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                      {selectedUserIds.length} {tr("đã chọn", "selected")}
+                    </span>
+                  )}
                 </label>
-                <span className="text-[11px] text-muted-foreground">
-                  {availableUsers.length} {tr("tài khoản đang hoạt động", "active accounts")}
-                </span>
+                <div className="flex items-center gap-2">
+                  {filteredUsers.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={isBatchSubmitting}
+                      onClick={handleToggleSelectAllFiltered}
+                      className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                    >
+                      {filteredUsers.every((u) => selectedUserIds.includes(u.id))
+                        ? tr("Bỏ chọn tất cả", "Deselect all")
+                        : tr("Chọn tất cả", "Select all")}
+                    </button>
+                  )}
+                  <span className="text-[11px] text-muted-foreground">
+                    {availableUsers.length}{" "}
+                    {tr("tài khoản đang hoạt động", "active accounts")}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -373,17 +478,12 @@ export function AddMeetingRecordUserModal({
                   ) : filteredUsers.length > 0 ? (
                     filteredUsers.map((user) => {
                       const isAlreadyAssigned = existingUserIds.has(user.id);
-                      const isSelected = selectedUserId === user.id;
+                      const isSelected = selectedUserIds.includes(user.id);
 
                       return (
                         <div
                           key={user.id}
-                          onClick={() => {
-                            clearErrors("userId");
-                            setValue("userId", user.id, {
-                              shouldValidate: true,
-                            });
-                          }}
+                          onClick={() => toggleUserSelection(user.id)}
                           className={`flex items-center justify-between p-2.5 text-xs transition-colors ${
                             isSelected
                               ? "bg-primary/10 border-l-2 border-primary cursor-pointer"
@@ -435,9 +535,15 @@ export function AddMeetingRecordUserModal({
                                 {tr("Đã tham gia", "Joined")}
                               </span>
                             ) : (
-                              <span className="text-[10px] text-muted-foreground hover:text-foreground">
-                                {tr("Chọn", "Select")}
-                              </span>
+                              <button
+                                type="button"
+                                aria-label={tr(`Chọn ${user.fullName}`, `Select ${user.fullName}`)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleUserSelection(user.id);
+                                }}
+                                className="size-4.5 rounded-full border-2 border-border bg-background hover:border-primary/70 transition-colors cursor-pointer block"
+                              />
                             )}
                           </div>
                         </div>
@@ -463,13 +569,24 @@ export function AddMeetingRecordUserModal({
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={addMutation.isPending || !selectedUserId}
+                  disabled={isBatchSubmitting || selectedUserIds.length === 0}
                   className="h-8 text-xs rounded-xl font-semibold"
                 >
-                  {addMutation.isPending && (
+                  {isBatchSubmitting && (
                     <Loader2 className="mr-1.5 size-3.5 animate-spin" />
                   )}
-                  {selectedUserId && existingUserIds.has(selectedUserId)
+                  {isBatchSubmitting && batchProgress
+                    ? tr(
+                        `Đang thêm ${batchProgress.current}/${batchProgress.total}...`,
+                        `Adding ${batchProgress.current}/${batchProgress.total}...`
+                      )
+                    : selectedUserIds.length > 1
+                    ? tr(
+                        `Thêm ${selectedUserIds.length} người vào cuộc họp`,
+                        `Add ${selectedUserIds.length} to Meeting`
+                      )
+                    : selectedUserIds.length === 1 &&
+                      existingUserIds.has(selectedUserIds[0])
                     ? tr("Cập nhật vai trò", "Update Role")
                     : tr("Thêm vào cuộc họp", "Add to Meeting")}
                 </Button>

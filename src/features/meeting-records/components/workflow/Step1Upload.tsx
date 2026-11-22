@@ -23,6 +23,10 @@ import {
   ExternalLink,
   ChevronDown,
   ChevronUp,
+  UserPlus,
+  Edit,
+  Trash2,
+  Mail,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
@@ -56,6 +60,16 @@ import {
   isSecretary,
 } from "@/shared/utils/role";
 import type { MeetingAudioInfo } from "../../utils/audio";
+import {
+  useMeetingGuests,
+  useDeleteGuestMeeting,
+  getGuestAudioUrl,
+  GuestMeetingFormModal,
+  GuestMeetingDetailModal,
+  GuestMeetingDeleteModal,
+  GuestMeetingStatusBadge,
+  type GuestMeeting,
+} from "@/features/guest-meeting";
 
 export interface Step1FormData {
   title: string;
@@ -84,6 +98,7 @@ export interface ParticipantItem {
 }
 
 interface Step1UploadProps {
+  meetingId?: string;
   formData: Step1FormData;
   setFormData: React.Dispatch<React.SetStateAction<Step1FormData>>;
   availableParticipants: ParticipantItem[];
@@ -150,6 +165,7 @@ const getStageBadge = (stage?: string, tr?: (vi: string, en: string) => string) 
 };
 
 export const Step1Upload: React.FC<Step1UploadProps> = ({
+  meetingId,
   formData,
   setFormData,
   availableParticipants,
@@ -177,6 +193,19 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   const [similaritySearch, setSimilaritySearch] = useState("");
   const [similarityFilter, setSimilarityFilter] = useState<"all" | "duplicate">("all");
   const [isSimilarityExpanded, setIsSimilarityExpanded] = useState(false);
+  const [isGuestModalOpen, setIsGuestModalOpen] = useState(false);
+  const [editingGuest, setEditingGuest] = useState<GuestMeeting | null>(null);
+  const [detailGuest, setDetailGuest] = useState<GuestMeeting | null>(null);
+  const [isGuestDetailOpen, setIsGuestDetailOpen] = useState(false);
+  const [deletingGuest, setDeletingGuest] = useState<GuestMeeting | null>(null);
+
+  const isUserSecretary = isSecretary(userMeetingRole);
+  const { data: meetingGuests = [] } = useMeetingGuests(meetingId);
+  const deleteGuestMutation = useDeleteGuestMeeting({
+    onSuccess: () => {
+      setDeletingGuest(null);
+    },
+  });
 
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
   const currentUserEmail = useAuthStore((s) => s.user?.email);
@@ -381,16 +410,29 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
     return selectedParticipants.filter((p) => !checkHasVoiceProfile(p));
   }, [selectedParticipants, checkHasVoiceProfile]);
 
-  // Thông tin mẫu giọng và vector embedding của toàn bộ thành viên trong cuộc họp
+  // Thông tin mẫu giọng và vector embedding của toàn bộ thành viên + khách mời trong cuộc họp
   const participantVoiceItems = useMemo(() => {
-    return availableParticipants.map((participant) => {
+    const memberItems = availableParticipants.map((participant) => {
       const sample = getParticipantVoiceSample(participant);
       const vector = sample ? parseEmbeddingVector(sample.embedding) : null;
       return { participant, sample, vector };
     });
-  }, [availableParticipants, getParticipantVoiceSample]);
 
-  // So sánh Cosine Similarity giữa TẤT CẢ các cặp thành viên trong cuộc họp (N người -> N*(N-1)/2 cặp)
+    const guestItems = meetingGuests.map((guest) => {
+      const vector = parseEmbeddingVector(guest.embedding);
+      const participant: ParticipantItem = {
+        id: `guest:${guest.id}`,
+        name: `${guest.name} (${tr("Khách mời", "Guest")})`,
+        email: guest.email || undefined,
+        role: tr("Khách mời", "Guest"),
+      };
+      return { participant, sample: null as VoiceSample | null, vector };
+    });
+
+    return [...memberItems, ...guestItems];
+  }, [availableParticipants, getParticipantVoiceSample, meetingGuests, tr]);
+
+  // So sánh Cosine Similarity giữa TẤT CẢ các cặp thành viên & khách mời trong cuộc họp (N người -> N*(N-1)/2 cặp)
   const pairwiseVoiceComparisons = useMemo(() => {
     const pairs: Array<{
       participantA: ParticipantItem;
@@ -402,6 +444,9 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
       isDuplicate: boolean;
       bothSelected: boolean;
     }> = [];
+
+    const isItemActive = (id: string) =>
+      id.startsWith("guest:") || formData.selectedParticipantIds.includes(id);
 
     for (let i = 0; i < participantVoiceItems.length; i++) {
       for (let j = i + 1; j < participantVoiceItems.length; j++) {
@@ -415,8 +460,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
         const isDuplicate =
           hasBothVectors && similarity >= DUPLICATE_VOICE_SIMILARITY_THRESHOLD;
         const bothSelected =
-          formData.selectedParticipantIds.includes(a.participant.id) &&
-          formData.selectedParticipantIds.includes(b.participant.id);
+          isItemActive(a.participant.id) && isItemActive(b.participant.id);
 
         pairs.push({
           participantA: a.participant,
@@ -1087,19 +1131,37 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               </p>
             </div>
 
-            {missingVoiceParticipants.length > 0 && (
+            {(missingVoiceParticipants.length > 0 || (isUserSecretary && Boolean(meetingId))) && (
               <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDeselectMissingVoiceUsers}
-                  className="h-7 px-2.5 text-[11px] font-semibold rounded-lg text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100/50 dark:hover:bg-amber-950/50"
-                  title={tr("Bỏ chọn nhanh những người chưa có mẫu giọng để có thể tải lên ngay", "Quickly deselect members without voice samples to upload immediately")}
-                >
-                  <UserX className="size-3 mr-1" />
-                  {tr("Bỏ chọn người thiếu giọng", "Deselect missing voice")}
-                </Button>
+                {missingVoiceParticipants.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDeselectMissingVoiceUsers}
+                    className="h-7 px-2.5 text-[11px] font-semibold rounded-lg text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100/50 dark:hover:bg-amber-950/50"
+                    title={tr("Bỏ chọn nhanh những người chưa có mẫu giọng để có thể tải lên ngay", "Quickly deselect members without voice samples to upload immediately")}
+                  >
+                    <UserX className="size-3 mr-1" />
+                    {tr("Bỏ chọn người thiếu giọng", "Deselect missing voice")}
+                  </Button>
+                )}
+
+                {isUserSecretary && Boolean(meetingId) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setEditingGuest(null);
+                      setIsGuestModalOpen(true);
+                    }}
+                    className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
+                  >
+                    <UserPlus className="size-3 mr-1" />
+                    {tr("Thêm khách mời", "Add Guest")}
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -1290,9 +1352,6 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                                 "Automatic Cosine Similarity Check: All voice profiles are distinct"
                               )}
                         </p>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-background/80 border border-border/70 text-muted-foreground">
-                          {pairwiseVoiceComparisons.length} {tr("cặp đối chiếu", "pairs")}
-                        </span>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
                         {tr(
@@ -1441,6 +1500,89 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               </div>
             );
           })()}
+
+          {/* Danh sách khách mời (Guest Meeting) */}
+          {meetingGuests.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-border/60">
+              <div className="flex items-center justify-between gap-2">
+                <h5 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <UserPlus className="size-3.5 text-primary" />
+                  <span>
+                    {tr("Khách mời ngoài hệ thống", "Meeting Guests")} ({meetingGuests.length})
+                  </span>
+                </h5>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {meetingGuests.map((guest) => {
+                  const guestAudioUrl = getGuestAudioUrl(guest);
+                  return (
+                    <div
+                      key={guest.id}
+                      onClick={() => {
+                        setDetailGuest(guest);
+                        setIsGuestDetailOpen(true);
+                      }}
+                      className="flex flex-col gap-2 p-2.5 rounded-2xl border border-border/70 bg-muted/15 hover:bg-muted/35 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
+                            {guest.name?.charAt(0).toUpperCase() || "G"}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-foreground truncate">
+                              {guest.name}
+                            </p>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                              <GuestMeetingStatusBadge
+                                embedding={guest.embedding}
+                                audioUrl={guestAudioUrl}
+                              />
+                              {guest.email && (
+                                <span className="text-[10px] text-muted-foreground truncate flex items-center gap-0.5 max-w-[140px]">
+                                  <Mail className="size-2.5 shrink-0" />
+                                  {guest.email}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {isUserSecretary && (
+                          <div
+                            className="flex items-center gap-0.5 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingGuest(guest);
+                                setIsGuestModalOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                              title={tr("Chỉnh sửa khách mời", "Edit guest")}
+                            >
+                              <Edit className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deleteGuestMutation.isPending}
+                              onClick={() => setDeletingGuest(guest)}
+                              className="p-1.5 rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer disabled:opacity-50"
+                              title={tr("Xóa khách mời", "Delete guest")}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Cảnh báo chi tiết danh sách người dùng chưa có Voice Profile */}
           {missingVoiceParticipants.length > 0 && (
@@ -1982,6 +2124,46 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {meetingId && (
+        <>
+          <GuestMeetingFormModal
+            open={isGuestModalOpen}
+            onOpenChange={(open) => {
+              setIsGuestModalOpen(open);
+              if (!open) setEditingGuest(null);
+            }}
+            guest={editingGuest}
+            defaultMeetingRecordId={meetingId}
+          />
+          <GuestMeetingDetailModal
+            guest={detailGuest}
+            open={isGuestDetailOpen}
+            onOpenChange={setIsGuestDetailOpen}
+            onEditClick={
+              isUserSecretary
+                ? (guest) => {
+                    setEditingGuest(guest);
+                    setIsGuestModalOpen(true);
+                  }
+                : undefined
+            }
+            onDeleteClick={
+              isUserSecretary
+                ? (guest) => setDeletingGuest(guest)
+                : undefined
+            }
+          />
+          <GuestMeetingDeleteModal
+            guest={deletingGuest}
+            open={Boolean(deletingGuest)}
+            onOpenChange={(open) => {
+              if (!open) setDeletingGuest(null);
+            }}
+            isDeleting={deleteGuestMutation.isPending}
+            onConfirm={(guest) => deleteGuestMutation.mutate(guest.id)}
+          />
+        </>
+      )}
     </div>
   );
 };

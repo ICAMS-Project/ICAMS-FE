@@ -20,6 +20,9 @@ import {
   X,
   Save,
   FileEdit,
+  Download,
+  ExternalLink,
+  RefreshCw,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
@@ -51,7 +54,10 @@ import {
 import type { UpdateMeetingMinuteDto } from "@/features/meeting-minutes/types";
 import { MeetingRevisionsCard } from "@/features/request-revisions";
 import { useAuthStore } from "@/features/auth/store";
-import { useMeetingRecordUsers } from "@/features/meeting-records/hooks";
+import {
+  useMeetingRecordDetail,
+  useMeetingRecordUsers,
+} from "@/features/meeting-records/hooks";
 import {
   isSecretary,
   isManager,
@@ -60,6 +66,12 @@ import {
 } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import { exportMeetingMinutesToPdf } from "../../utils/exportPdf";
+import {
+  useMeetingPdfUrl,
+  useDownloadMeetingPdf,
+  useSendMeetingPdfEmail,
+  resolvePdfUrl,
+} from "@/features/pdf";
 
 export interface ActionItem {
   id: string;
@@ -278,6 +290,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     return [];
   }, [meetingUsersData]);
 
+  const { data: meetingDetail } = useMeetingRecordDetail(meetingId || "");
   const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
   const updateTranscriptMutation = useUpdateTranscript();
   const { data: allSegments, isLoading: isLoadingAllSegments } = useAudioSegments();
@@ -294,6 +307,19 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     refetch: refetchMyMinutes,
   } = useMyMeetingMinutes();
 
+  const meetingDetailMinuteIds = React.useMemo(() => {
+    const set = new Set<string>();
+    if (Array.isArray(meetingDetail?.meetingMinutes)) {
+      meetingDetail.meetingMinutes.forEach((m) => {
+        if (m?.id !== undefined) set.add(String(m.id).trim());
+      });
+    }
+    if (meetingDetail?.latestMeetingMinute?.id !== undefined) {
+      set.add(String(meetingDetail.latestMeetingMinute.id).trim());
+    }
+    return set;
+  }, [meetingDetail]);
+
   const combinedMeetingMinutes = React.useMemo(() => {
     const map = new Map<string, NonNullable<typeof allMeetingMinutes>[number]>();
     if (Array.isArray(allMeetingMinutes)) {
@@ -306,8 +332,21 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         if (m?.id !== undefined) map.set(String(m.id), m);
       });
     }
+    if (Array.isArray(meetingDetail?.meetingMinutes)) {
+      meetingDetail.meetingMinutes.forEach((m) => {
+        if (m?.id !== undefined) {
+          const existing = map.get(String(m.id));
+          map.set(String(m.id), existing ? { ...existing, ...m } : m);
+        }
+      });
+    }
+    if (meetingDetail?.latestMeetingMinute?.id !== undefined) {
+      const latest = meetingDetail.latestMeetingMinute;
+      const existing = map.get(String(latest.id));
+      map.set(String(latest.id), existing ? { ...existing, ...latest } : latest);
+    }
     return Array.from(map.values());
-  }, [allMeetingMinutes, myMeetingMinutes]);
+  }, [allMeetingMinutes, myMeetingMinutes, meetingDetail]);
 
   const validMeetingUploadIds = React.useMemo(() => {
     const set = new Set<string>();
@@ -354,7 +393,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<
-    "minutes" | "audio_transcript" | "participants" | "overview"
+    "minutes" | "audio_transcript" | "participants" | "overview" | "pdf"
   >(() => {
     const tabParam = searchParams.get("tab");
     if (tabParam === "transcripts" || tabParam === "audio_transcript") {
@@ -465,9 +504,9 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     isApproved: false,
   });
 
-  // Selected meeting minute ID (allow user to switch if multiple exist for this meeting)
+  // Selected meeting minute ID (empty by default so latest version is always shown first)
   const [selectedMinuteId, setSelectedMinuteId] = useState<string>(() => {
-    return searchParams.get("minuteId") || searchParams.get("minute") || meetingMinuteId || "";
+    return searchParams.get("minuteId") || searchParams.get("minute") || "";
   });
 
   // Strictly filter minutes belonging to THIS meeting record
@@ -477,6 +516,9 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     const targetAudioUploadId = String(audioUploadId || "").trim().toLowerCase();
 
     const matched = combinedMeetingMinutes.filter((m) => {
+      if (m?.id !== undefined && meetingDetailMinuteIds.has(String(m.id).trim())) {
+        return true;
+      }
       const mRec = m as unknown as Record<string, unknown>;
       const mAudioObj = m.audioUpload as unknown as Record<string, unknown> | undefined;
       const mMeetingObj = (m.meeting || mRec.meetingRecord || mAudioObj?.meeting) as
@@ -507,8 +549,12 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       return false;
     });
 
-    // Sort: prioritize matching targetAudioUploadId first, then version desc, then generatedAt/createdAt desc
+    // Sort: highest version first (latest edited version at [0]), then matching audioUploadId, then timestamp desc
     return [...matched].sort((a, b) => {
+      const vA = Number(a.version || 0);
+      const vB = Number(b.version || 0);
+      if (vA !== vB) return vB - vA;
+
       const aRec = a as unknown as Record<string, unknown>;
       const bRec = b as unknown as Record<string, unknown>;
       const aUploadId = String(a.audioUploadId || a.audioUpload?.id || aRec.audio_upload_id || "")
@@ -524,10 +570,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         if (aMatch !== bMatch) return bMatch - aMatch;
       }
 
-      const vA = Number(a.version || 0);
-      const vB = Number(b.version || 0);
-      if (vA !== vB) return vB - vA;
-
       const tA = new Date(
         String(a.generatedAt || aRec.createdAt || aRec.updatedAt || 0)
       ).getTime();
@@ -537,9 +579,9 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tB - tA;
       return 0;
     });
-  }, [combinedMeetingMinutes, meetingId, audioUploadId, validMeetingUploadIds]);
+  }, [combinedMeetingMinutes, meetingDetailMinuteIds, meetingId, audioUploadId, validMeetingUploadIds]);
 
-  // Determine best matching minute from currentMeetingMinutes ONLY
+  // Determine best matching minute from currentMeetingMinutes (defaults to highest version)
   const defaultMinute = React.useMemo(() => {
     if (currentMeetingMinutes.length === 0) {
       if (meetingMinuteId && combinedMeetingMinutes.length > 0) {
@@ -553,12 +595,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     if (selectedMinuteId) {
       const match = currentMeetingMinutes.find(
         (m) => String(m.id).trim() === selectedMinuteId.trim()
-      );
-      if (match) return match;
-    }
-    if (meetingMinuteId) {
-      const match = currentMeetingMinutes.find(
-        (m) => String(m.id).trim() === meetingMinuteId.trim()
       );
       if (match) return match;
     }
@@ -983,224 +1019,44 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     }
   };
 
-  // 1. Executive Summary inline editing
-  const [isEditingSummary, setIsEditingSummary] = useState(false);
-  const [editSummaryText, setEditSummaryText] = useState("");
+  const [isEditingMinutes, setIsEditingMinutes] = useState(false);
+  const [draftMinutes, setDraftMinutes] = useState<typeof minutes | null>(null);
 
-  const handleSaveSummary = async () => {
-    const newSummary = editSummaryText.trim();
-    setMinutes((prev) => ({
-      ...prev,
-      executiveSummary: newSummary,
-    }));
-    setIsEditingSummary(false);
-    await saveMinuteToBackend({ executiveSummary: newSummary });
-  };
-
-  // 2. Key Discussions inline editing & adding
-  const [isAddingDiscussion, setIsAddingDiscussion] = useState(false);
-  const [newDiscussionText, setNewDiscussionText] = useState("");
-  const [editingDiscussionIndex, setEditingDiscussionIndex] = useState<number | null>(null);
-  const [editingDiscussionText, setEditingDiscussionText] = useState("");
-
-  const handleStartAddDiscussion = () => {
-    setIsAddingDiscussion(true);
-    setNewDiscussionText("");
-  };
-
-  const handleSaveNewDiscussion = async () => {
-    if (!newDiscussionText.trim()) {
-      toast.warning("Vui lòng nhập nội dung ý kiến thảo luận!");
-      return;
-    }
-    const newDiscussions = [...minutes.keyDiscussions, newDiscussionText.trim()];
-    setMinutes((prev) => ({
-      ...prev,
-      keyDiscussions: newDiscussions,
-    }));
-    setNewDiscussionText("");
-    setIsAddingDiscussion(false);
-    await saveMinuteToBackend({ keyDiscussions: newDiscussions });
-  };
-
-  const handleStartEditDiscussion = (index: number, currentText: string) => {
-    setEditingDiscussionIndex(index);
-    setEditingDiscussionText(currentText);
-  };
-
-  const handleSaveEditDiscussion = async (index: number) => {
-    if (!editingDiscussionText.trim()) {
-      toast.warning("Nội dung không được để trống!");
-      return;
-    }
-    const newDiscussions = minutes.keyDiscussions.map((d, i) =>
-      i === index ? editingDiscussionText.trim() : d
-    );
-    setMinutes((prev) => ({
-      ...prev,
-      keyDiscussions: newDiscussions,
-    }));
-    setEditingDiscussionIndex(null);
-    await saveMinuteToBackend({ keyDiscussions: newDiscussions });
-  };
-
-  const handleDeleteDiscussion = async (index: number) => {
-    const newDiscussions = minutes.keyDiscussions.filter((_, i) => i !== index);
-    setMinutes((prev) => ({
-      ...prev,
-      keyDiscussions: newDiscussions,
-    }));
-    await saveMinuteToBackend({ keyDiscussions: newDiscussions });
-  };
-
-  // 3. Key Decisions inline editing & adding
-  const [isAddingDecision, setIsAddingDecision] = useState(false);
-  const [newDecisionText, setNewDecisionText] = useState("");
-  const [editingDecisionIndex, setEditingDecisionIndex] = useState<number | null>(null);
-  const [editingDecisionText, setEditingDecisionText] = useState("");
-
-  const handleStartAddDecision = () => {
-    setIsAddingDecision(true);
-    setNewDecisionText("");
-  };
-
-  const handleSaveNewDecision = async () => {
-    if (!newDecisionText.trim()) {
-      toast.warning("Vui lòng nhập nội dung quyết định!");
-      return;
-    }
-    const newDecisions = [...minutes.keyDecisions, newDecisionText.trim()];
-    setMinutes((prev) => ({
-      ...prev,
-      keyDecisions: newDecisions,
-    }));
-    setNewDecisionText("");
-    setIsAddingDecision(false);
-    await saveMinuteToBackend({ keyDecisions: newDecisions });
-  };
-
-  const handleStartEditDecision = (index: number, currentText: string) => {
-    setEditingDecisionIndex(index);
-    setEditingDecisionText(currentText);
-  };
-
-  const handleSaveEditDecision = async (index: number) => {
-    if (!editingDecisionText.trim()) {
-      toast.warning("Nội dung quyết định không được để trống!");
-      return;
-    }
-    const newDecisions = minutes.keyDecisions.map((d, i) =>
-      i === index ? editingDecisionText.trim() : d
-    );
-    setMinutes((prev) => ({
-      ...prev,
-      keyDecisions: newDecisions,
-    }));
-    setEditingDecisionIndex(null);
-    await saveMinuteToBackend({ keyDecisions: newDecisions });
-  };
-
-  const handleDeleteDecision = async (index: number) => {
-    const newDecisions = minutes.keyDecisions.filter((_, i) => i !== index);
-    setMinutes((prev) => ({
-      ...prev,
-      keyDecisions: newDecisions,
-    }));
-    await saveMinuteToBackend({ keyDecisions: newDecisions });
-  };
-
-  // 4. Action Items inline editing & adding
-  const [isAddingAction, setIsAddingAction] = useState(false);
-  const [newAction, setNewAction] = useState({
-    task: "",
-    assigneeName: "",
-    dueDate: "",
-    completed: false,
-  });
-
-  const [editingActionId, setEditingActionId] = useState<string | null>(null);
-  const [editActionData, setEditActionData] = useState<ActionItem | null>(null);
-
-  const handleStartAddActionItem = () => {
-    setIsAddingAction(true);
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + 7);
-    const dueFormatted = targetDate.toLocaleDateString("vi-VN");
-    setNewAction({
-      task: "",
-      assigneeName: participants[0]?.name || "Thành viên cuộc họp",
-      dueDate: dueFormatted,
-      completed: false,
+  const handleStartEditAll = () => {
+    setDraftMinutes({
+      ...minutes,
+      keyDiscussions: [...minutes.keyDiscussions],
+      keyDecisions: [...minutes.keyDecisions],
+      actionItems: minutes.actionItems.map((a) => ({ ...a })),
     });
+    setIsEditingMinutes(true);
   };
 
-  const handleSaveNewAction = async () => {
-    if (!newAction.task.trim()) {
-      toast.warning("Vui lòng nhập tên việc cần làm / nhiệm vụ!");
-      return;
-    }
-    const newActions = [
-      ...minutes.actionItems,
-      {
-        id: `act-${Date.now()}`,
-        task: newAction.task.trim(),
-        assigneeName: newAction.assigneeName || participants[0]?.name || "Thành viên cuộc họp",
-        dueDate: newAction.dueDate || new Date().toLocaleDateString("vi-VN"),
-        completed: newAction.completed,
-      },
-    ];
-    setMinutes((prev) => ({
-      ...prev,
-      actionItems: newActions,
-    }));
-    setIsAddingAction(false);
-    await saveMinuteToBackend({ actionItems: newActions });
-  };
-
-  const handleStartEditAction = (item: ActionItem) => {
-    setEditingActionId(item.id);
-    setEditActionData({ ...item });
-  };
-
-  const handleSaveEditAction = async () => {
-    if (!editActionData) return;
-    if (!editActionData.task.trim()) {
-      toast.warning("Tên nhiệm vụ không được để trống!");
-      return;
-    }
-    const newActions = minutes.actionItems.map((act) =>
-      act.id === editActionData.id ? editActionData : act
-    );
-    setMinutes((prev) => ({
-      ...prev,
-      actionItems: newActions,
-    }));
-    setEditingActionId(null);
-    setEditActionData(null);
-    await saveMinuteToBackend({ actionItems: newActions });
-  };
-
-  const handleDeleteAction = async (id: string) => {
-    const newActions = minutes.actionItems.filter((act) => act.id !== id);
-    setMinutes((prev) => ({
-      ...prev,
-      actionItems: newActions,
-    }));
-    await saveMinuteToBackend({ actionItems: newActions });
-  };
-
-  const toggleActionItem = async (id: string) => {
-    const newActions = minutes.actionItems.map((act) =>
-      act.id === id ? { ...act, completed: !act.completed } : act
-    );
-    setMinutes((prev) => ({
-      ...prev,
-      actionItems: newActions,
-    }));
-    await saveMinuteToBackend({ actionItems: newActions });
+  const handleCancelEditAll = () => {
+    setIsEditingMinutes(false);
+    setDraftMinutes(null);
   };
 
   const handleSaveAllMinutes = async () => {
+    if (isEditingMinutes && draftMinutes) {
+      const cleaned = {
+        ...draftMinutes,
+        keyDiscussions: draftMinutes.keyDiscussions
+          .map((d) => d.trim())
+          .filter(Boolean),
+        keyDecisions: draftMinutes.keyDecisions
+          .map((d) => d.trim())
+          .filter(Boolean),
+        actionItems: draftMinutes.actionItems
+          .filter((a) => a.task.trim() !== "")
+          .map((a) => ({ ...a, task: a.task.trim() })),
+      };
+      setMinutes(cleaned);
+      await saveMinuteToBackend(cleaned);
+      setIsEditingMinutes(false);
+      setDraftMinutes(null);
+      return;
+    }
     await saveMinuteToBackend();
   };
 
@@ -1623,6 +1479,88 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       (u.segmentId && u.segmentId.toLowerCase().includes(transcriptSearch.toLowerCase()))
   );
 
+  const [selectedPdfMinuteId, setSelectedPdfMinuteId] = useState<string>("");
+  const sendPdfEmailMutation = useSendMeetingPdfEmail();
+  const downloadPdfMutation = useDownloadMeetingPdf();
+  const {
+    data: pdfData,
+    isLoading: isLoadingPdf,
+    isFetching: isFetchingPdf,
+    refetch: refetchPdf,
+  } = useMeetingPdfUrl(meetingId, {
+    enabled: activeTab === "pdf" && Boolean(meetingId),
+  });
+  const selectedPdfMinute = React.useMemo(() => {
+    if (currentMeetingMinutes.length === 0) return null;
+    if (selectedPdfMinuteId) {
+      const found = currentMeetingMinutes.find(
+        (m) => String(m.id) === selectedPdfMinuteId
+      );
+      if (found) return found;
+    }
+    return currentMeetingMinutes[0];
+  }, [currentMeetingMinutes, selectedPdfMinuteId]);
+
+  const isViewingLatestPdf =
+    !selectedPdfMinuteId ||
+    !currentMeetingMinutes[0] ||
+    String(selectedPdfMinute?.id) === String(currentMeetingMinutes[0]?.id);
+
+  const versionPdfUrl =
+    selectedPdfMinute?.pdfUrl ||
+    selectedPdfMinute?.url ||
+    selectedPdfMinute?.downloadUrl ||
+    selectedPdfMinute?.pdfStorage?.url ||
+    selectedPdfMinute?.pdfStorage?.downloadUrl ||
+    null;
+
+  const rawPreviewPdfUrl = isViewingLatestPdf
+    ? resolvePdfUrl(pdfData) || versionPdfUrl
+    : versionPdfUrl;
+  const previewPdfUrl = rawPreviewPdfUrl
+    ? rawPreviewPdfUrl.includes("#")
+      ? rawPreviewPdfUrl
+      : `${rawPreviewPdfUrl}#view=Fit`
+    : null;
+
+  const activePdfVersion =
+    selectedPdfMinute?.version ?? (isViewingLatestPdf ? pdfData?.version : undefined);
+  const activePdfFilename =
+    selectedPdfMinute?.pdfStorage?.originalFileName ||
+    (isViewingLatestPdf ? pdfData?.filename : undefined) ||
+    tr("Bản PDF từ Storage", "PDF version from Storage");
+
+  const handleDownloadSelectedPdf = () => {
+    if (!meetingId) return;
+    if (isViewingLatestPdf) {
+      downloadPdfMutation.mutate(meetingId);
+      return;
+    }
+    const targetDownloadUrl =
+      selectedPdfMinute?.downloadUrl ||
+      selectedPdfMinute?.pdfStorage?.downloadUrl ||
+      rawPreviewPdfUrl;
+    if (!targetDownloadUrl) {
+      toast.error(
+        tr(
+          "Không tìm thấy đường dẫn tải PDF cho phiên bản này.",
+          "PDF download URL not found for this version."
+        )
+      );
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = targetDownloadUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.download =
+      selectedPdfMinute?.pdfStorage?.originalFileName ||
+      `meeting-minutes-v${selectedPdfMinute?.version ?? "old"}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
   return (
     <div className="space-y-6">
       {/* ================= TABS BAR (MATCHING IMAGE 4) ================= */}
@@ -1633,6 +1571,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             { key: "audio_transcript", label: tr("Âm thanh và Nội Dung", "Audio & Transcript") },
             { key: "participants", label: tr("Người Tham Gia", "Participants") },
             { key: "overview", label: tr("Tổng Quan", "Overview") },
+            { key: "pdf", label: "PDF" },
           ] as const
         ).map((tab) => (
           <button
@@ -1698,21 +1637,47 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     </Button>
                   )}
 
-                  {!minutes.isApproved && canEditMinutes && (
+                  {!minutes.isApproved && canEditMinutes && !isEditingMinutes && (
                     <Button
                       type="button"
-                      onClick={handleSaveAllMinutes}
+                      onClick={handleStartEditAll}
                       disabled={updateMinuteMutation.isPending || isGeneratingMinutes}
                       size="sm"
                       className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs gap-1.5 cursor-pointer shrink-0"
                     >
-                      {updateMinuteMutation.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Save className="size-3.5" />
-                      )}
-                      <span>{tr("Lưu Thay Đổi", "Save Changes")}</span>
+                      <Pencil className="size-3.5" />
+                      <span>{tr("Chỉnh sửa", "Edit")}</span>
                     </Button>
+                  )}
+
+                  {!minutes.isApproved && canEditMinutes && isEditingMinutes && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleCancelEditAll}
+                        disabled={updateMinuteMutation.isPending}
+                        size="sm"
+                        className="h-8.5 px-3 text-xs font-semibold rounded-xl gap-1 cursor-pointer shrink-0"
+                      >
+                        <X className="size-3.5" />
+                        <span>{tr("Hủy", "Cancel")}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={handleSaveAllMinutes}
+                        disabled={updateMinuteMutation.isPending || isGeneratingMinutes}
+                        size="sm"
+                        className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs gap-1.5 cursor-pointer shrink-0"
+                      >
+                        {updateMinuteMutation.isPending ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Save className="size-3.5" />
+                        )}
+                        <span>{tr("Lưu Thay Đổi", "Save Changes")}</span>
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
@@ -1738,8 +1703,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     }}
                     className="text-xs font-semibold bg-card border border-border/80 rounded-xl px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shadow-xs max-w-full sm:max-w-md truncate"
                   >
-                    {currentMeetingMinutes.map((m) => (
+                    {currentMeetingMinutes.map((m, idx) => (
                       <option key={m.id} value={String(m.id)}>
+                        {m.version !== undefined ? `v${m.version}` : `#${idx + 1}`}
+                        {idx === 0 ? ` (${tr("Mới nhất", "Latest")})` : ""} ·{" "}
                         {m.title || `${tr("Biên bản", "Minutes")} #${String(m.id).slice(0, 8)}`} (
                         {Array.isArray(m.actionItems) ? m.actionItems.length : 0} {tr("việc cần làm", "action items")})
                       </option>
@@ -1806,50 +1773,18 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
                   {tr("1. TÓM TẮT NỘI DUNG CHÍNH (EXECUTIVE SUMMARY)", "1. EXECUTIVE SUMMARY")}
                 </h4>
-                {!isEditingSummary && canEditMinutes && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditingSummary(true);
-                      setEditSummaryText(minutes.executiveSummary);
-                    }}
-                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
-                  >
-                    <Pencil className="size-3" />
-                    <span>{tr("Sửa tóm tắt", "Edit summary")}</span>
-                  </button>
-                )}
               </div>
-              {isEditingSummary ? (
-                <div className="space-y-2 animate-in fade-in">
-                  <textarea
-                    value={editSummaryText}
-                    onChange={(e) => setEditSummaryText(e.target.value)}
-                    rows={4}
-                    className="w-full bg-background border border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 rounded-2xl p-4 text-xs sm:text-sm text-foreground leading-relaxed"
-                    autoFocus
-                  />
-                  <div className="flex items-center justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIsEditingSummary(false)}
-                      className="h-8 px-3 text-xs text-muted-foreground rounded-lg"
-                    >
-                      {tr("Hủy", "Cancel")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleSaveSummary}
-                      className="h-8 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1.5"
-                    >
-                      <Check className="size-3.5" />
-                      <span>{tr("Lưu tóm tắt", "Save summary")}</span>
-                    </Button>
-                  </div>
-                </div>
+              {isEditingMinutes && draftMinutes ? (
+                <textarea
+                  value={draftMinutes.executiveSummary}
+                  onChange={(e) =>
+                    setDraftMinutes((prev) =>
+                      prev ? { ...prev, executiveSummary: e.target.value } : prev
+                    )
+                  }
+                  rows={5}
+                  className="w-full bg-background border border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 rounded-2xl p-4 text-xs sm:text-sm text-foreground leading-relaxed"
+                />
               ) : (
                 <div className="w-full bg-slate-50 dark:bg-muted/30 border border-border/80 rounded-2xl p-4 text-xs sm:text-sm text-foreground leading-relaxed">
                   {minutes.executiveSummary}
@@ -1863,10 +1798,16 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
                   {tr("2. CÁC ĐIỂM THẢO LUẬN TRỌNG TÂM (KEY DISCUSSIONS)", "2. KEY DISCUSSIONS")}
                 </h4>
-                {!isAddingDiscussion && canEditMinutes && (
+                {isEditingMinutes && draftMinutes && (
                   <button
                     type="button"
-                    onClick={handleStartAddDiscussion}
+                    onClick={() =>
+                      setDraftMinutes((prev) =>
+                        prev
+                          ? { ...prev, keyDiscussions: [...prev.keyDiscussions, ""] }
+                          : prev
+                      )
+                    }
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="size-3" />
@@ -1876,103 +1817,55 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               </div>
 
               <div className="space-y-2 pl-1">
-                {minutes.keyDiscussions.map((point, index) => (
-                  <div key={index} className="group flex items-start gap-2.5">
-                    <span className="size-1.5 rounded-sm bg-blue-600 mt-2 shrink-0" />
-                    {editingDiscussionIndex === index ? (
-                      <div className="flex-1 flex items-center gap-2 animate-in fade-in">
-                        <input
-                          type="text"
-                          value={editingDiscussionText}
-                          onChange={(e) => setEditingDiscussionText(e.target.value)}
-                          className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-xl border border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
-                          autoFocus
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") handleSaveEditDiscussion(index);
-                            if (e.key === "Escape") setEditingDiscussionIndex(null);
-                          }}
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => handleSaveEditDiscussion(index)}
-                          className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 shrink-0"
-                        >
-                          <Check className="size-3" />
-                          <span>{tr("Lưu", "Save")}</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setEditingDiscussionIndex(null)}
-                          className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
-                        >
-                          <X className="size-3" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex-1 flex items-start justify-between gap-2">
-                        <p className="text-xs text-foreground leading-relaxed">
-                          {point}
-                        </p>
-                        <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            title={tr("Sửa ý kiến này", "Edit discussion")}
-                            onClick={() => handleStartEditDiscussion(index, point)}
-                            className="p-1 text-muted-foreground hover:text-blue-600 rounded-md hover:bg-muted cursor-pointer"
-                          >
-                            <Pencil className="size-3" />
-                          </button>
-                          <button
-                            type="button"
-                            title={tr("Xóa ý kiến này", "Delete discussion")}
-                            onClick={() => handleDeleteDiscussion(index)}
-                            className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
-                          >
-                            <Trash2 className="size-3" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-
-                {isAddingDiscussion && (
-                  <div className="flex items-center gap-2 p-2 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-xl animate-in fade-in">
-                    <span className="size-1.5 rounded-sm bg-blue-600 shrink-0" />
-                    <input
-                      type="text"
-                      value={newDiscussionText}
-                      onChange={(e) => setNewDiscussionText(e.target.value)}
-                      placeholder={tr("Nhập nội dung ý kiến thảo luận mới...", "Enter new discussion point...")}
-                      className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-lg border border-border focus:outline-hidden focus:ring-1 focus:ring-blue-500"
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSaveNewDiscussion();
-                        if (e.key === "Escape") setIsAddingDiscussion(false);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleSaveNewDiscussion}
-                      className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 shrink-0"
-                    >
-                      <Check className="size-3" />
-                      <span>{tr("Lưu", "Save")}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIsAddingDiscussion(false)}
-                      className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
-                    >
-                      <X className="size-3" />
-                    </Button>
-                  </div>
+                {isEditingMinutes && draftMinutes ? (
+                  draftMinutes.keyDiscussions.map((point, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <span className="size-1.5 rounded-sm bg-blue-600 shrink-0" />
+                      <input
+                        type="text"
+                        value={point}
+                        placeholder={tr("Nhập nội dung ý kiến thảo luận...", "Enter discussion point...")}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraftMinutes((prev) => {
+                            if (!prev) return prev;
+                            const next = [...prev.keyDiscussions];
+                            next[index] = val;
+                            return { ...prev, keyDiscussions: next };
+                          });
+                        }}
+                        className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-xl border border-border focus:border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                      />
+                      <button
+                        type="button"
+                        title={tr("Xóa ý kiến này", "Delete discussion")}
+                        onClick={() =>
+                          setDraftMinutes((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  keyDiscussions: prev.keyDiscussions.filter(
+                                    (_, i) => i !== index
+                                  ),
+                                }
+                              : prev
+                          )
+                        }
+                        className="p-1.5 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  minutes.keyDiscussions.map((point, index) => (
+                    <div key={index} className="flex items-start gap-2.5">
+                      <span className="size-1.5 rounded-sm bg-blue-600 mt-2 shrink-0" />
+                      <p className="text-xs text-foreground leading-relaxed flex-1">
+                        {point}
+                      </p>
+                    </div>
+                  ))
                 )}
               </div>
             </div>
@@ -1983,10 +1876,16 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
                   {tr("3. CÁC QUYẾT ĐỊNH ĐÃ THÔNG QUA (KEY DECISIONS)", "3. KEY DECISIONS")}
                 </h4>
-                {!isAddingDecision && canEditMinutes && (
+                {isEditingMinutes && draftMinutes && (
                   <button
                     type="button"
-                    onClick={handleStartAddDecision}
+                    onClick={() =>
+                      setDraftMinutes((prev) =>
+                        prev
+                          ? { ...prev, keyDecisions: [...prev.keyDecisions, ""] }
+                          : prev
+                      )
+                    }
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="size-3" />
@@ -1996,109 +1895,65 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               </div>
 
               <div className="space-y-2 pl-1">
-                {minutes.keyDecisions.length === 0 && !isAddingDecision ? (
+                {isEditingMinutes && draftMinutes ? (
+                  draftMinutes.keyDecisions.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic pl-1">
+                      {tr("Chưa có quyết định nào. Bấm '+ Thêm quyết định' để thêm mới.", "No decisions yet. Click '+ Add decision' to add.")}
+                    </p>
+                  ) : (
+                    draftMinutes.keyDecisions.map((decision, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[2.5]" />
+                        <input
+                          type="text"
+                          value={decision}
+                          placeholder={tr("Nhập nội dung quyết định...", "Enter decision...")}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraftMinutes((prev) => {
+                              if (!prev) return prev;
+                              const next = [...prev.keyDecisions];
+                              next[index] = val;
+                              return { ...prev, keyDecisions: next };
+                            });
+                          }}
+                          className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-xl border border-border focus:border-emerald-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20"
+                        />
+                        <button
+                          type="button"
+                          title={tr("Xóa quyết định này", "Delete decision")}
+                          onClick={() =>
+                            setDraftMinutes((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    keyDecisions: prev.keyDecisions.filter(
+                                      (_, i) => i !== index
+                                    ),
+                                  }
+                                : prev
+                            )
+                          }
+                          className="p-1.5 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )
+                ) : minutes.keyDecisions.length === 0 ? (
                   <p className="text-xs text-muted-foreground italic pl-1">
                     {tr("Chưa xác định quyết định chính thức nào trong cuộc họp này.", "No official decisions identified in this meeting yet.")}
                   </p>
                 ) : (
                   minutes.keyDecisions.map((decision, index) => (
-                    <div key={index} className="group flex items-start gap-2">
+                    <div key={index} className="flex items-start gap-2">
                       <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0 stroke-[2.5]" />
-                      {editingDecisionIndex === index ? (
-                        <div className="flex-1 flex items-center gap-2 animate-in fade-in">
-                          <input
-                            type="text"
-                            value={editingDecisionText}
-                            onChange={(e) => setEditingDecisionText(e.target.value)}
-                            className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-xl border border-emerald-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20"
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") handleSaveEditDecision(index);
-                              if (e.key === "Escape") setEditingDecisionIndex(null);
-                            }}
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => handleSaveEditDecision(index)}
-                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1 shrink-0"
-                          >
-                            <Check className="size-3" />
-                            <span>{tr("Lưu", "Save")}</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setEditingDecisionIndex(null)}
-                            className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
-                          >
-                            <X className="size-3" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="flex-1 flex items-start justify-between gap-2">
-                          <p className="text-xs text-foreground leading-relaxed">
-                            {decision}
-                          </p>
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              title={tr("Sửa quyết định này", "Edit decision")}
-                              onClick={() => handleStartEditDecision(index, decision)}
-                              className="p-1 text-muted-foreground hover:text-emerald-600 rounded-md hover:bg-muted cursor-pointer"
-                            >
-                              <Pencil className="size-3" />
-                            </button>
-                            <button
-                              type="button"
-                              title={tr("Xóa quyết định này", "Delete decision")}
-                              onClick={() => handleDeleteDecision(index)}
-                              className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
-                            >
-                              <Trash2 className="size-3" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                      <p className="text-xs text-foreground leading-relaxed flex-1">
+                        {decision}
+                      </p>
                     </div>
                   ))
-                )}
-
-                {isAddingDecision && (
-                  <div className="flex items-center gap-2 p-2 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-xl animate-in fade-in">
-                    <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[2.5]" />
-                    <input
-                      type="text"
-                      value={newDecisionText}
-                      onChange={(e) => setNewDecisionText(e.target.value)}
-                      placeholder={tr("Nhập nội dung quyết định mới đã thông qua...", "Enter new approved decision...")}
-                      className="flex-1 bg-background text-xs px-2.5 py-1.5 rounded-lg border border-border focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSaveNewDecision();
-                        if (e.key === "Escape") setIsAddingDecision(false);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleSaveNewDecision}
-                      className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1 shrink-0"
-                    >
-                      <Check className="size-3" />
-                      <span>{tr("Lưu", "Save")}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setIsAddingDecision(false)}
-                      className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg shrink-0"
-                    >
-                      <X className="size-3" />
-                    </Button>
-                  </div>
                 )}
               </div>
             </div>
@@ -2109,10 +1964,30 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
                   {tr("4. KẾ HOẠCH HÀNH ĐỘNG & NHIỆM VỤ (ACTION ITEMS)", "4. ACTION ITEMS")}
                 </h4>
-                {!isAddingAction && canEditMinutes && (
+                {isEditingMinutes && draftMinutes && (
                   <button
                     type="button"
-                    onClick={handleStartAddActionItem}
+                    onClick={() =>
+                      setDraftMinutes((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              actionItems: [
+                                ...prev.actionItems,
+                                {
+                                  id: `act-${Date.now()}`,
+                                  task: "",
+                                  assigneeName:
+                                    participants[0]?.name ||
+                                    tr("Thành viên cuộc họp", "Meeting Participant"),
+                                  dueDate: new Date().toLocaleDateString("vi-VN"),
+                                  completed: false,
+                                },
+                              ],
+                            }
+                          : prev
+                      )
+                    }
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="size-3" />
@@ -2136,272 +2011,186 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
                         {tr("HẠN CHÓT", "DEADLINE")}
                       </th>
-                      <th className="py-2.5 px-3 font-semibold w-20 text-right">
-                        {tr("THAO TÁC", "ACTIONS")}
-                      </th>
+                      {isEditingMinutes && (
+                        <th className="py-2.5 px-3 font-semibold w-14 text-right">
+                          {tr("XÓA", "DEL")}
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
-                    {/* Inline Add Action Item Row */}
-                    {isAddingAction && (
-                      <tr className="bg-blue-50/60 dark:bg-blue-950/30 border-b border-blue-200 dark:border-blue-800 animate-in fade-in">
-                        <td className="py-2.5 px-3 text-center">
-                          <input
-                            type="checkbox"
-                            checked={newAction.completed}
-                            onChange={(e) =>
-                              setNewAction((prev) => ({
-                                ...prev,
-                                completed: e.target.checked,
-                              }))
-                            }
-                            className="size-4 rounded text-blue-600 accent-blue-600 cursor-pointer"
-                          />
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <input
-                            type="text"
-                            placeholder={tr("Nhập tên việc cần làm / nhiệm vụ...", "Enter task description...")}
-                            value={newAction.task}
-                            onChange={(e) =>
-                              setNewAction((prev) => ({
-                                ...prev,
-                                task: e.target.value,
-                              }))
-                            }
-                            className="w-full text-xs px-2.5 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") handleSaveNewAction();
-                              if (e.key === "Escape") setIsAddingAction(false);
-                            }}
-                          />
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <select
-                            value={newAction.assigneeName}
-                            onChange={(e) =>
-                              setNewAction((prev) => ({
-                                ...prev,
-                                assigneeName: e.target.value,
-                              }))
-                            }
-                            className="w-full text-xs px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden cursor-pointer"
+                    {isEditingMinutes && draftMinutes ? (
+                      draftMinutes.actionItems.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="py-8 text-center text-xs text-muted-foreground"
                           >
-                            {participants.length > 0 ? (
-                              participants.map((p) => (
-                                <option key={p.id} value={p.name}>
-                                  {p.name} {p.role ? `(${p.role})` : ""}
-                                </option>
-                              ))
-                            ) : (
-                              <option value="Thành viên cuộc họp">{tr("Thành viên cuộc họp", "Meeting Participant")}</option>
-                            )}
-                          </select>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <input
-                            type="text"
-                            placeholder="dd/mm/yyyy"
-                            value={newAction.dueDate}
-                            onChange={(e) =>
-                              setNewAction((prev) => ({
-                                ...prev,
-                                dueDate: e.target.value,
-                              }))
-                            }
-                            className="w-28 text-xs font-mono px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
-                          />
-                        </td>
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={handleSaveNewAction}
-                              className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1"
-                            >
-                              <Check className="size-3" />
-                              <span>{tr("Lưu", "Save")}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setIsAddingAction(false)}
-                              className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg"
-                            >
-                              <X className="size-3" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-
-                    {minutes.actionItems.length === 0 && !isAddingAction ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="py-8 text-center text-xs text-muted-foreground"
-                        >
-                          {tr("Chưa có nhiệm vụ hành động nào được phân công. Bấm", "No action items assigned yet. Click")}{" "}
-                          <span className="font-semibold text-blue-600 dark:text-blue-400">
-                            {tr('"+ Thêm việc cần làm"', '"+ Add action item"')}
-                          </span>{" "}
-                          {tr("để giao nhiệm vụ mới.", "to assign a new task.")}
-                        </td>
-                      </tr>
-                    ) : (
-                      minutes.actionItems.map((item) => {
-                        const isEditingThisRow = editingActionId === item.id;
-                        return (
-                          <tr
-                            key={item.id}
-                            className={`group hover:bg-muted/20 transition-colors ${
-                              isEditingThisRow ? "bg-blue-50/40 dark:bg-blue-950/20" : ""
-                            }`}
-                          >
-                            <td className="py-3 px-3 text-center">
+                            {tr("Chưa có nhiệm vụ hành động nào. Bấm '+ Thêm việc cần làm' để thêm mới.", "No action items yet. Click '+ Add action item' to add.")}
+                          </td>
+                        </tr>
+                      ) : (
+                        draftMinutes.actionItems.map((item, idx) => (
+                          <tr key={item.id} className="bg-blue-50/20 dark:bg-blue-950/10">
+                            <td className="py-2.5 px-3 text-center">
                               <input
                                 type="checkbox"
-                                checked={isEditingThisRow ? editActionData?.completed : item.completed}
+                                checked={item.completed}
                                 onChange={(e) => {
-                                  if (isEditingThisRow && editActionData) {
-                                    setEditActionData({
-                                      ...editActionData,
-                                      completed: e.target.checked,
-                                    });
-                                  } else {
-                                    toggleActionItem(item.id);
-                                  }
+                                  const checked = e.target.checked;
+                                  setDraftMinutes((prev) => {
+                                    if (!prev) return prev;
+                                    const next = [...prev.actionItems];
+                                    next[idx] = { ...next[idx], completed: checked };
+                                    return { ...prev, actionItems: next };
+                                  });
                                 }}
                                 className="size-4 rounded text-blue-600 accent-blue-600 cursor-pointer"
                               />
                             </td>
-
-                            {isEditingThisRow && editActionData ? (
-                              <>
-                                <td className="py-2.5 px-3">
-                                  <input
-                                    type="text"
-                                    value={editActionData.task}
-                                    onChange={(e) =>
-                                      setEditActionData({
-                                        ...editActionData,
-                                        task: e.target.value,
-                                      })
-                                    }
-                                    className="w-full text-xs px-2 py-1 bg-background border border-blue-400 rounded-lg focus:outline-hidden"
-                                    autoFocus
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") handleSaveEditAction();
-                                      if (e.key === "Escape") setEditingActionId(null);
-                                    }}
-                                  />
-                                </td>
-                                <td className="py-2.5 px-3">
-                                  <select
-                                    value={editActionData.assigneeName}
-                                    onChange={(e) =>
-                                      setEditActionData({
-                                        ...editActionData,
-                                        assigneeName: e.target.value,
-                                      })
-                                    }
-                                    className="w-full text-xs px-2 py-1 bg-background border border-blue-400 rounded-lg focus:outline-hidden"
-                                  >
-                                    {participants.length > 0 ? (
-                                      participants.map((p) => (
-                                        <option key={p.id} value={p.name}>
-                                          {p.name} {p.role ? `(${p.role})` : ""}
-                                        </option>
-                                      ))
-                                    ) : (
-                                      <option value={editActionData.assigneeName}>
-                                        {editActionData.assigneeName}
+                            <td className="py-2.5 px-3">
+                              <input
+                                type="text"
+                                value={item.task}
+                                placeholder={tr("Nhập tên nhiệm vụ...", "Enter task...")}
+                                onChange={(e) => {
+                                  const task = e.target.value;
+                                  setDraftMinutes((prev) => {
+                                    if (!prev) return prev;
+                                    const next = [...prev.actionItems];
+                                    next[idx] = { ...next[idx], task };
+                                    return { ...prev, actionItems: next };
+                                  });
+                                }}
+                                className="w-full text-xs px-2.5 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
+                              />
+                            </td>
+                            <td className="py-2.5 px-3">
+                              {participants.length > 0 ? (
+                                <select
+                                  value={item.assigneeName}
+                                  onChange={(e) => {
+                                    const assigneeName = e.target.value;
+                                    setDraftMinutes((prev) => {
+                                      if (!prev) return prev;
+                                      const next = [...prev.actionItems];
+                                      next[idx] = { ...next[idx], assigneeName };
+                                      return { ...prev, actionItems: next };
+                                    });
+                                  }}
+                                  className="w-full text-xs px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden cursor-pointer"
+                                >
+                                  {!participants.some((p) => p.name === item.assigneeName) &&
+                                    item.assigneeName && (
+                                      <option value={item.assigneeName}>
+                                        {item.assigneeName}
                                       </option>
                                     )}
-                                  </select>
-                                </td>
-                                <td className="py-2.5 px-3">
-                                  <input
-                                    type="text"
-                                    value={editActionData.dueDate}
-                                    onChange={(e) =>
-                                      setEditActionData({
-                                        ...editActionData,
-                                        dueDate: e.target.value,
-                                      })
-                                    }
-                                    className="w-28 text-xs font-mono px-2 py-1 bg-background border border-blue-400 rounded-lg focus:outline-hidden"
-                                  />
-                                </td>
-                                <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                  <div className="flex items-center justify-end gap-1">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={handleSaveEditAction}
-                                      className="h-7 px-2 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
-                                    >
-                                      <Check className="size-3" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => setEditingActionId(null)}
-                                      className="h-7 px-2 text-xs text-muted-foreground hover:bg-muted rounded-lg"
-                                    >
-                                      <X className="size-3" />
-                                    </Button>
-                                  </div>
-                                </td>
-                              </>
-                            ) : (
-                              <>
-                                <td className="py-3 px-3">
-                                  <span
-                                    className={`text-xs text-foreground ${
-                                      item.completed
-                                        ? "line-through text-muted-foreground"
-                                        : ""
-                                    }`}
-                                  >
-                                    {item.task}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3 font-medium text-foreground whitespace-nowrap">
-                                  {item.assigneeName}
-                                </td>
-                                <td className="py-3 px-3 font-mono text-muted-foreground whitespace-nowrap">
-                                  {item.dueDate}
-                                </td>
-                                <td className="py-3 px-3 text-right whitespace-nowrap">
-                                  <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-end gap-1">
-                                    <button
-                                      type="button"
-                                      title={tr("Sửa nhiệm vụ này", "Edit task")}
-                                      onClick={() => handleStartEditAction(item)}
-                                      className="p-1 text-muted-foreground hover:text-blue-600 rounded-md hover:bg-muted cursor-pointer"
-                                    >
-                                      <Pencil className="size-3" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      title={tr("Xóa nhiệm vụ này", "Delete task")}
-                                      onClick={() => handleDeleteAction(item.id)}
-                                      className="p-1 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
-                                    >
-                                      <Trash2 className="size-3" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </>
-                            )}
+                                  {participants.map((p) => (
+                                    <option key={p.id} value={p.name}>
+                                      {p.name} {p.role ? `(${p.role})` : ""}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={item.assigneeName}
+                                  onChange={(e) => {
+                                    const assigneeName = e.target.value;
+                                    setDraftMinutes((prev) => {
+                                      if (!prev) return prev;
+                                      const next = [...prev.actionItems];
+                                      next[idx] = { ...next[idx], assigneeName };
+                                      return { ...prev, actionItems: next };
+                                    });
+                                  }}
+                                  className="w-full text-xs px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
+                                />
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <input
+                                type="text"
+                                value={item.dueDate}
+                                onChange={(e) => {
+                                  const dueDate = e.target.value;
+                                  setDraftMinutes((prev) => {
+                                    if (!prev) return prev;
+                                    const next = [...prev.actionItems];
+                                    next[idx] = { ...next[idx], dueDate };
+                                    return { ...prev, actionItems: next };
+                                  });
+                                }}
+                                className="w-28 text-xs font-mono px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
+                              />
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <button
+                                type="button"
+                                title={tr("Xóa nhiệm vụ này", "Delete task")}
+                                onClick={() =>
+                                  setDraftMinutes((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          actionItems: prev.actionItems.filter(
+                                            (a) => a.id !== item.id
+                                          ),
+                                        }
+                                      : prev
+                                  )
+                                }
+                                className="p-1.5 text-muted-foreground hover:text-red-600 rounded-md hover:bg-muted cursor-pointer"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </td>
                           </tr>
-                        );
-                      })
+                        ))
+                      )
+                    ) : minutes.actionItems.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="py-8 text-center text-xs text-muted-foreground"
+                        >
+                          {tr("Chưa có nhiệm vụ hành động nào được phân công.", "No action items assigned yet.")}
+                        </td>
+                      </tr>
+                    ) : (
+                      minutes.actionItems.map((item) => (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-muted/20 transition-colors"
+                        >
+                          <td className="py-3 px-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={item.completed}
+                              disabled
+                              className="size-4 rounded text-blue-600 accent-blue-600 opacity-80"
+                            />
+                          </td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`text-xs text-foreground ${
+                                item.completed
+                                  ? "line-through text-muted-foreground"
+                                  : ""
+                              }`}
+                            >
+                              {item.task}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 font-medium text-foreground whitespace-nowrap">
+                            {item.assigneeName}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-muted-foreground whitespace-nowrap">
+                            {item.dueDate}
+                          </td>
+                        </tr>
+                      ))
                     )}
                   </tbody>
                 </table>
@@ -2509,15 +2298,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={!minutes.isApproved}
-                  onClick={() =>
-                    toast.success(
-                      tr(
-                        "Đã gửi email biên bản đến tất cả thành viên!",
-                        "Minutes emailed to all participants!"
-                      )
-                    )
-                  }
+                  disabled={!minutes.isApproved || !meetingId || sendPdfEmailMutation.isPending}
+                  onClick={() => meetingId && sendPdfEmailMutation.mutate(meetingId)}
                   title={
                     !minutes.isApproved
                       ? tr("Cần phê duyệt chính thức trước khi gửi email", "Official approval required before sending email")
@@ -2525,8 +2307,16 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   }
                   className="w-full h-10 text-xs font-semibold rounded-xl gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Mail className="size-3.5 text-blue-600" />
-                  <span>{tr("Gửi Email Cho Thành Viên", "Email to Participants")}</span>
+                  {sendPdfEmailMutation.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin text-blue-600" />
+                  ) : (
+                    <Mail className="size-3.5 text-blue-600" />
+                  )}
+                  <span>
+                    {sendPdfEmailMutation.isPending
+                      ? tr("Đang gửi Email PDF...", "Sending PDF Email...")
+                      : tr("Gửi Email Cho Thành Viên", "Email to Participants")}
+                  </span>
                 </Button>
               </div>
 
@@ -3015,6 +2805,141 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 {tr("Hệ thống ASR & LLM Server", "ASR & LLM Server Cluster")}
               </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 5: PDF ================= */}
+      {activeTab === "pdf" && (
+        <div className="bg-card border border-border/80 rounded-3xl p-4 sm:p-6 shadow-xs space-y-4 animate-in fade-in duration-200 max-w-5xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <FileText className="size-4.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-sm font-bold text-foreground truncate">
+                    {selectedPdfMinute?.title ||
+                      pdfData?.meetingTitle ||
+                      tr("Xem trước PDF Biên bản cuộc họp", "Meeting Minutes PDF Preview")}
+                  </h4>
+                  {activePdfVersion !== undefined && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                      v{activePdfVersion}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground truncate">
+                  {activePdfFilename}
+                </p>
+              </div>
+            </div>
+
+            {meetingId && (
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                {currentMeetingMinutes.length > 0 && (
+                  <select
+                    value={selectedPdfMinute ? String(selectedPdfMinute.id) : ""}
+                    onChange={(e) => setSelectedPdfMinuteId(e.target.value)}
+                    aria-label={tr("Chọn phiên bản PDF", "Select PDF version")}
+                    className="h-8.5 text-xs font-semibold bg-card border border-border/80 rounded-xl px-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-xs max-w-[220px] truncate"
+                  >
+                    {currentMeetingMinutes.map((m, idx) => (
+                      <option key={m.id} value={String(m.id)}>
+                        {m.version !== undefined ? `v${m.version}` : `#${idx + 1}`}
+                        {idx === 0 ? ` (${tr("Mới nhất", "Latest")})` : ""}
+                        {m.pdfStorage?.originalFileName
+                          ? ` - ${m.pdfStorage.originalFileName}`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isFetchingPdf}
+                  onClick={() => refetchPdf()}
+                  className="h-8.5 text-xs rounded-xl gap-1.5"
+                >
+                  <RefreshCw
+                    className={`size-3.5 ${isFetchingPdf ? "animate-spin" : ""}`}
+                  />
+                  <span>{tr("Làm mới", "Refresh")}</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isViewingLatestPdf && downloadPdfMutation.isPending}
+                  onClick={handleDownloadSelectedPdf}
+                  className="h-8.5 text-xs rounded-xl gap-1.5"
+                >
+                  {isViewingLatestPdf && downloadPdfMutation.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Download className="size-3.5" />
+                  )}
+                  <span>{tr("Tải PDF xuống", "Download PDF")}</span>
+                </Button>
+
+                {rawPreviewPdfUrl && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    className="h-8.5 text-xs rounded-xl gap-1.5"
+                  >
+                    <a
+                      href={rawPreviewPdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink className="size-3.5" />
+                      <span>{tr("Mở tab mới", "Open in Tab")}</span>
+                    </a>
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border/80 bg-muted/20 overflow-hidden min-h-[820px] xl:min-h-[1040px] flex items-center justify-center">
+            {!meetingId ? (
+              <div className="p-8 text-center text-xs text-muted-foreground">
+                {tr("Không tìm thấy ID cuộc họp.", "Meeting ID not found.")}
+              </div>
+            ) : isLoadingPdf && !previewPdfUrl ? (
+              <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="size-6 animate-spin text-primary" />
+                <span>
+                  {tr(
+                    "Đang tải bản xem trước PDF từ Storage...",
+                    "Loading PDF preview from Storage..."
+                  )}
+                </span>
+              </div>
+            ) : previewPdfUrl ? (
+              <iframe
+                src={previewPdfUrl}
+                title={pdfData?.filename || "Meeting Minutes PDF"}
+                className="w-full h-[85vh] min-h-[820px] xl:min-h-[1040px] border-0"
+              />
+            ) : (
+              <div className="p-8 text-center space-y-2 text-xs text-muted-foreground">
+                <FileText className="size-8 mx-auto opacity-40" />
+                <p>
+                  {tr(
+                    "Chưa có bản PDF nào cho cuộc họp này. Hãy thử làm mới hoặc xuất biên bản.",
+                    "No PDF available for this meeting yet. Try refreshing or exporting minutes."
+                  )}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}

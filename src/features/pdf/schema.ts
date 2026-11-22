@@ -1,0 +1,23 @@
+import { z } from "zod";
+
+export const getMeetingPdfSchema = z.object({
+  meetingRecordId: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng chọn cuộc họp (Meeting Record ID)"),
+  format: z.enum(["json"]).optional().default("json"),
+  redirect: z.boolean().optional().default(false),
+});
+
+export type GetMeetingPdfFormData = z.infer<typeof getMeetingPdfSchema>;
+
+export const sendMeetingPdfEmailSchema = z.object({
+  meetingRecordId: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng chọn cuộc họp để gửi email PDF"),
+});
+
+export type SendMeetingPdfEmailFormData = z.infer<
+  typeof sendMeetingPdfEmailSchema
+>;

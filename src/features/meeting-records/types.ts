@@ -1,5 +1,6 @@
 import type { CurrentUser } from "../auth/types";
 import type { User } from "../users/types";
+import type { MeetingMinute } from "../meeting-minutes/types";
 
 export type MeetingRole = "Manager" | "Participant" | "Secretary" | string;
 
@@ -71,6 +72,10 @@ export interface MeetingRecord {
   audioUrl?: string | null;
   storageObject?: MeetingStorageObject | null;
   audioUploads?: MeetingAudioUpload[];
+
+  // Versioned meeting minutes & PDFs from GET /meeting-records/{id}
+  meetingMinutes?: MeetingMinute[];
+  latestMeetingMinute?: MeetingMinute | null;
 }
 
 export interface MeetingRecordWithUsers extends MeetingRecord {

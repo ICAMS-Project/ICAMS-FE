@@ -316,8 +316,21 @@ export default function MeetingDetailPage() {
         if (m?.id !== undefined) map.set(String(m.id), m);
       });
     }
+    if (Array.isArray(meetingDetail?.meetingMinutes)) {
+      meetingDetail.meetingMinutes.forEach((m) => {
+        if (m?.id !== undefined) {
+          const existing = map.get(String(m.id));
+          map.set(String(m.id), existing ? { ...existing, ...m } : m);
+        }
+      });
+    }
+    if (meetingDetail?.latestMeetingMinute?.id !== undefined) {
+      const latest = meetingDetail.latestMeetingMinute;
+      const existing = map.get(String(latest.id));
+      map.set(String(latest.id), existing ? { ...existing, ...latest } : latest);
+    }
     return Array.from(map.values());
-  }, [allMeetingMinutes, myMeetingMinutes]);
+  }, [allMeetingMinutes, myMeetingMinutes, meetingDetail]);
 
   const validMeetingUploadIds = useMemo(() => {
     const set = new Set<string>();
@@ -796,6 +809,7 @@ export default function MeetingDetailPage() {
       {/* ================= STEP 1: TẢI FILE GHI ÂM (IMAGE 1) ================= */}
       {currentStep === 1 && !isLoading && (
         <Step1Upload
+          meetingId={currentMeetingId}
           formData={formData}
           setFormData={setFormData}
           availableParticipants={participants}
