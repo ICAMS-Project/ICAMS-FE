@@ -23,6 +23,7 @@ import { AddMeetingRecordUserModal } from "./AddMeetingRecordUserModal";
 import { QuickAudioPlayerModal } from "./QuickAudioPlayerModal";
 import { getMeetingAudioInfo } from "../utils/audio";
 import { useTranslation } from "@/shared/i18n";
+import { useAuthStore } from "@/features/auth/store";
 import { getMeetingRoleDisplayName, isSecretary } from "@/shared/utils/role";
 
 interface MeetingRecordTableProps {
@@ -30,6 +31,7 @@ interface MeetingRecordTableProps {
   workspaceName?: string;
   workspaceUsers?: WorkspaceUser[];
   workspaceId?: string;
+  canManageMeetings?: boolean;
   onRefresh?: () => void;
 }
 
@@ -56,7 +58,7 @@ function MeetingMembersCell({
   onManageUsers,
 }: {
   meeting: MeetingRecord;
-  onManageUsers: () => void;
+  onManageUsers?: () => void;
 }) {
   const { data: meetingData, isLoading } = useMeetingRecordUsers(meeting.id);
   const { t } = useTranslation();
@@ -98,7 +100,7 @@ function MeetingMembersCell({
   return (
     <div
       onClick={onManageUsers}
-      className="cursor-pointer group py-1 space-y-1"
+      className={`${onManageUsers ? "cursor-pointer" : "cursor-default"} group py-1 space-y-1`}
       title={t("meetingTable.membersCountTitle", { count: members.length })}
     >
       <div className="flex items-center -space-x-2.5">
@@ -164,12 +166,23 @@ export function MeetingRecordTable({
   meetingRecords,
   workspaceUsers,
   workspaceId,
+  canManageMeetings,
 }: MeetingRecordTableProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { t, isEnglish } = useTranslation();
   const dateLocale = isEnglish ? "en-GB" : "vi-VN";
   const isAdminPath = location.pathname.startsWith("/admin");
+
+  const currentUserId = useAuthStore((s) =>
+    String(s.userId || s.user?.id || "").trim()
+  );
+  const currentUserWsMember = workspaceUsers?.find(
+    (u) => String(u.userId) === currentUserId
+  );
+  const wsRole = (currentUserWsMember?.workspaceRole || "").trim().toLowerCase();
+  const isWorkspaceManager =
+    canManageMeetings ?? (wsRole === "mana" || wsRole === "manager");
 
   const [selectedMeetingForEdit, setSelectedMeetingForEdit] =
     useState<MeetingRecord | null>(null);
@@ -315,7 +328,11 @@ export function MeetingRecordTable({
                     >
                       <MeetingMembersCell
                         meeting={m}
-                        onManageUsers={() => setSelectedMeetingForUsers(m)}
+                        onManageUsers={
+                          isWorkspaceManager
+                            ? () => setSelectedMeetingForUsers(m)
+                            : undefined
+                        }
                       />
                     </td>
 
@@ -338,44 +355,48 @@ export function MeetingRecordTable({
                           </Button>
                         )}
 
-                        {/* Process AI / Detail Workflow Button */}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setSelectedMeetingForUsers(m)}
-                          className="size-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10"
-                          title={t("meetingTable.manageMembers")}
-                        >
-                          <UserPlus className="size-3.5" />
-                        </Button>
+                        {/* Only Workspace Manager can add members, edit, or pause/delete meetings */}
+                        {isWorkspaceManager && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setSelectedMeetingForUsers(m)}
+                              className="size-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10"
+                              title={t("meetingTable.manageMembers")}
+                            >
+                              <UserPlus className="size-3.5" />
+                            </Button>
 
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setSelectedMeetingForEdit(m)}
-                          className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
-                          title={t("meetingTable.editMeeting")}
-                        >
-                          <Edit3 className="size-3.5" />
-                        </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setSelectedMeetingForEdit(m)}
+                              className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+                              title={t("meetingTable.editMeeting")}
+                            >
+                              <Edit3 className="size-3.5" />
+                            </Button>
 
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setSelectedMeetingForDelete(m)}
-                          className={`size-8 rounded-lg ${
-                            isActive
-                              ? "text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10"
-                              : "text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10"
-                          }`}
-                          title={
-                            isActive
-                              ? t("meetingTable.pauseMeeting")
-                              : t("meetingTable.reactivateMeeting")
-                          }
-                        >
-                          <Power className="size-3.5" />
-                        </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setSelectedMeetingForDelete(m)}
+                              className={`size-8 rounded-lg ${
+                                isActive
+                                  ? "text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10"
+                                  : "text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10"
+                              }`}
+                              title={
+                                isActive
+                                  ? t("meetingTable.pauseMeeting")
+                                  : t("meetingTable.reactivateMeeting")
+                              }
+                            >
+                              <Power className="size-3.5" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

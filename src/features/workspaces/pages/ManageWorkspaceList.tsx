@@ -13,7 +13,7 @@ import { useTranslation } from "@/shared/i18n";
 import { Pagination } from "@/shared/components/common/Pagination";
 import type { PaginationMeta } from "@/shared/types";
 import { useAuthStore } from "@/features/auth/store";
-import { isSystemAdmin } from "@/shared/utils/role";
+import { isSystemAdmin, isCustomer } from "@/shared/utils/role";
 
 export default function ManageWorkspaceList() {
   const location = useLocation();
@@ -21,6 +21,8 @@ export default function ManageWorkspaceList() {
   const { user, role } = useAuthStore();
   const isAdminPath = location.pathname.startsWith("/admin");
   const canCreateWorkspace = isAdminPath && isSystemAdmin(user?.role || role);
+  const canEditWorkspace =
+    isAdminPath && isSystemAdmin(user?.role || role) && !isCustomer(user?.role || role);
   const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -277,7 +279,11 @@ export default function ManageWorkspaceList() {
                   workspace={ws}
                   basePath={basePath}
                   onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
-                  onEdit={(target) => setSelectedWorkspaceForEdit(target)}
+                  onEdit={
+                    canEditWorkspace
+                      ? (target) => setSelectedWorkspaceForEdit(target)
+                      : undefined
+                  }
                   onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
                 />
               ))}

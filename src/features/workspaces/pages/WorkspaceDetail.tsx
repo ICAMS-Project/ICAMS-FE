@@ -9,9 +9,12 @@ import {
   Edit3,
   Plus,
   Search,
+  ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { useWorkspaceDetail } from "../hooks";
+import { useWorkspaceDetail, useMyWorkspaces } from "../hooks";
+import { useAuthStore } from "@/features/auth/store";
+import { isSystemAdmin, isCustomer } from "@/shared/utils/role";
 import {
   useWorkspaceMeetingRecords,
   CreateMeetingRecordModal,
@@ -25,16 +28,51 @@ import { useTranslation } from "@/shared/i18n";
 
 export default function WorkspaceDetail() {
   const { id } = useParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const location = useLocation();
   const isAdminPath = location.pathname.startsWith("/admin");
   const backPath = isAdminPath ? "/admin/workspaces" : "/workspaces";
 
-  const { data: workspace, isLoading } = useWorkspaceDetail(id || "");
+  const { user, role, userId: storeUserId } = useAuthStore();
+  const currentUserId = String(user?.id || storeUserId || "").trim();
+  const isAdmin = isSystemAdmin(user?.role || role);
+  const canEditWorkspace = isAdmin && !isCustomer(user?.role || role);
+
+  const { data: workspace, isLoading, isError } = useWorkspaceDetail(id || "");
+  const { data: rawMyWorkspaces, isLoading: isLoadingMyWorkspaces } = useMyWorkspaces();
+
+  const myWorkspaces = useMemo(() => {
+    if (Array.isArray(rawMyWorkspaces)) return rawMyWorkspaces;
+    const wrapped = rawMyWorkspaces as unknown as { data?: unknown } | undefined;
+    return Array.isArray(wrapped?.data) ? (wrapped.data as Array<{ id: string }>) : [];
+  }, [rawMyWorkspaces]);
+
+  const isWorkspaceMember = useMemo(() => {
+    if (isAdmin) return true;
+    if (!id || !currentUserId) return false;
+
+    const inMyWorkspaces = myWorkspaces.some((w) => String(w.id) === String(id));
+    if (inMyWorkspaces) return true;
+
+    if (workspace) {
+      const wsCreatorId = String(
+        (workspace as unknown as { creatorId?: string }).creatorId || ""
+      ).trim();
+      if (wsCreatorId && wsCreatorId === currentUserId) return true;
+
+      const usersList = workspace.workspaceUsers || [];
+      if (usersList.some((u) => String(u.userId) === currentUserId)) return true;
+    }
+
+    return false;
+  }, [isAdmin, id, currentUserId, myWorkspaces, workspace]);
+
   const {
     data: meetingRecords = [],
     isLoading: isLoadingMeetings,
-  } = useWorkspaceMeetingRecords(id);
+  } = useWorkspaceMeetingRecords(id, {
+    enabled: Boolean(id) && (isAdmin || isWorkspaceMember),
+  });
 
   const [activeTab, setActiveTab] = useState<"meetings" | "members">("meetings");
   const [meetingSearch, setMeetingSearch] = useState("");
@@ -63,7 +101,7 @@ export default function WorkspaceDetail() {
       });
   }, [meetingRecords, meetingSearch, statusFilter]);
 
-  if (isLoading) {
+  if (isLoading || (!isAdmin && !isWorkspaceMember && isLoadingMyWorkspaces && !isError)) {
     return (
       <div className="flex h-96 w-full items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -72,6 +110,31 @@ export default function WorkspaceDetail() {
             {t("workspaceDetail.loading")}
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin && !isWorkspaceMember) {
+    return (
+      <div className="p-8 max-w-2xl mx-auto text-center space-y-4">
+        <div className="size-12 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
+          <ShieldAlert className="size-6" />
+        </div>
+        <h2 className="text-base font-bold text-foreground">
+          {tr("Không có quyền truy cập Workspace", "Workspace Access Denied")}
+        </h2>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          {tr(
+            "Bạn không phải là thành viên của Không gian làm việc này hoặc Workspace không tồn tại.",
+            "You are not a member of this Workspace or it does not exist."
+          )}
+        </p>
+        <Link to={backPath}>
+          <Button variant="outline" size="sm">
+            <ArrowLeft className="mr-2 size-3.5" />
+            {t("workspaceDetail.backToList")}
+          </Button>
+        </Link>
       </div>
     );
   }
@@ -133,15 +196,17 @@ export default function WorkspaceDetail() {
 
         {/* Top-Right Action Buttons */}
         <div className="flex items-center gap-2.5 shrink-0 self-start md:self-center">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsEditOpen(true)}
-            className="text-xs h-9 rounded-xl border-border/80 hover:bg-muted"
-          >
-            <Edit3 className="mr-1.5 size-3.5" />
-            {t("workspaceDetail.editWorkspace")}
-          </Button>
+          {canEditWorkspace && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsEditOpen(true)}
+              className="text-xs h-9 rounded-xl border-border/80 hover:bg-muted"
+            >
+              <Edit3 className="mr-1.5 size-3.5" />
+              {t("workspaceDetail.editWorkspace")}
+            </Button>
+          )}
 
           <Button
             size="sm"

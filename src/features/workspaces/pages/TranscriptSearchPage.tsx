@@ -16,7 +16,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n";
-import { useSearchWorkspaceTranscripts } from "../hooks";
+import { useAuthStore } from "@/features/auth/store";
+import { isSystemAdmin } from "@/shared/utils/role";
+import { useSearchWorkspaceTranscripts, useMyWorkspaces } from "../hooks";
+import { useMeetingRecords } from "@/features/meeting-records";
 import {
   searchWorkspaceTranscriptsSchema,
   MAX_SEARCH_KEYWORD_LENGTH,
@@ -102,6 +105,47 @@ export default function TranscriptSearchPage() {
   const [searchParams] = useSearchParams();
   const isAdminPath = location.pathname.startsWith("/admin");
   const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
+
+  const { user, role, userId: storeUserId } = useAuthStore();
+  const currentUserId = String(user?.id || storeUserId || "").trim();
+  const isAdmin = isSystemAdmin(user?.role || role);
+
+  const { data: rawMyWorkspaces } = useMyWorkspaces();
+  const { data: allMeetings = [] } = useMeetingRecords();
+
+  const accessibleWorkspaceIds = useMemo(() => {
+    const set = new Set<string>();
+    const list = Array.isArray(rawMyWorkspaces)
+      ? rawMyWorkspaces
+      : Array.isArray((rawMyWorkspaces as unknown as { data?: unknown })?.data)
+      ? ((rawMyWorkspaces as unknown as { data: Array<{ id: string }> }).data)
+      : [];
+    list.forEach((w) => {
+      if (w?.id) set.add(String(w.id));
+    });
+    return set;
+  }, [rawMyWorkspaces]);
+
+  const accessibleMeetingIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!currentUserId) return set;
+    allMeetings.forEach((m) => {
+      if (m.workspaceId && accessibleWorkspaceIds.has(String(m.workspaceId))) {
+        set.add(String(m.id));
+        return;
+      }
+      if (String(m.creatorId || "") === currentUserId) {
+        set.add(String(m.id));
+        return;
+      }
+      const members =
+        m.meetingUsers || m.meetingRecordUsers || m.users || [];
+      if (members.some((u) => String(u.userId) === currentUserId)) {
+        set.add(String(m.id));
+      }
+    });
+    return set;
+  }, [allMeetings, accessibleWorkspaceIds, currentUserId]);
 
   // Query parameters từ URL (được điều khiển bởi thanh tìm kiếm trên Header)
   const queryKeyword = (searchParams.get("q") || "").trim();
@@ -220,10 +264,19 @@ export default function TranscriptSearchPage() {
     }
   );
 
-  const results: WorkspaceTranscriptSearchItem[] = useMemo(
-    () => (Array.isArray(rawResults) ? rawResults : []),
-    [rawResults]
-  );
+  const results: WorkspaceTranscriptSearchItem[] = useMemo(() => {
+    const list = Array.isArray(rawResults) ? rawResults : [];
+    if (isAdmin && isAdminPath) return list;
+    if (isAdmin) return list;
+    return list.filter((item) => {
+      const wsId = String(item.workspaceId || item["workspaces-id"] || "");
+      const mId = String(item.meetingRecordId || item["meeting-record-id"] || "");
+      return (
+        (wsId && accessibleWorkspaceIds.has(wsId)) ||
+        (mId && accessibleMeetingIds.has(mId))
+      );
+    });
+  }, [rawResults, isAdmin, isAdminPath, accessibleWorkspaceIds, accessibleMeetingIds]);
 
   // Danh sách Workspace, Meeting, Speaker duy nhất để lọc nhanh
   const workspaceOptions = useMemo(() => {

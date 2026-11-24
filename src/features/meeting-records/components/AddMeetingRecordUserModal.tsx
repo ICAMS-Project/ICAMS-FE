@@ -220,7 +220,7 @@ export function AddMeetingRecordUserModal({
   const removeMutation = useRemoveMeetingRecordUser();
 
   const toggleUserSelection = (userId: string) => {
-    if (isBatchSubmitting) return;
+    if (isBatchSubmitting || existingUserIds.has(userId)) return;
     clearErrors("userId");
     setSelectedUserIds((prev) => {
       const next = prev.includes(userId)
@@ -231,10 +231,15 @@ export function AddMeetingRecordUserModal({
     });
   };
 
+  const selectableFilteredUsers = useMemo(
+    () => filteredUsers.filter((u) => !existingUserIds.has(u.id)),
+    [filteredUsers, existingUserIds]
+  );
+
   const handleToggleSelectAllFiltered = () => {
-    if (isBatchSubmitting || filteredUsers.length === 0) return;
+    if (isBatchSubmitting || selectableFilteredUsers.length === 0) return;
     clearErrors("userId");
-    const filteredIds = filteredUsers.map((u) => u.id);
+    const filteredIds = selectableFilteredUsers.map((u) => u.id);
     const allFilteredSelected = filteredIds.every((id) =>
       selectedUserIds.includes(id)
     );
@@ -438,14 +443,16 @@ export function AddMeetingRecordUserModal({
                   )}
                 </label>
                 <div className="flex items-center gap-2">
-                  {filteredUsers.length > 0 && (
+                  {selectableFilteredUsers.length > 0 && (
                     <button
                       type="button"
                       disabled={isBatchSubmitting}
                       onClick={handleToggleSelectAllFiltered}
                       className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
                     >
-                      {filteredUsers.every((u) => selectedUserIds.includes(u.id))
+                      {selectableFilteredUsers.every((u) =>
+                        selectedUserIds.includes(u.id)
+                      )
                         ? tr("Bỏ chọn tất cả", "Deselect all")
                         : tr("Chọn tất cả", "Select all")}
                     </button>
@@ -483,12 +490,17 @@ export function AddMeetingRecordUserModal({
                       return (
                         <div
                           key={user.id}
-                          onClick={() => toggleUserSelection(user.id)}
+                          onClick={
+                            isAlreadyAssigned
+                              ? undefined
+                              : () => toggleUserSelection(user.id)
+                          }
+                          aria-disabled={isAlreadyAssigned}
                           className={`flex items-center justify-between p-2.5 text-xs transition-colors ${
-                            isSelected
+                            isAlreadyAssigned
+                              ? "bg-muted/30 opacity-65 cursor-not-allowed select-none"
+                              : isSelected
                               ? "bg-primary/10 border-l-2 border-primary cursor-pointer"
-                              : isAlreadyAssigned
-                              ? "bg-muted/30 hover:bg-muted/50 cursor-pointer"
                               : "hover:bg-muted/50 cursor-pointer"
                           }`}
                         >

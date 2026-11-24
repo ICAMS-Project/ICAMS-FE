@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useParams, useNavigate, useLocation, useSearchParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, UserPlus } from "lucide-react";
+import { ArrowLeft, Loader2, ShieldAlert, UserPlus } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { QUERY_KEYS } from "@/shared/constants";
 import {
@@ -17,7 +17,7 @@ import { Step2AiAnalysis } from "../components/workflow/Step2AiAnalysis";
 import { Step3ReviewApprove } from "../components/workflow/Step3ReviewApprove";
 import { AddMeetingRecordUserModal } from "../components/AddMeetingRecordUserModal";
 import { useMeetingRecordDetail, useMeetingRecordUsers } from "../hooks";
-import { useWorkspaceDetail } from "@/features/workspaces/hooks";
+import { useWorkspaceDetail, useMyWorkspaces } from "@/features/workspaces/hooks";
 import { audioUploadService } from "@/features/audio-uploads/services";
 import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
 import { useAudioSegmentsByUpload } from "@/features/audio-segments/hooks/useAudioSegments";
@@ -161,7 +161,10 @@ export default function MeetingDetailPage() {
   // Queries
   const { data: meetingDetail, isLoading: isLoadingMeeting } =
     useMeetingRecordDetail(currentMeetingId);
-  const { data: meetingUsersData } = useMeetingRecordUsers(currentMeetingId);
+  const { data: meetingUsersData, isLoading: isLoadingMeetingUsers } =
+    useMeetingRecordUsers(currentMeetingId);
+  const { data: rawMyWorkspaces, isLoading: isLoadingMyWorkspaces } =
+    useMyWorkspaces();
   const { data: voiceSamples } = useVoiceSamples();
   const { data: allMeetingMinutes, isLoading: isLoadingAllMinutes } = useMeetingMinutes();
   const { data: myMeetingMinutes, isLoading: isLoadingMyMinutes } = useMyMeetingMinutes();
@@ -249,8 +252,45 @@ export default function MeetingDetailPage() {
   const targetWorkspaceId =
     workspaceId || meetingDetail?.workspaceId || meetingDetail?.workspace?.id || "";
 
-  const { data: workspaceData } =
+  const { data: workspaceData, isLoading: isLoadingWorkspace } =
     useWorkspaceDetail(targetWorkspaceId);
+
+  const myWorkspacesList = useMemo(() => {
+    if (Array.isArray(rawMyWorkspaces)) return rawMyWorkspaces;
+    const wrapped = rawMyWorkspaces as unknown as { data?: unknown } | undefined;
+    return Array.isArray(wrapped?.data) ? (wrapped.data as Array<{ id: string }>) : [];
+  }, [rawMyWorkspaces]);
+
+  const canAccessMeeting = useMemo(() => {
+    if (isSystemAdmin(currentUserSystemRole)) return true;
+    const uid = String(currentUserId || "").trim();
+    if (!uid || !meetingDetail) return false;
+
+    if (String(meetingDetail.creatorId || "").trim() === uid) return true;
+    if (meetingMembers.some((m) => String(m.userId) === uid)) return true;
+
+    const wsUsers =
+      (workspaceData as { workspaceUsers?: { userId: string }[] } | undefined)
+        ?.workspaceUsers || [];
+    if (wsUsers.some((u) => String(u.userId) === uid)) return true;
+
+    if (
+      targetWorkspaceId &&
+      myWorkspacesList.some((w) => String(w.id) === String(targetWorkspaceId))
+    ) {
+      return true;
+    }
+
+    return false;
+  }, [
+    currentUserSystemRole,
+    currentUserId,
+    meetingDetail,
+    meetingMembers,
+    workspaceData,
+    targetWorkspaceId,
+    myWorkspacesList,
+  ]);
 
   const isUserWorkspaceManager = useMemo(() => {
     if (isSystemAdmin(currentUserSystemRole)) return true;
@@ -717,6 +757,51 @@ export default function MeetingDetailPage() {
     : "/workspaces";
 
   const isLoading = isLoadingMeeting && !meetingDetail;
+  const isCheckingAccess =
+    isLoadingMeeting ||
+    (!isSystemAdmin(currentUserSystemRole) &&
+      !canAccessMeeting &&
+      (isLoadingMeetingUsers ||
+        (Boolean(targetWorkspaceId) &&
+          (isLoadingWorkspace || isLoadingMyWorkspaces))));
+
+  if (isCheckingAccess) {
+    return (
+      <div className="flex h-96 w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="size-8 animate-spin text-primary" />
+          <p className="text-xs font-semibold text-muted-foreground">
+            {tr("Đang kiểm tra quyền truy cập cuộc họp...", "Verifying meeting access...")}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!meetingDetail || !canAccessMeeting) {
+    return (
+      <div className="p-8 max-w-2xl mx-auto text-center space-y-4">
+        <div className="size-12 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
+          <ShieldAlert className="size-6" />
+        </div>
+        <h2 className="text-base font-bold text-foreground">
+          {tr("Không có quyền truy cập cuộc họp", "Meeting Access Denied")}
+        </h2>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          {tr(
+            "Bạn không được mời tham gia cuộc họp này hoặc cuộc họp không tồn tại.",
+            "You were not invited to this meeting or it does not exist."
+          )}
+        </p>
+        <Link to={isAdminPath ? "/admin/workspaces" : "/workspaces"}>
+          <Button variant="outline" size="sm">
+            <ArrowLeft className="mr-2 size-3.5" />
+            {tr("Quay lại Không gian làm việc", "Back to Workspaces")}
+          </Button>
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6 animate-in fade-in duration-200">

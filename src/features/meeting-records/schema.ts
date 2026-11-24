@@ -1,14 +1,37 @@
 import { z } from "zod";
 
+const meetingTitleSchema = z
+  .string()
+  .refine(
+    (val) => val.trim().length > 0,
+    "Tiêu đề cuộc họp là bắt buộc"
+  )
+  .refine(
+    (val) => val.trim().length >= 2,
+    "Tiêu đề phải có ít nhất 2 ký tự"
+  )
+  .refine(
+    (val) => !/\s{2,}/.test(val),
+    "Tiêu đề cuộc họp không được chứa khoảng trống liên tục"
+  );
+
+const meetingDescriptionSchema = z
+  .string()
+  .refine(
+    (val) => !/\s{2,}/.test(val),
+    "Mô tả cuộc họp không được chứa khoảng trống liên tục"
+  )
+  .refine(
+    (val) => val.length === 0 || val.trim().length > 0,
+    "Mô tả cuộc họp không được chỉ chứa khoảng trống"
+  );
+
 export const createMeetingRecordSchema = z.object({
-  title: z
-    .string()
-    .min(1, "Tiêu đề cuộc họp là bắt buộc")
-    .min(2, "Tiêu đề phải có ít nhất 2 ký tự"),
+  title: meetingTitleSchema,
   scheduledStart: z
     .string()
     .min(1, "Thời gian bắt đầu cuộc họp là bắt buộc"),
-  description: z.string().optional(),
+  description: meetingDescriptionSchema.optional(),
   workspaceId: z
     .string()
     .min(1, "Vui lòng chọn hoặc cung cấp Không gian làm việc (Workspace)"),
@@ -17,14 +40,11 @@ export const createMeetingRecordSchema = z.object({
 export type CreateMeetingRecordFormData = z.infer<typeof createMeetingRecordSchema>;
 
 export const updateMeetingRecordSchema = z.object({
-  title: z
-    .string()
-    .min(1, "Tiêu đề cuộc họp là bắt buộc")
-    .min(2, "Tiêu đề phải có ít nhất 2 ký tự"),
+  title: meetingTitleSchema,
   scheduledStart: z
     .string()
     .min(1, "Thời gian bắt đầu cuộc họp là bắt buộc"),
-  description: z.string().optional(),
+  description: meetingDescriptionSchema.optional(),
   workspaceId: z.string().optional(),
 });
 

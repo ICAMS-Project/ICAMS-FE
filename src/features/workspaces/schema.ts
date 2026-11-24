@@ -2,31 +2,47 @@ import { z } from "zod";
 
 export const MAX_WORKSPACE_NAME_LENGTH = 50;
 
+const workspaceNameSchema = z
+  .string()
+  .refine(
+    (val) => val.trim().length > 0,
+    "Tên không gian làm việc là bắt buộc"
+  )
+  .refine(
+    (val) => val.trim().length >= 2,
+    "Tên không gian làm việc phải có ít nhất 2 ký tự"
+  )
+  .max(
+    MAX_WORKSPACE_NAME_LENGTH,
+    `Tên không gian làm việc không được vượt quá ${MAX_WORKSPACE_NAME_LENGTH} ký tự`
+  )
+  .refine(
+    (val) => !/\s{2,}/.test(val),
+    "Tên không gian làm việc không được chứa khoảng trống liên tục"
+  );
+
+const workspaceDescriptionSchema = z
+  .string()
+  .refine(
+    (val) => !/\s{2,}/.test(val),
+    "Mô tả không được chứa khoảng trống liên tục"
+  )
+  .refine(
+    (val) => val.length === 0 || val.trim().length > 0,
+    "Mô tả không được chỉ chứa khoảng trống"
+  );
+
 export const createWorkspaceSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Tên không gian làm việc là bắt buộc")
-    .min(2, "Tên không gian làm việc phải có ít nhất 2 ký tự")
-    .max(
-      MAX_WORKSPACE_NAME_LENGTH,
-      `Tên không gian làm việc không được vượt quá ${MAX_WORKSPACE_NAME_LENGTH} ký tự`
-    )
-    .refine(
-      (val) => !/\s/.test(val),
-      "Tên không gian làm việc không được chứa khoảng trống"
-    ),
-  description: z.string(),
+  name: workspaceNameSchema,
+  description: workspaceDescriptionSchema,
   isActive: z.enum(["active", "inactive"]),
 });
 
 export type WorkspaceFormData = z.infer<typeof createWorkspaceSchema>;
 
 export const updateWorkspaceSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Tên không gian làm việc là bắt buộc")
-    .min(2, "Tên không gian làm việc phải có ít nhất 2 ký tự"),
-  description: z.string().optional(),
+  name: workspaceNameSchema,
+  description: workspaceDescriptionSchema.optional(),
   isActive: z.enum(["active", "inactive"]),
 });
 

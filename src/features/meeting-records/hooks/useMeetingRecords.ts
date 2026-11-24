@@ -40,7 +40,10 @@ export function useMeetingRecordEmails(meetingRecordId?: string) {
   });
 }
 
-export function useWorkspaceMeetingRecords(workspaceId?: string) {
+export function useWorkspaceMeetingRecords(
+  workspaceId?: string,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: workspaceId
       ? QUERY_KEYS.WORKSPACE_MEETING_RECORDS(workspaceId)
@@ -77,7 +80,10 @@ export function useWorkspaceMeetingRecords(workspaceId?: string) {
 
       return detailedRecords;
     },
-    enabled: !!workspaceId,
+    enabled:
+      options?.enabled !== undefined
+        ? Boolean(workspaceId) && options.enabled
+        : !!workspaceId,
   });
 }
 
