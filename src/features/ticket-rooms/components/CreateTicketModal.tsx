@@ -287,7 +287,7 @@ export function CreateTicketModal({
           reset();
           setRecipientError(null);
           onOpenChange(false);
-          onSuccess?.(normalized);
+          onSuccess?.(normalized as TicketRoom);
         },
       }
     );

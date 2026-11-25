@@ -4,21 +4,36 @@ import type {
   TicketRoom,
   TicketRoomListResponse,
   TicketRoomStatus,
+  GetTicketRoomsQueryParams,
   CreateTicketRoomDto,
+  CreatePublicTicketRoomDto,
+  CreatePublicTicketRoomResponse,
   AssignTicketRoomDto,
   UpdateTicketRoomStatusDto,
   TicketMessage,
   GetTicketMessagesQueryParams,
   SendTicketMessageDto,
+  SendGuestTicketMessageDto,
 } from "./types";
 
+export const GUEST_ACTIVE_TICKET_ROOM_KEY = "guest_active_ticket_room_id";
+export const GUEST_SUPPORT_NAME_KEY = "guest_support_name";
+
 export const ticketRoomService = {
-  // GET /ticket-rooms - Lấy danh sách các phòng hỗ trợ (System Admin: xem tất cả, Customer: xem của bản thân; hỗ trợ lọc theo status)
-  async getAll(status?: TicketRoomStatus | string): Promise<TicketRoomListResponse> {
+  // GET /ticket-rooms - Lấy danh sách các phòng hỗ trợ (System Admin: xem tất cả, Customer: xem của bản thân; hỗ trợ lọc theo status & phân trang)
+  async getAll(
+    statusOrParams?: TicketRoomStatus | string | GetTicketRoomsQueryParams
+  ): Promise<TicketRoomListResponse> {
+    const params: GetTicketRoomsQueryParams | undefined =
+      typeof statusOrParams === "string"
+        ? statusOrParams
+          ? { status: statusOrParams }
+          : undefined
+        : statusOrParams;
     const response = (await apiClient.get<TicketRoomListResponse>(
       API_ENDPOINTS.TICKET_ROOMS.BASE,
       {
-        params: status ? { status } : undefined,
+        params,
       }
     )) as unknown as
       | TicketRoom[]
@@ -57,6 +72,23 @@ export const ticketRoomService = {
       data
     )) as unknown as { ticketRoom?: TicketRoom; room?: TicketRoom; ticket?: TicketRoom };
     return (response?.ticketRoom || response?.room || response?.ticket || response) as TicketRoom;
+  },
+
+  // POST /ticket-rooms/public - Mở phòng hỗ trợ công khai (Có chống Spam & Honeypot)
+  async createPublic(
+    data: CreatePublicTicketRoomDto
+  ): Promise<CreatePublicTicketRoomResponse> {
+    const response = (await apiClient.post<CreatePublicTicketRoomResponse>(
+      API_ENDPOINTS.TICKET_ROOMS.PUBLIC,
+      {
+        ...data,
+        website: "",
+      }
+    )) as unknown as CreatePublicTicketRoomResponse;
+    if (response?.room?.id && typeof window !== "undefined") {
+      localStorage.setItem(GUEST_ACTIVE_TICKET_ROOM_KEY, response.room.id);
+    }
+    return response;
   },
 
   // PATCH /ticket-rooms/{id}/assign - Phân công System Admin xử lý ticket (Chỉ System Admin)
@@ -129,5 +161,84 @@ export const ticketRoomService = {
       API_ENDPOINTS.TICKET_ROOMS.MESSAGES_READ(ticketRoomId)
     );
     return response;
+  },
+
+  // ─── Guest Flow REST APIs (@Public() - Không cần JWT Token) ──────────────
+
+  // POST /ticket-rooms/guest - Guest mở phòng yêu cầu hỗ trợ mới
+  async createGuest(
+    data: CreatePublicTicketRoomDto
+  ): Promise<CreatePublicTicketRoomResponse> {
+    const response = (await apiClient.post<CreatePublicTicketRoomResponse>(
+      API_ENDPOINTS.TICKET_ROOMS.GUEST,
+      {
+        ...data,
+        website: "",
+      }
+    )) as unknown as CreatePublicTicketRoomResponse;
+    if (typeof window !== "undefined") {
+      if (response?.room?.id) {
+        localStorage.setItem(GUEST_ACTIVE_TICKET_ROOM_KEY, response.room.id);
+      }
+      if (data.fullName?.trim()) {
+        localStorage.setItem(GUEST_SUPPORT_NAME_KEY, data.fullName.trim());
+      }
+    }
+    return response;
+  },
+
+  // GET /ticket-rooms/guest/{ticketRoomId} - Guest xem thông tin phòng & trạng thái Admin tiếp nhận
+  async getGuestRoom(ticketRoomId: string): Promise<TicketRoom> {
+    const response = (await apiClient.get<TicketRoom>(
+      API_ENDPOINTS.TICKET_ROOMS.GUEST_BY_ID(ticketRoomId)
+    )) as unknown as { ticketRoom?: TicketRoom; room?: TicketRoom; ticket?: TicketRoom };
+    return (response?.ticketRoom || response?.room || response?.ticket || response) as TicketRoom;
+  },
+
+  // GET /ticket-rooms/guest/{ticketRoomId}/messages - Guest lấy lịch sử tin nhắn
+  async getGuestMessages(
+    ticketRoomId: string,
+    params?: GetTicketMessagesQueryParams
+  ): Promise<TicketMessage[]> {
+    const response = (await apiClient.get(
+      API_ENDPOINTS.TICKET_ROOMS.GUEST_MESSAGES(ticketRoomId),
+      {
+        params: {
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 50,
+        },
+      }
+    )) as unknown as
+      | TicketMessage[]
+      | { messages?: TicketMessage[]; history_chat?: TicketMessage[]; data?: TicketMessage[] };
+    if (Array.isArray(response)) {
+      return response;
+    }
+    return response?.messages || response?.history_chat || response?.data || [];
+  },
+
+  // POST /ticket-rooms/guest/{ticketRoomId}/messages - Guest gửi tin nhắn chat với System Admin
+  async sendGuestMessage(
+    ticketRoomId: string,
+    data: SendGuestTicketMessageDto
+  ): Promise<TicketMessage> {
+    const response = await apiClient.post<TicketMessage>(
+      API_ENDPOINTS.TICKET_ROOMS.GUEST_MESSAGES(ticketRoomId),
+      {
+        content: data.content,
+        guestName: data.guestName || undefined,
+        messageType: data.messageType || "text",
+        storageObjectId: data.storageObjectId || null,
+      }
+    );
+    return response as unknown as TicketMessage;
+  },
+
+  // PATCH /ticket-rooms/guest/{ticketRoomId}/close - Guest chủ động đóng phòng hỗ trợ
+  async closeGuestRoom(ticketRoomId: string): Promise<TicketRoom> {
+    const response = (await apiClient.patch<TicketRoom>(
+      API_ENDPOINTS.TICKET_ROOMS.GUEST_CLOSE(ticketRoomId)
+    )) as unknown as { ticketRoom?: TicketRoom; room?: TicketRoom; ticket?: TicketRoom };
+    return (response?.ticketRoom || response?.room || response?.ticket || response) as TicketRoom;
   },
 };

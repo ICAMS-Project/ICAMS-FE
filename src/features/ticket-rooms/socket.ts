@@ -80,6 +80,24 @@ export function connectTicketSocket(token?: string): Socket {
 /**
  * Ngắt kết nối socket và giải phóng instance
  */
+export function createGuestTicketSocket(
+  ticketRoomId: string,
+  guestName?: string
+): Socket {
+  const baseUrl = env.API_URL.replace(/\/+$/, "");
+  return io(baseUrl, {
+    transports: ["websocket"],
+    reconnection: true,
+    reconnectionAttempts: 5,
+    reconnectionDelay: 1000,
+    auth: {
+      isGuest: true,
+      ticketRoomId,
+      guestName: guestName || undefined,
+    },
+  });
+}
+
 export function disconnectTicketSocket(): void {
   if (socketInstance) {
     socketInstance.removeAllListeners();

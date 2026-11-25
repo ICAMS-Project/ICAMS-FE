@@ -5,18 +5,30 @@ import { ticketRoomService } from "../services";
 import type {
   TicketRoom,
   TicketRoomStatus,
+  GetTicketRoomsQueryParams,
   CreateTicketRoomDto,
+  CreatePublicTicketRoomDto,
+  CreatePublicTicketRoomResponse,
   AssignTicketRoomDto,
   UpdateTicketRoomStatusDto,
   SendTicketMessageDto,
 } from "../types";
 
-export function useTicketRooms(status?: TicketRoomStatus | string) {
+export function useTicketRooms(
+  statusOrParams?: TicketRoomStatus | string | GetTicketRoomsQueryParams
+) {
+  const keyParam =
+    typeof statusOrParams === "string"
+      ? statusOrParams
+      : statusOrParams?.status;
   return useQuery({
-    queryKey: status
-      ? QUERY_KEYS.TICKET_ROOMS_BY_STATUS(status)
-      : QUERY_KEYS.TICKET_ROOMS,
-    queryFn: () => ticketRoomService.getAll(status),
+    queryKey:
+      typeof statusOrParams === "object" && statusOrParams !== null
+        ? [...QUERY_KEYS.TICKET_ROOMS, statusOrParams]
+        : keyParam
+        ? QUERY_KEYS.TICKET_ROOMS_BY_STATUS(keyParam)
+        : QUERY_KEYS.TICKET_ROOMS,
+    queryFn: () => ticketRoomService.getAll(statusOrParams),
   });
 }
 
@@ -46,6 +58,87 @@ export function useCreateTicketRoom(options?: {
         err?.response?.data?.message ||
         err?.message ||
         "Mở phòng hỗ trợ thất bại, vui lòng thử lại.";
+      toast.error(message);
+    },
+  });
+}
+
+export function useCreatePublicTicketRoom(options?: {
+  onSuccess?: (result: CreatePublicTicketRoomResponse) => void;
+  onRateLimited?: (retryAfterSeconds: number) => void;
+}) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreatePublicTicketRoomDto) =>
+      ticketRoomService.createPublic(data),
+    onSuccess: (result) => {
+      toast.success(
+        result?.message || "Đã gửi yêu cầu hỗ trợ và tạo phòng hỗ trợ thành công!"
+      );
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
+      options?.onSuccess?.(result);
+    },
+    onError: (error: unknown) => {
+      const err = error as {
+        response?: {
+          status?: number;
+          data?: { message?: string; retryAfterSeconds?: number };
+        };
+        message?: string;
+      };
+      if (err?.response?.status === 429) {
+        const retryAfter = err.response.data?.retryAfterSeconds ?? 60;
+        options?.onRateLimited?.(retryAfter);
+        const msg =
+          err.response.data?.message ||
+          "Bạn thao tác quá nhanh, vui lòng thử lại sau.";
+        toast.error(`${msg} (Thử lại sau ${retryAfter}s)`);
+        return;
+      }
+      const message =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Không thể gửi yêu cầu hỗ trợ, vui lòng thử lại.";
+      toast.error(message);
+    },
+  });
+}
+
+export function useCreateGuestTicketRoom(options?: {
+  onSuccess?: (result: CreatePublicTicketRoomResponse) => void;
+  onRateLimited?: (retryAfterSeconds: number) => void;
+}) {
+  return useMutation({
+    mutationFn: (data: CreatePublicTicketRoomDto) =>
+      ticketRoomService.createGuest(data),
+    onSuccess: (result) => {
+      toast.success(
+        result?.message || "Đã mở phòng hỗ trợ thành công!"
+      );
+      options?.onSuccess?.(result);
+    },
+    onError: (error: unknown) => {
+      const err = error as {
+        response?: {
+          status?: number;
+          data?: { message?: string; retryAfterSeconds?: number };
+        };
+        message?: string;
+      };
+      if (err?.response?.status === 429) {
+        const retryAfter = err.response.data?.retryAfterSeconds ?? 60;
+        options?.onRateLimited?.(retryAfter);
+        const msg =
+          err.response.data?.message ||
+          "Bạn thao tác quá nhanh, vui lòng thử lại sau.";
+        toast.error(`${msg} (Thử lại sau ${retryAfter}s)`);
+        return;
+      }
+      const message =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Không thể mở phòng hỗ trợ, vui lòng thử lại.";
       toast.error(message);
     },
   });

@@ -107,6 +107,11 @@ export const API_ENDPOINTS = {
     },
     TICKET_ROOMS: {
         BASE: "/ticket-rooms",
+        PUBLIC: "/ticket-rooms/public",
+        GUEST: "/ticket-rooms/guest",
+        GUEST_BY_ID: (ticketRoomId: string | number) => `/ticket-rooms/guest/${ticketRoomId}`,
+        GUEST_MESSAGES: (ticketRoomId: string | number) => `/ticket-rooms/guest/${ticketRoomId}/messages`,
+        GUEST_CLOSE: (ticketRoomId: string | number) => `/ticket-rooms/guest/${ticketRoomId}/close`,
         BY_ID: (id: string | number) => `/ticket-rooms/${id}`,
         ASSIGN: (id: string | number) => `/ticket-rooms/${id}/assign`,
         STATUS: (id: string | number) => `/ticket-rooms/${id}/status`,

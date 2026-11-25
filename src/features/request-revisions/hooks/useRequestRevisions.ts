@@ -89,7 +89,14 @@ export function useUpdateRequestRevision(options?: {
                     title: m.title || "Biên bản cuộc họp",
                     summary: m.summary || "",
                     conclusions: m.conclusions || "",
-                    keyDecisions: m.keyDecisions || "",
+                    keyDecisions: Array.isArray(m.keyDecisions)
+                      ? m.keyDecisions
+                          .map((d) => (typeof d === "string" ? d : d?.content || "").trim())
+                          .filter(Boolean)
+                          .map((content) => ({ content, transcriptIds: [] }))
+                      : m.keyDecisions
+                      ? [{ content: m.keyDecisions, transcriptIds: [] }]
+                      : [],
                     status: "approved",
                     participants:
                       typeof m.participants === "string" ? m.participants : "",

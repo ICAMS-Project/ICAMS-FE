@@ -14,6 +14,7 @@ import type {
   TicketRoom,
   NewTicketMessageEvent,
   TicketStatusChangedEvent,
+  TicketAssignedEvent,
   RealtimeNotification,
 } from "../types";
 
@@ -95,6 +96,16 @@ export function useTicketSocket() {
       }
     };
 
+    // 5b. Khi phòng hỗ trợ được gán người phụ trách (ticket_assigned)
+    const handleTicketAssigned = (data: TicketAssignedEvent) => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
+      if (data?.ticketRoomId) {
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.TICKET_ROOM_DETAIL(data.ticketRoomId),
+        });
+      }
+    };
+
     // 6. Xử lý Realtime Notifications từ kênh cá nhân user_{userId} (Đồng bộ cache cho Ticket Rooms)
     const handleNewNotification = (notif: RealtimeNotification) => {
       if (!notif) return;
@@ -114,6 +125,7 @@ export function useTicketSocket() {
     socket.on("new_ticket_room", handleNewTicketRoom);
     socket.on("new_ticket_message", handleNewTicketMessage);
     socket.on("ticket_status_changed", handleTicketStatusChanged);
+    socket.on("ticket_assigned", handleTicketAssigned);
     socket.on("new_notification", handleNewNotification);
 
     if (socket.connected) {
@@ -128,6 +140,7 @@ export function useTicketSocket() {
       socket.off("new_ticket_room", handleNewTicketRoom);
       socket.off("new_ticket_message", handleNewTicketMessage);
       socket.off("ticket_status_changed", handleTicketStatusChanged);
+      socket.off("ticket_assigned", handleTicketAssigned);
       socket.off("new_notification", handleNewNotification);
     };
   }, [access_token, isAdmin, queryClient, navigate]);

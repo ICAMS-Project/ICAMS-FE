@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, FileAudio, Clock, Calendar, Trash2, CheckCircle2 } from "lucide-react";
+import { Play, FileAudio, Clock, Calendar, Trash2, CheckCircle2, RotateCcw, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +12,7 @@ import {
   useVoiceSampleDetail,
   useDeleteVoiceSample,
   useSetDefaultVoiceSample,
+  useUpdateVoiceSample,
 } from "../hooks/useVoiceSamples";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { ErrorState } from "@/shared/components/common/ErrorState";
@@ -36,6 +37,7 @@ export function VoiceSampleDetailModal({
   const { data: sample, isLoading, error } = useVoiceSampleDetail(id || "");
   const deleteMutation = useDeleteVoiceSample();
   const setDefaultMutation = useSetDefaultVoiceSample();
+  const updateSampleMutation = useUpdateVoiceSample();
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
 
   const { data: meUser } = useGetMeQuery();
@@ -227,13 +229,38 @@ export function VoiceSampleDetailModal({
                   )}
                 </div>
               ) : (
-                <div className="pt-2">
+                <div className="pt-2 space-y-2.5">
                   <div className="w-full py-2.5 px-3 rounded-full bg-slate-500/10 border border-slate-500/20 text-center text-xs font-semibold text-slate-600 dark:text-slate-400">
                     {tr(
-                      "Hồ sơ này đã chuyển sang trạng thái Deleted",
-                      "This profile has been marked as Deleted"
+                      "Hồ sơ này đã xóa",
+                      "This profile has been deleted"
                     )}
                   </div>
+                  {isAdminRestricted && (
+                    <Button
+                      type="button"
+                      disabled={updateSampleMutation.isPending}
+                      onClick={() =>
+                        updateSampleMutation.mutate({
+                          id: sample.id,
+                          data: { sampleStatus: "Completed" },
+                        })
+                      }
+                      className="w-full h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {updateSampleMutation.isPending ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="size-4" />
+                      )}
+                      <span>
+                        {tr(
+                          "Khôi phục mẫu giọng",
+                          "Restore voice sample"
+                        )}
+                      </span>
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

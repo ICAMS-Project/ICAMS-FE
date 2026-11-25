@@ -81,8 +81,14 @@ export function MeetingMinutesTab({ upload, isCompleted }: MeetingMinutesTabProp
     );
   }
 
-  // Parse sections by lines if they exist, to render as distinct bullet items like in the screenshot
-  const decisionsList = latestMinute.keyDecisions ? latestMinute.keyDecisions.split('\n').filter(l => l.trim() !== '') : [];
+  // Parse sections by lines or array items if they exist
+  const decisionsList: string[] = Array.isArray(latestMinute.keyDecisions)
+    ? latestMinute.keyDecisions
+        .map((d) => (typeof d === "string" ? d : d?.content || "").trim())
+        .filter((l) => l !== "")
+    : latestMinute.keyDecisions
+    ? latestMinute.keyDecisions.split("\n").filter((l) => l.trim() !== "")
+    : [];
   const conclusionsList = latestMinute.conclusions ? latestMinute.conclusions.split('\n').filter(l => l.trim() !== '') : [];
 
   return (

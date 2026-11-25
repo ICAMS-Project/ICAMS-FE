@@ -35,6 +35,13 @@ export interface MeetingMinutePdfStorage {
   downloadUrl?: string | null;
 }
 
+export interface MeetingMinuteKeyDecisionItem {
+  id?: string;
+  content: string;
+  createdAt?: string;
+  transcripts?: unknown[];
+}
+
 export interface MeetingMinute {
   id: string | number;
   audioUploadId: string | number;
@@ -44,7 +51,7 @@ export interface MeetingMinute {
   title: string;
   participants: string;
   summary: string;
-  keyDecisions: string;
+  keyDecisions: string | MeetingMinuteKeyDecisionItem[];
   conclusions: string;
   status: string;
   generatedAt: string;
@@ -57,17 +64,32 @@ export interface MeetingMinute {
   pdfStorage?: MeetingMinutePdfStorage | null;
 }
 
+export interface UpdateMeetingMinuteKeyDecisionDto {
+  content: string;
+  transcriptIds?: string[];
+}
+
+export interface UpdateMeetingMinuteActionItemDto {
+  description: string;
+  personResponsible?: string | null;
+  startTime?: string | null;
+  deadline?: string | null;
+  status: string;
+  transcriptIds?: string[];
+}
+
 export interface UpdateMeetingMinuteDto {
   audioUploadId?: string | number;
   meetingId?: string;
   title?: string;
   participants?: string;
   summary?: string;
-  keyDecisions?: string;
+  keyDecisions?: string | UpdateMeetingMinuteKeyDecisionDto[];
   conclusions?: string;
   status?: string;
   version?: number;
-  actionItems?: ActionItem[];
+  pdfStorageId?: string;
+  actionItems?: UpdateMeetingMinuteActionItemDto[];
 }
 
 export interface MeetingMinutesSummaryPayload {

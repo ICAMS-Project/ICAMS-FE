@@ -91,11 +91,21 @@ export interface MeetingMinutesData {
   approvedAt?: string;
 }
 
+const extractPointText = (item: unknown): string => {
+  if (typeof item === "string") return item.trim();
+  if (item && typeof item === "object") {
+    const obj = item as Record<string, unknown>;
+    const val = obj.content ?? obj.text ?? obj.description ?? obj.title ?? "";
+    return typeof val === "string" ? val.trim() : "";
+  }
+  return String(item ?? "").trim();
+};
+
 const splitPoints = (text?: unknown): string[] => {
   if (!text) return [];
   if (Array.isArray(text)) {
     return text
-      .map((item) => String(item ?? "").trim())
+      .map(extractPointText)
       .filter((s) => s.length > 0 && s.toLowerCase() !== "chưa xác định");
   }
   if (typeof text !== "string") return [];
@@ -175,18 +185,23 @@ const parseMinuteData = (
   let mappedActions: ActionItem[] = [];
 
   if (Array.isArray(rawActionItems) && rawActionItems.length > 0) {
-    mappedActions = rawActionItems.map((itemUnknown: unknown, idx: number) => {
-      const item = (itemUnknown && typeof itemUnknown === "object" ? itemUnknown : {}) as Record<string, unknown>;
-      return {
-        id: String(item.id || `act-${idx}`),
-        task: String(item.description || item.task || ""),
-        assigneeName: String(item.personResponsible || item.assigneeName || (participants[0]?.name ?? _tr("Thành viên cuộc họp", "Meeting Participant"))),
-        dueDate: item.deadline
-          ? new Date(String(item.deadline)).toLocaleDateString("vi-VN")
-          : String(item.dueDate || _tr("Chưa xác định", "TBD")),
-        completed: item.status === "completed" || Boolean(item.completed),
-      };
-    });
+    mappedActions = rawActionItems
+      .filter((itemUnknown: unknown) => {
+        const item = (itemUnknown && typeof itemUnknown === "object" ? itemUnknown : {}) as Record<string, unknown>;
+        return String(item.status || "").toLowerCase() !== "inactive";
+      })
+      .map((itemUnknown: unknown, idx: number) => {
+        const item = (itemUnknown && typeof itemUnknown === "object" ? itemUnknown : {}) as Record<string, unknown>;
+        return {
+          id: String(item.id || `act-${idx}`),
+          task: String(item.description || item.task || ""),
+          assigneeName: String(item.personResponsible || item.assigneeName || (participants[0]?.name ?? _tr("Thành viên cuộc họp", "Meeting Participant"))),
+          dueDate: item.deadline
+            ? new Date(String(item.deadline)).toLocaleDateString("vi-VN")
+            : String(item.dueDate || _tr("Chưa xác định", "TBD")),
+          completed: item.status === "completed" || Boolean(item.completed),
+        };
+      });
   }
 
   const isApproved =
@@ -917,7 +932,17 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       title: currentMinute?.title || meetingTitle || "Biên bản cuộc họp",
       summary: nextSummary,
       conclusions: nextDiscussions.join("\n"),
-      keyDecisions: nextDecisions.join("\n"),
+      keyDecisions: nextDecisions
+        .map((d) => d.trim())
+        .filter(Boolean)
+        .map((content) => ({ content, transcriptIds: [] })),
+      actionItems: (nextActions || []).map((act) => ({
+        description: act.task,
+        personResponsible: act.assigneeName?.trim() || undefined,
+        deadline: parseActionDeadlineToIso(act.dueDate),
+        status: act.completed ? "completed" : "pending",
+        transcriptIds: [],
+      })),
       status: nextStatus,
       participants:
         typeof currentMinute?.participants === "string"
@@ -930,16 +955,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       version: currentMinute?.version || 1,
     };
 
-    if (nextActions && nextActions.length > 0) {
-      payload.actionItems = nextActions.map((act) => ({
-        id: String(act.id).startsWith("act-") ? undefined : act.id,
-        description: act.task,
-        personResponsible: act.assigneeName,
-        deadline: act.dueDate,
-        status: act.completed ? "completed" : "pending",
-      })) as UpdateMeetingMinuteDto["actionItems"];
-    }
-
     try {
       await updateMinuteMutation.mutateAsync({
         id: targetId,
@@ -947,23 +962,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       });
       return true;
     } catch (err: unknown) {
-      const error = err as { response?: { status?: number } };
-      // If 400 Bad Request happens because actionItems is not in backend DTO, retry with Swagger Image 3 schema
-      if (error?.response?.status === 400 && payload.actionItems) {
-        try {
-          const fallbackPayload = { ...payload };
-          delete fallbackPayload.actionItems;
-          await updateMinuteMutation.mutateAsync({
-            id: targetId,
-            data: fallbackPayload,
-          });
-          return true;
-        } catch (fallbackErr) {
-          console.error("Lỗi lưu biên bản (fallback):", fallbackErr);
-          toast.error("Không thể lưu biên bản xuống hệ thống!");
-          return false;
-        }
-      }
       console.error("Lỗi lưu biên bản:", err);
       toast.error("Không thể lưu biên bản xuống hệ thống!");
       return false;
@@ -1035,6 +1033,27 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const handleCancelEditAll = () => {
     setIsEditingMinutes(false);
     setDraftMinutes(null);
+  };
+
+  const parseActionDeadlineToIso = (raw?: string): string | undefined => {
+    const trimmed = (raw || "").trim();
+    if (
+      !trimmed ||
+      trimmed.toLowerCase() === "chưa xác định" ||
+      trimmed.toLowerCase() === "tbd"
+    ) {
+      return undefined;
+    }
+    const vnMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (vnMatch) {
+      const [, dd, mm, yyyy] = vnMatch;
+      const d = new Date(
+        Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd), 17, 0, 0)
+      );
+      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+    }
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
   };
 
   const handleSaveAllMinutes = async () => {
@@ -1792,11 +1811,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               )}
             </div>
 
-            {/* 2. Các điểm thảo luận trọng tâm */}
+            {/* 2. Kết luận cuộc họp (Conclusions) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  {tr("2. CÁC ĐIỂM THẢO LUẬN TRỌNG TÂM (KEY DISCUSSIONS)", "2. KEY DISCUSSIONS")}
+                  {tr("2. KẾT LUẬN CUỘC HỌP (CONCLUSIONS)", "2. CONCLUSIONS")}
                 </h4>
                 {isEditingMinutes && draftMinutes && (
                   <button
@@ -1811,7 +1830,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="size-3" />
-                    <span>{tr("Thêm ý kiến", "Add discussion")}</span>
+                    <span>{tr("Thêm kết luận", "Add conclusion")}</span>
                   </button>
                 )}
               </div>
@@ -1824,7 +1843,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       <input
                         type="text"
                         value={point}
-                        placeholder={tr("Nhập nội dung ý kiến thảo luận...", "Enter discussion point...")}
+                        placeholder={tr("Nhập nội dung kết luận...", "Enter conclusion...")}
                         onChange={(e) => {
                           const val = e.target.value;
                           setDraftMinutes((prev) => {
@@ -1838,7 +1857,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       />
                       <button
                         type="button"
-                        title={tr("Xóa ý kiến này", "Delete discussion")}
+                        title={tr("Xóa kết luận này", "Delete conclusion")}
                         onClick={() =>
                           setDraftMinutes((prev) =>
                             prev

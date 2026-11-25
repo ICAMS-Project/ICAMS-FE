@@ -14,17 +14,20 @@ import type {
   UserTypingEvent,
   MessagesReadEvent,
   TicketStatusChangedEvent,
+  TicketAssignedEvent,
   TicketMessageType,
 } from "../types";
 
 export interface UseTicketRoomChatOptions {
   ticketRoomId?: string;
   onStatusChanged?: (status: TicketRoomStatus) => void;
+  onTicketAssigned?: (event: TicketAssignedEvent) => void;
 }
 
 export function useTicketRoomChat({
   ticketRoomId,
   onStatusChanged,
+  onTicketAssigned,
 }: UseTicketRoomChatOptions) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
@@ -68,10 +71,15 @@ export function useTicketRoomChat({
   const selfTypingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMarkedReadRoomIdRef = useRef<string | null>(null);
   const onStatusChangedRef = useRef(onStatusChanged);
+  const onTicketAssignedRef = useRef(onTicketAssigned);
 
   useEffect(() => {
     onStatusChangedRef.current = onStatusChanged;
   }, [onStatusChanged]);
+
+  useEffect(() => {
+    onTicketAssignedRef.current = onTicketAssigned;
+  }, [onTicketAssigned]);
 
   const [prevTicketRoomId, setPrevTicketRoomId] = useState(ticketRoomId);
   if (ticketRoomId !== prevTicketRoomId) {
@@ -262,6 +270,18 @@ export function useTicketRoomChat({
       }
     };
 
+    // Lắng nghe ticket_assigned (khi Admin trả lời lần đầu hoặc được phân công)
+    const handleTicketAssigned = (data: TicketAssignedEvent) => {
+      if (data?.ticketRoomId === ticketRoomId) {
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.TICKET_ROOM_DETAIL(ticketRoomId),
+        });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TICKET_ROOMS });
+        onTicketAssignedRef.current?.(data);
+        onStatusChangedRef.current?.("in_progress");
+      }
+    };
+
     socket.on("history_chat", handleHistoryChat);
     socket.on("new_message", handleNewMessage);
     socket.on("user_joined", handleUserJoined);
@@ -269,6 +289,7 @@ export function useTicketRoomChat({
     socket.on("user_typing", handleUserTyping);
     socket.on("messages_read", handleMessagesRead);
     socket.on("ticket_status_changed", handleStatusChanged);
+    socket.on("ticket_assigned", handleTicketAssigned);
 
     return () => {
       clearTimeout(fallbackTimer);
@@ -281,6 +302,7 @@ export function useTicketRoomChat({
       socket.off("user_typing", handleUserTyping);
       socket.off("messages_read", handleMessagesRead);
       socket.off("ticket_status_changed", handleStatusChanged);
+      socket.off("ticket_assigned", handleTicketAssigned);
 
       Object.values(typingTimeoutRef.current).forEach((t) => clearTimeout(t));
       typingTimeoutRef.current = {};

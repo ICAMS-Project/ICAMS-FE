@@ -25,7 +25,7 @@ import { useTicketRoomChat, useUpdateTicketRoomStatus } from "../hooks";
 import { getTicketRecipientMeta } from "../utils";
 import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin } from "@/shared/utils/role";
-import type { TicketRoom, TicketRoomStatus } from "../types";
+import type { TicketMessageSender, TicketRoom, TicketRoomStatus } from "../types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTranslation } from "@/shared/i18n";
@@ -78,6 +78,9 @@ export function TicketChatWindow({
   } = useTicketRoomChat({
     ticketRoomId: roomId,
     onStatusChanged: () => {
+      onRefreshRoom?.();
+    },
+    onTicketAssigned: () => {
       onRefreshRoom?.();
     },
   });
@@ -192,6 +195,7 @@ export function TicketChatWindow({
                   <ShieldCheck className="size-3" />
                   <span>
                     {(targetRoom?.assignedAdmin as { fullName?: string } | undefined)?.fullName ||
+                      (targetRoom?.admin as { fullName?: string } | undefined)?.fullName ||
                       recipientMeta?.recipientName ||
                       tr("Quản trị viên (Hỗ trợ sự cố)", "Admin (Incident Support)")}
                   </span>
@@ -314,9 +318,7 @@ export function TicketChatWindow({
           </div>
         ) : (
           messages.map((msg, index) => {
-            const senderObj = msg.sender as
-              | { id?: string; email?: string; fullName?: string }
-              | undefined;
+            const senderObj = msg.sender as TicketMessageSender | undefined;
             const senderId = senderObj?.id || msg.senderId;
             const senderEmail = senderObj?.email;
 
@@ -326,11 +328,15 @@ export function TicketChatWindow({
                   String(senderId) === String(user?.id))) ||
               (Boolean(senderEmail) &&
                 Boolean(user?.email) &&
-                senderEmail.toLowerCase() === user?.email?.toLowerCase());
+                Boolean(senderEmail) &&
+                senderEmail!.toLowerCase() === user!.email!.toLowerCase());
 
             const senderName =
               senderObj?.fullName || senderObj?.email || (isMe ? tr("Bạn", "You") : tr("Hỗ trợ viên", "Support Agent"));
-            const senderRole = senderObj?.role?.name || senderObj?.role;
+            const senderRole =
+              typeof senderObj?.role === "string"
+                ? senderObj.role
+                : senderObj?.role?.name;
             const isMsgAdmin = isSystemAdmin(senderRole);
 
             const timeStr = msg.createdAt

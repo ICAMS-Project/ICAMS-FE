@@ -185,7 +185,7 @@ export async function exportMeetingMinutesToPdf({
         <!-- 2. Các điểm thảo luận trọng tâm -->
         <div style="margin-bottom: 20px;">
           <h2 style="font-size: 12.5px; font-weight: 700; text-transform: uppercase; color: #1f2937; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1.5px solid #d1d5db;">
-            2. CÁC ĐIỂM THẢO LUẬN TRỌNG TÂM (KEY DISCUSSIONS)
+            2. KẾT LUẬN CUỘC HỌP (CONCLUSIONS)
           </h2>
           ${
             discussions.length > 0

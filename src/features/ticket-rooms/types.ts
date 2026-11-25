@@ -3,7 +3,7 @@ import type { CurrentUser } from "@/features/auth/types";
 
 export type TicketRoomStatus = "open" | "in_progress" | "resolved" | "closed";
 
-export type TicketMessageType = "text" | "image" | "file";
+export type TicketMessageType = "text" | "image" | "file" | "audio";
 
 export interface TicketStorageObject {
   id: string | number;
@@ -62,6 +62,7 @@ export interface TicketRoom {
   customer?: TicketRoomCustomer;
   assignedAdminId?: string | null;
   assignedAdmin?: CurrentUser | User | null;
+  admin?: TicketRoomCustomer | CurrentUser | User | null;
   storageObjectId?: string | null;
   storageObject?: TicketStorageObject | null;
   initialMessage?: string;
@@ -75,6 +76,44 @@ export type TicketRoomListResponse = TicketRoom[];
 // ─── API DTOs ───────────────────────────────────────────────────────────
 export interface GetTicketRoomsQueryParams {
   status?: TicketRoomStatus | string;
+  page?: number;
+  limit?: number;
+}
+
+export interface CreatePublicTicketRoomDto {
+  title: string;
+  initialMessage: string;
+  fullName?: string;
+  email?: string;
+  phoneNumber?: string;
+  storageObjectId?: string;
+  website?: string;
+}
+
+export interface AntiSpamProtectionInfo {
+  cooldownSeconds: number;
+  maxPer15Minutes: number;
+  maxPer24Hours: number;
+  maxOpenTickets: number;
+}
+
+export interface CreatePublicTicketRoomResponse {
+  success: boolean;
+  message?: string;
+  antiSpamProtection?: AntiSpamProtectionInfo;
+  room: TicketRoom;
+  initialMessage?: TicketMessage;
+}
+
+export interface TicketAssignedEvent {
+  ticketRoomId: string;
+  assignedTo?: {
+    id: string;
+    fullName?: string;
+    email?: string;
+    role?: string;
+  } | null;
+  assignedBy?: string;
 }
 
 export interface CreateTicketRoomDto {
@@ -100,6 +139,10 @@ export interface SendTicketMessageDto {
   content: string;
   messageType?: TicketMessageType;
   storageObjectId?: string | null;
+}
+
+export interface SendGuestTicketMessageDto extends SendTicketMessageDto {
+  guestName?: string;
 }
 
 export interface TicketMessagesResponse {

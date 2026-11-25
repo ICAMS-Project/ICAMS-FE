@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -22,9 +24,11 @@ import {
 } from "lucide-react";
 import { assignUserSchema, type AssignUserFormData } from "../schema";
 import { useAssignUserToWorkspace } from "../hooks";
+import { workspaceService } from "../services";
 import { useUsers } from "@/features/users/hooks";
 import type { WorkspaceUser } from "../types";
 import { getRoleDisplayName } from "@/shared/utils/role";
+import { QUERY_KEYS } from "@/shared/constants";
 import { useTranslation } from "@/shared/i18n";
 
 interface AssignUserModalProps {
@@ -43,9 +47,16 @@ export function AssignUserModal({
   onOpenChange,
 }: AssignUserModalProps) {
   const { tr } = useTranslation();
+  const queryClient = useQueryClient();
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const [searchFilter, setSearchFilter] = useState("");
   const [isManualInput, setIsManualInput] = useState(false);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
 
   const {
     register,
@@ -53,6 +64,7 @@ export function AssignUserModal({
     reset,
     setValue,
     watch,
+    clearErrors,
     formState: { errors },
   } = useForm<AssignUserFormData>({
     resolver: zodResolver(assignUserSchema),
@@ -62,7 +74,8 @@ export function AssignUserModal({
     },
   });
 
-  const selectedUserId = watch("userId");
+  const selectedRole = watch("role");
+  const manualUserId = watch("userId");
 
   // Reset form and state whenever the modal opens
   useEffect(() => {
@@ -70,12 +83,14 @@ export function AssignUserModal({
       reset({ userId: "", role: "member" });
       setSearchFilter("");
       setIsManualInput(false);
+      setSelectedUserIds([]);
+      setBatchProgress(null);
     }
   }, [open, reset]);
 
   // Set of user IDs already assigned to this workspace
   const existingUserIds = useMemo(() => {
-    return new Set(existingUsers.map((u) => u.userId));
+    return new Set(existingUsers.map((u) => String(u.userId)));
   }, [existingUsers]);
 
   // Filter users from API whose isActive === "active"
@@ -96,27 +111,117 @@ export function AssignUserModal({
     );
   }, [activeUsers, searchFilter]);
 
-  // The active user object matching the selected userId
-  const selectedUser = useMemo(() => {
-    return activeUsers.find((u) => u.id === selectedUserId);
-  }, [activeUsers, selectedUserId]);
+  const selectableFilteredUsers = useMemo(
+    () =>
+      filteredActiveUsers.filter((u) => !existingUserIds.has(String(u.id))),
+    [filteredActiveUsers, existingUserIds]
+  );
 
   const availableCount = useMemo(() => {
-    return activeUsers.filter((u) => !existingUserIds.has(u.id)).length;
+    return activeUsers.filter((u) => !existingUserIds.has(String(u.id))).length;
   }, [activeUsers, existingUserIds]);
 
   const assignMutation = useAssignUserToWorkspace({
     onSuccess: () => {
       reset();
+      setSelectedUserIds([]);
       onOpenChange(false);
     },
   });
 
-  const onSubmit = (data: AssignUserFormData) => {
+  const toggleUserSelection = (userId: string) => {
+    if (isBatchSubmitting || existingUserIds.has(userId)) return;
+    clearErrors("userId");
+    setSelectedUserIds((prev) => {
+      const next = prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId];
+      setValue("userId", next[0] || "", { shouldValidate: false });
+      return next;
+    });
+  };
+
+  const handleToggleSelectAllFiltered = () => {
+    if (isBatchSubmitting || selectableFilteredUsers.length === 0) return;
+    clearErrors("userId");
+    const filteredIds = selectableFilteredUsers.map((u) => String(u.id));
+    const allSelected = filteredIds.every((id) => selectedUserIds.includes(id));
+    setSelectedUserIds((prev) => {
+      const next = allSelected
+        ? prev.filter((id) => !filteredIds.includes(id))
+        : Array.from(new Set([...prev, ...filteredIds]));
+      setValue("userId", next[0] || "", { shouldValidate: false });
+      return next;
+    });
+  };
+
+  const onSubmitManual = (data: AssignUserFormData) => {
     assignMutation.mutate({
       workspaceId,
       data,
     });
+  };
+
+  const handleBatchAssign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedUserIds.length === 0 || isBatchSubmitting) return;
+
+    setIsBatchSubmitting(true);
+    setBatchProgress({ current: 0, total: selectedUserIds.length });
+
+    let successCount = 0;
+    let failCount = 0;
+    let lastErrorMsg = "";
+
+    for (let i = 0; i < selectedUserIds.length; i++) {
+      const targetUserId = selectedUserIds[i];
+      setBatchProgress({ current: i + 1, total: selectedUserIds.length });
+      try {
+        await workspaceService.assignUser(workspaceId, {
+          userId: targetUserId,
+          role: selectedRole,
+        });
+        successCount += 1;
+      } catch (error: unknown) {
+        failCount += 1;
+        lastErrorMsg =
+          (error as { response?: { data?: { message?: string } } })?.response
+            ?.data?.message || "";
+      }
+    }
+
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.WORKSPACES }),
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MY_WORKSPACES }),
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.WORKSPACE_DETAIL(workspaceId),
+      }),
+    ]);
+
+    setIsBatchSubmitting(false);
+    setBatchProgress(null);
+
+    if (successCount > 0) {
+      toast.success(
+        tr(
+          `Đã thêm ${successCount} người dùng vào Workspace thành công!`,
+          `Successfully assigned ${successCount} user(s) to the Workspace!`
+        )
+      );
+      reset();
+      setSelectedUserIds([]);
+      onOpenChange(false);
+    }
+
+    if (failCount > 0) {
+      toast.error(
+        lastErrorMsg ||
+          tr(
+            `Có ${failCount} người dùng gán thất bại, vui lòng kiểm tra lại.`,
+            `Failed to assign ${failCount} user(s).`
+          )
+      );
+    }
   };
 
   const getInitial = (name?: string, email?: string) => {
@@ -124,6 +229,8 @@ export function AssignUserModal({
     if (email && email.trim().length > 0) return email.trim().charAt(0).toUpperCase();
     return "U";
   };
+
+  const isPending = assignMutation.isPending || isBatchSubmitting;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -137,52 +244,77 @@ export function AssignUserModal({
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             {tr(
-              "Thêm thành viên đang hoạt động vào không gian làm việc",
-              "Add an active member to workspace"
+              "Chọn một hoặc nhiều thành viên đang hoạt động để thêm vào",
+              "Select one or more active members to add to"
             )}{" "}
             <span className="font-semibold text-foreground">
-              {workspaceName || tr("này", "this workspace")}
+              {workspaceName || tr("workspace này", "this workspace")}
             </span>
             .
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
+        <form
+          onSubmit={isManualInput ? handleSubmit(onSubmitManual) : handleBatchAssign}
+          className="space-y-4 pt-2"
+        >
           {/* User Selection Section */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <UserIcon className="size-3.5 text-muted-foreground" />
                 {isManualInput
                   ? tr("Mã người dùng (User ID UUID)", "User ID (UUID)")
                   : tr("Chọn người dùng đang hoạt động", "Select Active User")}
                 <span className="text-destructive">*</span>
+                {!isManualInput && selectedUserIds.length > 0 && (
+                  <span className="ml-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                    {selectedUserIds.length} {tr("đã chọn", "selected")}
+                  </span>
+                )}
               </label>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsManualInput(!isManualInput);
-                  setValue("userId", "", { shouldValidate: true });
-                }}
-                className="text-[11px] text-primary hover:underline flex items-center gap-1"
-              >
-                {isManualInput ? (
-                  <>
-                    <UserIcon className="size-3" />
-                    {tr("Chọn từ danh sách", "Select from list")}
-                  </>
-                ) : (
-                  <>
-                    <Binary className="size-3" />
-                    {tr("Nhập UUID thủ công", "Enter UUID manually")}
-                  </>
+              <div className="flex items-center gap-2.5">
+                {!isManualInput && selectableFilteredUsers.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isBatchSubmitting}
+                    onClick={handleToggleSelectAllFiltered}
+                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {selectableFilteredUsers.every((u) =>
+                      selectedUserIds.includes(String(u.id))
+                    )
+                      ? tr("Bỏ chọn tất cả", "Deselect all")
+                      : tr("Chọn tất cả", "Select all")}
+                  </button>
                 )}
-              </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsManualInput(!isManualInput);
+                    setSelectedUserIds([]);
+                    setValue("userId", "", { shouldValidate: false });
+                  }}
+                  className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  {isManualInput ? (
+                    <>
+                      <UserIcon className="size-3" />
+                      {tr("Chọn từ danh sách", "Select from list")}
+                    </>
+                  ) : (
+                    <>
+                      <Binary className="size-3" />
+                      {tr("Nhập UUID thủ công", "Enter UUID manually")}
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {isManualInput ? (
-              /* Manual Input Fallback */
               <div className="space-y-1">
                 <input
                   type="text"
@@ -195,7 +327,6 @@ export function AssignUserModal({
                 />
               </div>
             ) : (
-              /* API-based User Selection */
               <div className="space-y-2">
                 {/* Search Filter Box */}
                 <div className="relative">
@@ -221,88 +352,104 @@ export function AssignUserModal({
                   )}
                 </div>
 
-                {/* Dropdown Select */}
-                {isLoadingUsers ? (
-                  <div className="flex items-center justify-center p-3 text-xs text-muted-foreground gap-2 border border-dashed rounded-xl bg-muted/20">
-                    <Loader2 className="size-3.5 animate-spin text-primary" />
-                    <span>
-                      {tr("Đang tải danh sách người dùng...", "Loading users list...")}
-                    </span>
-                  </div>
-                ) : (
-                  <select
-                    value={selectedUserId}
-                    onChange={(e) =>
-                      setValue("userId", e.target.value, { shouldValidate: true })
-                    }
-                    className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary transition-colors cursor-pointer"
-                  >
-                    <option value="">
-                      {tr(
-                        `-- Chọn người dùng (${filteredActiveUsers.length} người hoạt động) --`,
-                        `-- Select user (${filteredActiveUsers.length} active users) --`
-                      )}
-                    </option>
-                    {filteredActiveUsers.map((u) => {
-                      const isAlreadyIn = existingUserIds.has(u.id);
-                      return (
-                        <option
-                          key={u.id}
-                          value={u.id}
-                          disabled={isAlreadyIn}
-                        >
-                          {u.fullName || tr("Chưa cập nhật tên", "Unnamed")} ({u.email})
-                          {isAlreadyIn
-                            ? tr(" — [Đã trong Workspace]", " — [Already in Workspace]")
-                            : ""}
-                        </option>
-                      );
-                    })}
-                  </select>
-                )}
-
-                {/* Selected User Preview Card */}
-                {selectedUser && (
-                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 flex items-center justify-between gap-3 animate-in fade-in-50 duration-150">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar className="size-8 border border-primary/20">
-                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
-                          {getInitial(selectedUser.fullName, selectedUser.email)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-bold text-foreground truncate">
-                            {selectedUser.fullName || tr("Chưa cập nhật tên", "Unnamed")}
-                          </p>
-                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[9px] font-semibold bg-primary/10 text-primary border border-primary/20">
-                            <Shield className="size-2.5" />
-                            {getRoleDisplayName(selectedUser.role)}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground font-mono truncate">
-                          {selectedUser.email}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        <CheckCircle2 className="size-3" />
-                        {tr("Đang hoạt động", "Active")}
+                {/* Multi-select User List with Circular Check Buttons */}
+                <div className="border border-border/80 rounded-xl overflow-hidden max-h-56 overflow-y-auto divide-y divide-border/60 bg-muted/20">
+                  {isLoadingUsers ? (
+                    <div className="flex items-center justify-center p-4 text-xs text-muted-foreground gap-2">
+                      <Loader2 className="size-3.5 animate-spin text-primary" />
+                      <span>
+                        {tr("Đang tải danh sách người dùng...", "Loading users list...")}
                       </span>
                     </div>
-                  </div>
-                )}
+                  ) : filteredActiveUsers.length > 0 ? (
+                    filteredActiveUsers.map((u) => {
+                      const uid = String(u.id);
+                      const isAlreadyIn = existingUserIds.has(uid);
+                      const isSelected = selectedUserIds.includes(uid);
 
-                {!isLoadingUsers && activeUsers.length === 0 && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                    {tr(
-                      "Hiện không tìm thấy người dùng nào ở trạng thái Hoạt động trong hệ thống.",
-                      "No active users found in the system."
-                    )}
-                  </p>
-                )}
+                      return (
+                        <div
+                          key={uid}
+                          onClick={
+                            isAlreadyIn
+                              ? undefined
+                              : () => toggleUserSelection(uid)
+                          }
+                          aria-disabled={isAlreadyIn}
+                          className={`flex items-center justify-between p-2.5 text-xs transition-colors ${
+                            isAlreadyIn
+                              ? "bg-muted/30 opacity-65 cursor-not-allowed select-none"
+                              : isSelected
+                              ? "bg-primary/10 border-l-2 border-primary cursor-pointer"
+                              : "hover:bg-muted/50 cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Avatar className="size-7 border border-border/60">
+                              <AvatarFallback className="bg-primary/10 text-primary font-bold text-[10px]">
+                                {getInitial(u.fullName, u.email)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="font-semibold text-foreground truncate">
+                                  {u.fullName || tr("Chưa cập nhật tên", "Unnamed")}
+                                </p>
+                                <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.2 text-[9px] font-semibold bg-primary/10 text-primary border border-primary/20 shrink-0">
+                                  <Shield className="size-2.5" />
+                                  {getRoleDisplayName(u.role)}
+                                </span>
+                              </div>
+                              {u.email && (
+                                <p className="text-[10px] text-muted-foreground font-mono truncate">
+                                  {u.email}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 ml-2">
+                            {isAlreadyIn ? (
+                              <span className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
+                                {tr("Đã tham gia", "Joined")}
+                              </span>
+                            ) : isSelected ? (
+                              <div className="flex items-center gap-1 text-[11px] font-bold text-primary">
+                                <CheckCircle2 className="size-4" />
+                                {tr("Đã chọn", "Selected")}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={tr(
+                                  `Chọn ${u.fullName || u.email}`,
+                                  `Select ${u.fullName || u.email}`
+                                )}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleUserSelection(uid);
+                                }}
+                                className="size-4.5 rounded-full border-2 border-border bg-background hover:border-primary/70 transition-colors cursor-pointer block"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="p-4 text-center text-xs text-muted-foreground">
+                      {searchFilter.trim()
+                        ? tr(
+                            "Không tìm thấy người dùng phù hợp.",
+                            "No matching users found."
+                          )
+                        : tr(
+                            "Hiện không tìm thấy người dùng nào đang hoạt động.",
+                            "No active users found in the system."
+                          )}
+                    </div>
+                  )}
+                </div>
 
                 {!isLoadingUsers && availableCount === 0 && activeUsers.length > 0 && (
                   <p className="text-[11px] text-muted-foreground">
@@ -329,6 +476,7 @@ export function AssignUserModal({
             </label>
             <select
               {...register("role")}
+              disabled={isPending}
               className="h-9 w-full rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
             >
               <option value="member">{tr("Thành viên", "Member")}</option>
@@ -343,21 +491,28 @@ export function AssignUserModal({
               variant="outline"
               size="sm"
               onClick={() => onOpenChange(false)}
-              disabled={assignMutation.isPending}
+              disabled={isPending}
             >
               {tr("Hủy", "Cancel")}
             </Button>
             <Button
               type="submit"
               size="sm"
-              disabled={assignMutation.isPending || !selectedUserId}
+              disabled={
+                isPending ||
+                (isManualInput ? !manualUserId : selectedUserIds.length === 0)
+              }
               className="shadow-sm"
             >
-              {assignMutation.isPending ? (
+              {isPending ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
-                  {tr("Đang gán...", "Assigning...")}
+                  {batchProgress
+                    ? `${tr("Đang gán", "Assigning")} (${batchProgress.current}/${batchProgress.total})...`
+                    : tr("Đang gán...", "Assigning...")}
                 </>
+              ) : !isManualInput && selectedUserIds.length > 0 ? (
+                `${tr("Xác nhận gán", "Confirm Assign")} (${selectedUserIds.length})`
               ) : (
                 tr("Xác nhận gán", "Confirm Assign")
               )}

@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom";
 import { PublicHeader } from "./PublicHeader";
+import { PublicSupportWidget } from "@/features/ticket-rooms";
 
 export function PublicLayout() {
   return (
@@ -8,6 +9,7 @@ export function PublicLayout() {
       <main className="flex-1 w-full flex flex-col items-center justify-center">
         <Outlet />
       </main>
+      <PublicSupportWidget />
     </div>
   );
 }
