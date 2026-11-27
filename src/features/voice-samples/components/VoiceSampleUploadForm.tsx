@@ -53,6 +53,52 @@ const getAvatarBg = (name: string) => {
   return colors[Math.abs(hash) % colors.length];
 };
 
+const MIN_AUDIO_DURATION = 10;
+const MAX_AUDIO_DURATION = 20;
+const MIN_AUDIO_PEAK = 0.005;
+const MIN_SNR_DB = 8;
+const HIGH_NOISE_FLOOR_RMS = 0.04;
+const HIGH_NOISE_MIN_SNR_DB = 12;
+const MAX_CLIPPED_RATIO = 0.05;
+
+/**
+ * Analyzes decoded PCM audio for silence, clipping distortion, and background noise (SNR).
+ */
+function analyzeAudioQuality(audioBuffer: AudioBuffer) {
+  let maxPeak = 0;
+  for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+    const channelData = audioBuffer.getChannelData(ch);
+    for (let i = 0; i < channelData.length; i++) {
+      const abs = Math.abs(channelData[i]);
+      if (abs > maxPeak) maxPeak = abs;
+    }
+  }
+
+  const data = audioBuffer.getChannelData(0);
+  const frameSize = Math.max(1, Math.floor(audioBuffer.sampleRate * 0.02));
+  const frameRmsList: number[] = [];
+  let clippedCount = 0;
+
+  for (let start = 0; start < data.length; start += frameSize) {
+    const end = Math.min(start + frameSize, data.length);
+    let sumSq = 0;
+    for (let i = start; i < end; i++) {
+      const sample = data[i];
+      if (Math.abs(sample) >= 0.99) clippedCount++;
+      sumSq += sample * sample;
+    }
+    frameRmsList.push(Math.sqrt(sumSq / (end - start)));
+  }
+
+  frameRmsList.sort((a, b) => a - b);
+  const noiseFloorRms = frameRmsList[Math.floor(frameRmsList.length * 0.1)] ?? 0;
+  const speechLevelRms = frameRmsList[Math.floor(frameRmsList.length * 0.9)] ?? 0;
+  const snrDb = 20 * Math.log10((speechLevelRms + 1e-8) / (noiseFloorRms + 1e-8));
+  const clippedRatio = data.length > 0 ? clippedCount / data.length : 0;
+
+  return { maxPeak, noiseFloorRms, snrDb, clippedRatio };
+}
+
 export function VoiceSampleUploadForm({
   onSubmit,
   isPending,
@@ -75,9 +121,15 @@ export function VoiceSampleUploadForm({
 
   const { data: users, isLoading: isLoadingUsers } = useUsers();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileDuration, setFileDuration] = useState<number | null>(null);
+  const [isValidatingFile, setIsValidatingFile] = useState(false);
+  const [fileError, setFileError] = useState<{
+    key: string;
+    params?: Record<string, string | number>;
+  } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const validationIdRef = useRef(0);
 
   // Live Recording States
   const [isRecording, setIsRecording] = useState(false);
@@ -220,6 +272,9 @@ export function VoiceSampleUploadForm({
       };
 
       recorder.onstop = () => {
+        if (audioChunksRef.current.length === 0) {
+          return;
+        }
         const mimeType = recorder.mimeType || "audio/webm";
         const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
         const ext = mimeType.includes("mp4") ? "m4a" : mimeType.includes("wav") ? "wav" : "webm";
@@ -228,8 +283,7 @@ export function VoiceSampleUploadForm({
           `ghi-am-truc-tiep-${Date.now()}.${ext}`,
           { type: mimeType }
         );
-        setSelectedFile(file);
-        setFileError(null);
+        void validateAndSetFile(file);
       };
 
       recorder.start(250);
@@ -241,7 +295,7 @@ export function VoiceSampleUploadForm({
       }, 1000);
     } catch (err) {
       console.error("Microphone access error:", err);
-      setFileError(t("voiceProfiles.micPermissionError"));
+      setFileError({ key: "voiceProfiles.micPermissionError" });
     }
   };
 
@@ -276,7 +330,9 @@ export function VoiceSampleUploadForm({
     setAudioLevel(0);
   };
 
-  const validateAndSetFile = (file: File) => {
+  const validateAndSetFile = async (file: File) => {
+    const currentValidationId = ++validationIdRef.current;
+
     if (
       !file.type.startsWith("audio/") &&
       !file.type.startsWith("video/mp4") &&
@@ -287,29 +343,107 @@ export function VoiceSampleUploadForm({
       !file.name.endsWith(".mp4") &&
       !file.name.endsWith(".flac")
     ) {
-      setFileError(
-        tr("Vui lòng chọn file âm thanh hợp lệ (Hỗ trợ: .wav, .mp3, .m4a, .webm, .flac)", "Please select a valid audio file (Supported: .wav, .mp3, .m4a, .webm, .flac)")
-      );
+      setFileError({ key: "voiceProfiles.invalidFormat" });
       setSelectedFile(null);
+      setFileDuration(null);
+      return false;
+    }
+
+    if (file.size === 0) {
+      setFileError({ key: "voiceProfiles.emptyFile" });
+      setSelectedFile(null);
+      setFileDuration(null);
       return false;
     }
 
     if (file.size > 50 * 1024 * 1024) {
-      setFileError(tr("Dung lượng file vượt quá giới hạn cho phép (Tối đa 50MB)", "File size exceeds the maximum limit (Max 50MB)"));
+      setFileError({ key: "voiceProfiles.fileTooLarge" });
       setSelectedFile(null);
+      setFileDuration(null);
       return false;
     }
 
+    setIsValidatingFile(true);
     setFileError(null);
-    setSelectedFile(file);
-    return true;
+    setSelectedFile(null);
+    setFileDuration(null);
+
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+
+    if (!AudioCtx) {
+      setIsValidatingFile(false);
+      setFileError({ key: "voiceProfiles.audioUnsupported" });
+      return false;
+    }
+
+    const audioCtx = new AudioCtx();
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+
+      if (validationIdRef.current !== currentValidationId) {
+        return false;
+      }
+
+      const duration = audioBuffer.duration;
+      if (!Number.isFinite(duration) || duration < MIN_AUDIO_DURATION || duration > MAX_AUDIO_DURATION) {
+        setFileError({
+          key: "voiceProfiles.invalidDuration",
+          params: {
+            min: MIN_AUDIO_DURATION,
+            max: MAX_AUDIO_DURATION,
+            current: Number.isFinite(duration) ? duration.toFixed(1) : "0",
+          },
+        });
+        return false;
+      }
+
+      if (audioBuffer.numberOfChannels === 0 || audioBuffer.length === 0) {
+        setFileError({ key: "voiceProfiles.noAudioData" });
+        return false;
+      }
+
+      const { maxPeak, noiseFloorRms, snrDb, clippedRatio } = analyzeAudioQuality(audioBuffer);
+
+      if (maxPeak < MIN_AUDIO_PEAK) {
+        setFileError({ key: "voiceProfiles.silentAudio" });
+        return false;
+      }
+
+      if (clippedRatio > MAX_CLIPPED_RATIO) {
+        setFileError({ key: "voiceProfiles.excessiveClipping" });
+        return false;
+      }
+
+      if (snrDb < MIN_SNR_DB || (noiseFloorRms > HIGH_NOISE_FLOOR_RMS && snrDb < HIGH_NOISE_MIN_SNR_DB)) {
+        setFileError({ key: "voiceProfiles.excessiveNoise" });
+        return false;
+      }
+
+      setSelectedFile(file);
+      setFileDuration(duration);
+      return true;
+    } catch {
+      if (validationIdRef.current === currentValidationId) {
+        setFileError({ key: "voiceProfiles.unreadableAudio" });
+      }
+      return false;
+    } finally {
+      audioCtx.close().catch(() => {});
+      if (validationIdRef.current === currentValidationId) {
+        setIsValidatingFile(false);
+      }
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      validateAndSetFile(file);
+      void validateAndSetFile(file);
     }
+    e.target.value = "";
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
@@ -318,16 +452,19 @@ export function VoiceSampleUploadForm({
 
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
-      validateAndSetFile(file);
+      void validateAndSetFile(file);
     }
   };
 
   const handleRemoveFile = (e?: React.MouseEvent) => {
     e?.stopPropagation();
+    validationIdRef.current += 1;
+    setIsValidatingFile(false);
     if (isRecording) {
       stopRecording(true);
     }
     setSelectedFile(null);
+    setFileDuration(null);
     setFileError(null);
     setRecordingDuration(0);
     if (fileInputRef.current) {
@@ -337,12 +474,12 @@ export function VoiceSampleUploadForm({
 
   const handleFormSubmit = (data: { userId?: string }) => {
     if (isRecording) {
-      setFileError(tr("Vui lòng nhấn nút Dừng ghi âm trước khi tải lên", "Please stop recording before uploading"));
+      setFileError({ key: "voiceProfiles.stopBeforeUpload" });
       return;
     }
 
     if (!selectedFile) {
-      setFileError(tr("Vui lòng tải lên file hoặc thực hiện ghi âm trực tiếp", "Please upload an audio file or record directly"));
+      setFileError({ key: "voiceProfiles.fileRequired" });
       return;
     }
 
@@ -530,7 +667,7 @@ export function VoiceSampleUploadForm({
                 {tr("Kéo & thả file mẫu giọng nói tại đây", "Drag & drop your voice sample file here")}
               </h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                {t("voiceProfiles.audioFormatHint")} {tr("(Khuyến nghị thời lượng từ 10s – 60s)", "(Recommended duration: 10s – 60s)")}
+                {t("voiceProfiles.audioFormatHint")} {tr("(Yêu cầu thời lượng từ 10s – 20s và có âm thanh)", "(Required duration: 10s – 20s with audio)")}
               </p>
 
               <div className="flex items-center gap-2.5 mt-5">
@@ -581,7 +718,7 @@ export function VoiceSampleUploadForm({
                   {t("voiceProfiles.startRecord")}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                  {tr("Nhấn nút micro để bắt đầu. Hãy nói rõ ràng từ 10 – 60 giây trong môi trường yên tĩnh.", "Click the microphone button to start. Speak clearly for 10 – 60 seconds in a quiet environment.")}
+                  {tr("Nhấn nút micro để bắt đầu. Hãy nói rõ ràng từ 10 – 20 giây trong môi trường yên tĩnh.", "Click the microphone button to start. Speak clearly for 10 – 20 seconds in a quiet environment.")}
                 </p>
 
                 {/* Suggested Reading Text Box */}
@@ -610,13 +747,17 @@ export function VoiceSampleUploadForm({
                     {formatTime(recordingDuration)}
                   </span>
                   <div>
-                    {recordingDuration >= 10 ? (
-                      <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold">
-                        {t("voiceProfiles.optimalDuration")}
-                      </Badge>
-                    ) : (
+                    {recordingDuration < 10 ? (
                       <Badge variant="outline" className="text-amber-600 border-amber-300 text-[10px] font-bold">
                         {t("voiceProfiles.tooShort")} ({recordingDuration}/10s)
+                      </Badge>
+                    ) : recordingDuration <= 20 ? (
+                      <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold">
+                        {t("voiceProfiles.optimalDuration")} ({recordingDuration}s / 10–20s)
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-destructive border-destructive/40 text-[10px] font-bold">
+                        {t("voiceProfiles.tooLong")} ({recordingDuration}/20s)
                       </Badge>
                     )}
                   </div>
@@ -667,9 +808,16 @@ export function VoiceSampleUploadForm({
           </div>
         )}
 
+        {isValidatingFile && (
+          <p className="text-blue-600 dark:text-blue-400 text-xs font-medium px-1 flex items-center gap-2 animate-in fade-in">
+            <Loader2 className="size-3.5 animate-spin" />
+            <span>{tr("Đang kiểm tra thời lượng và âm thanh của file...", "Validating audio duration and sound...")}</span>
+          </p>
+        )}
+
         {fileError && (
           <p className="text-destructive text-xs font-medium px-1 animate-in fade-in">
-            {fileError}
+            {t(fileError.key, fileError.params)}
           </p>
         )}
       </div>
@@ -692,7 +840,8 @@ export function VoiceSampleUploadForm({
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {tr("Dung lượng:", "Size:")} {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {tr("Mẫu âm thanh giọng nói", "Voice audio sample")}
+                  {tr("Dung lượng:", "Size:")} {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                  {fileDuration !== null && ` • ${fileDuration.toFixed(1)}s`} • {tr("Mẫu âm thanh giọng nói", "Voice audio sample")}
                 </p>
               </div>
             </div>
@@ -750,8 +899,8 @@ export function VoiceSampleUploadForm({
           </p>
           <p className="text-muted-foreground leading-relaxed text-[11px]">
             {tr(
-              "File âm thanh nên dài từ 10 - 60 giây của đúng một người nói trong môi trường yên tĩnh, không tiếng nhạc nền giúp hệ thống nhận diện chính xác nhất khi tham gia cuộc họp.",
-              "The audio file should be 10 - 60 seconds of a single speaker in a quiet environment without background music for accurate speaker identification during meetings."
+              "File âm thanh phải dài từ 10 - 20 giây và có âm thanh rõ ràng của đúng một người nói trong môi trường yên tĩnh, không tiếng nhạc nền giúp hệ thống nhận diện chính xác nhất khi tham gia cuộc họp.",
+              "The audio file must be 10 - 20 seconds with clear audio of a single speaker in a quiet environment without background music for accurate speaker identification during meetings."
             )}
           </p>
         </div>
@@ -760,7 +909,7 @@ export function VoiceSampleUploadForm({
       {/* ================= SUBMIT BUTTON ================= */}
       <Button
         type="submit"
-        disabled={isPending || isSubmitting || !selectedFile || isRecording}
+        disabled={isPending || isSubmitting || isValidatingFile || !selectedFile || isRecording}
         className="w-full h-11 rounded-2xl font-bold text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white"
       >
         {isPending || isSubmitting ? (

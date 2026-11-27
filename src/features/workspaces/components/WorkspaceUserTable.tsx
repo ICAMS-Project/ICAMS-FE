@@ -45,7 +45,6 @@ export function WorkspaceUserTable({
         <thead>
           <tr className="border-b border-border/70 bg-muted/30 text-muted-foreground font-semibold">
             <th className="p-3.5">{tr("Người dùng", "User")}</th>
-            <th className="p-3.5">{tr("Số điện thoại", "Phone Number")}</th>
             <th className="p-3.5">{tr("Vai trò Workspace", "Workspace Role")}</th>
             <th className="p-3.5">{tr("Quyền hệ thống", "System Role")}</th>
             <th className="p-3.5">{tr("Ngày tham gia", "Joined Date")}</th>
@@ -78,9 +77,6 @@ export function WorkspaceUserTable({
                       )}
                     </div>
                   </div>
-                </td>
-                <td className="p-3.5 text-muted-foreground font-mono">
-                  {user?.phoneNumber || tr("Chưa cập nhật", "Not updated")}
                 </td>
                 <td className="p-3.5">
                   <span

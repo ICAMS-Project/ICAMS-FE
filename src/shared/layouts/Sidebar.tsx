@@ -12,6 +12,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLogoutMutation } from "@/features/auth/hooks/useAuthMutation";
+import { useGetMeQuery } from "@/features/auth/hooks";
+import { useAuthStore } from "@/features/auth/store";
+import { isCustomer } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 
 interface SidebarProps {
@@ -21,6 +24,12 @@ interface SidebarProps {
 export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
   const { t, tr } = useTranslation();
   const location = useLocation();
+  const { data: meUser } = useGetMeQuery();
+  const storeUser = useAuthStore((state) => state.user);
+  const storeRole = useAuthStore((state) => state.role);
+  const currentUser = meUser || storeUser;
+  const userRole = currentUser?.role || storeRole;
+  const isCustomerUser = isCustomer(userRole);
 
   const navigation = [
     { name: t("nav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
@@ -28,7 +37,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
     { name: tr("Thông tin cuộc họp được mời", "Invited Meeting Information"), href: "/invited-meetings", icon: Video },
     { name: t("nav.revisions"), href: "/revisions", icon: FileEdit },
     { name: t("nav.voiceProfiles"), href: "/voice-samples", icon: Mic },
-    { name: t("nav.history"), href: "/history", icon: History },
+    ...(!isCustomerUser ? [{ name: t("nav.history"), href: "/history", icon: History }] : []),
     { name: t("nav.tickets"), href: "/tickets", icon: Headphones },
     { name: t("nav.settings"), href: "/profile", icon: Settings },
   ];

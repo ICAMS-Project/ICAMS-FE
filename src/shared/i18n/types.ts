@@ -139,6 +139,19 @@ export interface Translations {
     readingSampleText: string;
     optimalDuration: string;
     tooShort: string;
+    tooLong: string;
+    invalidFormat: string;
+    emptyFile: string;
+    fileTooLarge: string;
+    audioUnsupported: string;
+    invalidDuration: string;
+    noAudioData: string;
+    silentAudio: string;
+    excessiveClipping: string;
+    excessiveNoise: string;
+    unreadableAudio: string;
+    stopBeforeUpload: string;
+    fileRequired: string;
   };
   theme: {
     light: string;
