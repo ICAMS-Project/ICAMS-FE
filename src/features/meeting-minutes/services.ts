@@ -52,7 +52,7 @@ export const meetingMinuteService = {
   async summary(
     options:
       | {
-          meetingRecordId?: string | number;
+          meetingInformationId?: string | number;
           audioUploadId?: string | number;
           sse?: boolean;
         }
@@ -60,12 +60,12 @@ export const meetingMinuteService = {
       | number,
     sseParam: boolean = false
   ): Promise<unknown> {
-    let meetingRecordId: string | number | undefined;
+    let meetingInformationId: string | number | undefined;
     let audioUploadId: string | number | undefined;
     let sse = sseParam;
 
     if (options && typeof options === "object") {
-      meetingRecordId = options.meetingRecordId;
+      meetingInformationId = options.meetingInformationId;
       audioUploadId = options.audioUploadId;
       sse = options.sse ?? false;
     } else {
@@ -77,16 +77,16 @@ export const meetingMinuteService = {
       payload["audio-upload-id"] = String(audioUploadId).trim();
       payload["audioUploadId"] = String(audioUploadId).trim();
     }
-    if (meetingRecordId) {
-      payload["meeting-record-id"] = String(meetingRecordId).trim();
-      payload["meetingRecordId"] = String(meetingRecordId).trim();
+    if (meetingInformationId) {
+      payload["meeting-record-id"] = String(meetingInformationId).trim();
+      payload["meetingInformationId"] = String(meetingInformationId).trim();
     }
 
-    // Theo Swagger Image 3: hỗ trợ path param meetingRecordId hoặc route gốc /meeting-minutes/summary
-    if (meetingRecordId) {
+    // Theo Swagger Image 3: hỗ trợ path param meetingInformationId hoặc route gốc /meeting-minutes/summary
+    if (meetingInformationId) {
       try {
         const response = await apiClient.post(
-          `${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}/${meetingRecordId}`,
+          `${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}/${meetingInformationId}`,
           payload,
           { params: { sse } }
         );
@@ -107,7 +107,7 @@ export const meetingMinuteService = {
   },
 
   async summaryWithSSE({
-    meetingRecordId,
+    meetingInformationId,
     audioUploadId,
     onProgress,
     onMessage,
@@ -115,7 +115,7 @@ export const meetingMinuteService = {
     onComplete,
     signal,
   }: {
-    meetingRecordId?: string | number;
+    meetingInformationId?: string | number;
     audioUploadId?: string | number;
     onProgress?: (
       percent: number,
@@ -137,15 +137,15 @@ export const meetingMinuteService = {
         payload["audio-upload-id"] = String(audioUploadId).trim();
         payload["audioUploadId"] = String(audioUploadId).trim();
       }
-      if (meetingRecordId) {
-        payload["meeting-record-id"] = String(meetingRecordId).trim();
-        payload["meetingRecordId"] = String(meetingRecordId).trim();
+      if (meetingInformationId) {
+        payload["meeting-record-id"] = String(meetingInformationId).trim();
+        payload["meetingInformationId"] = String(meetingInformationId).trim();
       }
 
-      // Theo Swagger Image 3: Path param meetingRecordId hoặc fallback /meeting-minutes/summary
+      // Theo Swagger Image 3: Path param meetingInformationId hoặc fallback /meeting-minutes/summary
       let url = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}?sse=true`;
-      if (meetingRecordId) {
-        url = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}/${meetingRecordId}?sse=true`;
+      if (meetingInformationId) {
+        url = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}/${meetingInformationId}?sse=true`;
       }
 
       let response = await fetch(url, {
@@ -160,8 +160,8 @@ export const meetingMinuteService = {
         signal,
       });
 
-      // Nếu đường dẫn có meetingRecordId bị 404, fallback sang route /meeting-minutes/summary
-      if (response.status === 404 && meetingRecordId) {
+      // Nếu đường dẫn có meetingInformationId bị 404, fallback sang route /meeting-minutes/summary
+      if (response.status === 404 && meetingInformationId) {
         const fallbackUrl = `${baseUrl}${API_ENDPOINTS.MEETING_MINUTES.SUMMARY}?sse=true`;
         response = await fetch(fallbackUrl, {
           method: "POST",

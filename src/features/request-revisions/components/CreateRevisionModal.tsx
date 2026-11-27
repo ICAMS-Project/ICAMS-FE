@@ -34,7 +34,7 @@ import type { RequestRevision } from "../types";
 export interface CreateRevisionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   meetingTitle?: string;
   defaultManagerId?: string;
   managers?: Array<{ id: string; fullName?: string; email?: string }>;
@@ -46,7 +46,7 @@ export interface CreateRevisionModalProps {
 export function CreateRevisionModal({
   open,
   onOpenChange,
-  meetingRecordId: initialMeetingId,
+  meetingInformationId: initialMeetingId,
   meetingTitle: initialMeetingTitle,
   defaultManagerId,
   managers: providedManagers,
@@ -248,7 +248,7 @@ export function CreateRevisionModal({
     const finalManagerId = selectedManagerId || finalSecretaryId;
 
     createMutation.mutate({
-      meetingRecordId: activeMeetingId,
+      meetingInformationId: activeMeetingId,
       secretaryId: String(finalSecretaryId), // Thư ký gửi
       managerId: String(finalManagerId),     // Quản lý nhận
       content: "",

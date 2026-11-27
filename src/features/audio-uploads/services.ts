@@ -67,7 +67,7 @@ export const audioUploadService = {
         const uMeetingId = String(
           u.meetingId ||
             uRec.meeting_id ||
-            uRec.meetingRecordId ||
+            uRec.meetingInformationId ||
             uRec.meeting_record_id ||
             mObj?.id ||
             ""

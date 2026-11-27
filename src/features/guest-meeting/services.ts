@@ -15,8 +15,8 @@ import type {
 export const GUEST_MEETING_ENDPOINTS = {
   BASE: "/guest-meetings",
   BY_ID: (id: string) => `/guest-meetings/${id}`,
-  BY_MEETING: (meetingRecordId: string) =>
-    `/guest-meetings/meeting/${meetingRecordId}`,
+  BY_MEETING: (meetingInformationId: string) =>
+    `/guest-meetings/meeting/${meetingInformationId}`,
 };
 
 export const getGuestAudioUrl = (
@@ -49,7 +49,7 @@ const extractGuestEntity = (payload: unknown): GuestMeeting => {
     if ("data" in inner && inner.data && typeof inner.data === "object") {
       return inner.data as GuestMeeting;
     }
-    if ("id" in inner && "meetingRecordId" in inner) {
+    if ("id" in inner && "meetingInformationId" in inner) {
       return inner as unknown as GuestMeeting;
     }
   }
@@ -62,8 +62,8 @@ const buildGuestFormData = (
   useSse: boolean
 ): FormData => {
   const formData = new FormData();
-  if (data.meetingRecordId) {
-    formData.append("meetingRecordId", data.meetingRecordId);
+  if (data.meetingInformationId) {
+    formData.append("meetingInformationId", data.meetingInformationId);
   }
   if (data.name !== undefined) {
     formData.append("name", data.name.trim());
@@ -285,7 +285,7 @@ export const guestMeetingService = {
       GuestMeetingListResponse | GuestMeeting[]
     >(GUEST_MEETING_ENDPOINTS.BASE, {
       params: {
-        meetingRecordId: params?.meetingRecordId || undefined,
+        meetingInformationId: params?.meetingInformationId || undefined,
         search: params?.search?.trim() || undefined,
         page: reqPage,
         limit: reqLimit,
@@ -337,13 +337,13 @@ export const guestMeetingService = {
     return extractGuestEntity(response);
   },
 
-  // GET /guest-meetings/meeting/{meetingRecordId} - Lấy toàn bộ khách mời của một cuộc họp cụ thể
-  async getByMeetingRecordId(
-    meetingRecordId: string
+  // GET /guest-meetings/meeting/{meetingInformationId} - Lấy toàn bộ khách mời của một cuộc họp cụ thể
+  async getByMeetingInformationId(
+    meetingInformationId: string
   ): Promise<GuestMeeting[]> {
     const response = await apiClient.get<
       GuestMeeting[] | { data?: GuestMeeting[] }
-    >(GUEST_MEETING_ENDPOINTS.BY_MEETING(meetingRecordId));
+    >(GUEST_MEETING_ENDPOINTS.BY_MEETING(meetingInformationId));
 
     if (Array.isArray(response)) return response;
     return Array.isArray(response?.data) ? response.data : [];

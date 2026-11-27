@@ -20,9 +20,9 @@ import { usePdfStore } from "../store";
 
 export default function MeetingPdfPage() {
   const { tr } = useTranslation();
-  const selectedMeetingRecordId = usePdfStore((s) => s.selectedMeetingRecordId);
-  const setSelectedMeetingRecordId = usePdfStore(
-    (s) => s.setSelectedMeetingRecordId
+  const selectedMeetingInformationId = usePdfStore((s) => s.selectedMeetingInformationId);
+  const setSelectedMeetingInformationId = usePdfStore(
+    (s) => s.setSelectedMeetingInformationId
   );
 
   const { data: meetings = [] } = useMeetingRecords();
@@ -31,8 +31,8 @@ export default function MeetingPdfPage() {
     isLoading,
     isFetching,
     refetch,
-  } = useMeetingPdfUrl(selectedMeetingRecordId || undefined, {
-    enabled: Boolean(selectedMeetingRecordId),
+  } = useMeetingPdfUrl(selectedMeetingInformationId || undefined, {
+    enabled: Boolean(selectedMeetingInformationId),
   });
 
   const downloadMutation = useDownloadMeetingPdf();
@@ -66,7 +66,7 @@ export default function MeetingPdfPage() {
             type="button"
             variant="outline"
             size="sm"
-            disabled={!selectedMeetingRecordId || isFetching}
+            disabled={!selectedMeetingInformationId || isFetching}
             onClick={() => refetch()}
             className="h-9 text-xs gap-1.5 rounded-xl"
           >
@@ -80,10 +80,10 @@ export default function MeetingPdfPage() {
             type="button"
             variant="outline"
             size="sm"
-            disabled={!selectedMeetingRecordId || downloadMutation.isPending}
+            disabled={!selectedMeetingInformationId || downloadMutation.isPending}
             onClick={() =>
-              selectedMeetingRecordId &&
-              downloadMutation.mutate(selectedMeetingRecordId)
+              selectedMeetingInformationId &&
+              downloadMutation.mutate(selectedMeetingInformationId)
             }
             className="h-9 text-xs gap-1.5 rounded-xl"
           >
@@ -98,10 +98,10 @@ export default function MeetingPdfPage() {
           <Button
             type="button"
             size="sm"
-            disabled={!selectedMeetingRecordId || sendEmailMutation.isPending}
+            disabled={!selectedMeetingInformationId || sendEmailMutation.isPending}
             onClick={() =>
-              selectedMeetingRecordId &&
-              sendEmailMutation.mutate(selectedMeetingRecordId)
+              selectedMeetingInformationId &&
+              sendEmailMutation.mutate(selectedMeetingInformationId)
             }
             className="h-9 text-xs gap-1.5 rounded-xl"
           >
@@ -122,8 +122,8 @@ export default function MeetingPdfPage() {
           <span>{tr("Chọn cuộc họp:", "Select Meeting:")}</span>
         </div>
         <select
-          value={selectedMeetingRecordId}
-          onChange={(e) => setSelectedMeetingRecordId(e.target.value)}
+          value={selectedMeetingInformationId}
+          onChange={(e) => setSelectedMeetingInformationId(e.target.value)}
           className="h-9 rounded-xl border border-input bg-background px-3 text-xs font-medium outline-none focus:border-primary w-full sm:max-w-sm"
         >
           <option value="">
@@ -138,7 +138,7 @@ export default function MeetingPdfPage() {
       </div>
 
       {/* PDF Metadata + Inline Preview */}
-      {!selectedMeetingRecordId ? (
+      {!selectedMeetingInformationId ? (
         <div className="rounded-2xl border border-dashed border-border bg-card p-12 text-center space-y-2 text-xs text-muted-foreground">
           <FileText className="size-8 mx-auto opacity-40" />
           <p className="font-semibold text-foreground text-sm">

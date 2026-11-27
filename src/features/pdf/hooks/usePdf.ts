@@ -23,24 +23,24 @@ const extractErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 export function useMeetingPdfUrl(
-  meetingRecordId?: string,
+  meetingInformationId?: string,
   options?: { enabled?: boolean }
 ) {
   return useQuery({
-    queryKey: PDF_QUERY_KEYS.MEETING_PDF_URL(meetingRecordId || ""),
-    queryFn: () => pdfService.getMeetingMinutesPdfUrl(meetingRecordId || ""),
-    enabled: Boolean(meetingRecordId) && (options?.enabled ?? true),
+    queryKey: PDF_QUERY_KEYS.MEETING_PDF_URL(meetingInformationId || ""),
+    queryFn: () => pdfService.getMeetingMinutesPdfUrl(meetingInformationId || ""),
+    enabled: Boolean(meetingInformationId) && (options?.enabled ?? true),
   });
 }
 
 export function useQuickPdfUrl(
-  meetingRecordId?: string,
+  meetingInformationId?: string,
   options?: { enabled?: boolean }
 ) {
   return useQuery({
-    queryKey: PDF_QUERY_KEYS.QUICK_URL(meetingRecordId || ""),
-    queryFn: () => pdfService.getQuickPdfUrl(meetingRecordId || ""),
-    enabled: Boolean(meetingRecordId) && (options?.enabled ?? true),
+    queryKey: PDF_QUERY_KEYS.QUICK_URL(meetingInformationId || ""),
+    queryFn: () => pdfService.getQuickPdfUrl(meetingInformationId || ""),
+    enabled: Boolean(meetingInformationId) && (options?.enabled ?? true),
   });
 }
 
@@ -68,9 +68,9 @@ export function useDownloadMeetingPdf(options?: {
   onSuccess?: (url: string) => void;
 }) {
   return useMutation({
-    mutationFn: async (meetingRecordId: string) => {
+    mutationFn: async (meetingInformationId: string) => {
       const pdf = await pdfService.getMeetingMinutesPdf({
-        meetingRecordId,
+        meetingInformationId,
         format: "json",
         redirect: false,
       });
@@ -89,11 +89,11 @@ export function useDownloadMeetingPdf(options?: {
         return url;
       }
 
-      const blob = await pdfService.getMeetingMinutesPdfBlob(meetingRecordId);
+      const blob = await pdfService.getMeetingMinutesPdfBlob(meetingInformationId);
       const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = blobUrl;
-      link.download = pdf.filename || `meeting-minutes-${meetingRecordId}.pdf`;
+      link.download = pdf.filename || `meeting-minutes-${meetingInformationId}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -119,15 +119,15 @@ export function useSendMeetingPdfEmail(options?: {
   const setActivePdf = usePdfStore((s) => s.setActivePdf);
 
   return useMutation({
-    mutationFn: (meetingRecordId: string) =>
-      pdfService.sendMeetingMinutesPdfEmail(meetingRecordId),
-    onSuccess: (pdf, meetingRecordId) => {
+    mutationFn: (meetingInformationId: string) =>
+      pdfService.sendMeetingMinutesPdfEmail(meetingInformationId),
+    onSuccess: (pdf, meetingInformationId) => {
       setActivePdf(pdf);
       queryClient.invalidateQueries({
-        queryKey: PDF_QUERY_KEYS.MEETING_PDF_URL(meetingRecordId),
+        queryKey: PDF_QUERY_KEYS.MEETING_PDF_URL(meetingInformationId),
       });
       queryClient.invalidateQueries({
-        queryKey: PDF_QUERY_KEYS.QUICK_URL(meetingRecordId),
+        queryKey: PDF_QUERY_KEYS.QUICK_URL(meetingInformationId),
       });
       toast.success(
         pdf?.message || "Đã tạo PDF và gửi email tới toàn bộ thành viên!"

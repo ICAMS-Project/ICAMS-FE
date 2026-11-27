@@ -21,7 +21,7 @@ import type { RequestRevision } from "../types";
 import { cn } from "@/lib/utils";
 
 export interface MeetingRevisionsCardProps {
-  meetingRecordId: string;
+  meetingInformationId: string;
   meetingTitle?: string;
   managers?: Array<{ id: string; fullName?: string; email?: string }>;
   secretaries?: Array<{ id: string; fullName?: string; email?: string }>;
@@ -33,7 +33,7 @@ export interface MeetingRevisionsCardProps {
 }
 
 export function MeetingRevisionsCard({
-  meetingRecordId,
+  meetingInformationId,
   meetingTitle,
   managers,
   secretaries,
@@ -58,7 +58,7 @@ export function MeetingRevisionsCard({
   } | null>(null);
 
   const { data: revisions = [], isLoading } = useRequestRevisions({
-    meetingRecordId,
+    meetingInformationId,
   });
 
   const updateMutation = useUpdateRequestRevision();
@@ -67,7 +67,19 @@ export function MeetingRevisionsCard({
     return revisions
       .filter((r) => {
         const s = (r.status || "").trim().toLowerCase();
-        return s === "new" || s === "pending" || s === "ok" || s === "yes" || s === "no";
+        return (
+          s === "new" ||
+          s === "pending" ||
+          s === "in_progress" ||
+          s === "ok" ||
+          s === "waitting" ||
+          s === "waiting" ||
+          s === "yes" ||
+          s === "approved" ||
+          s === "completed" ||
+          s === "no" ||
+          s === "rejected"
+        );
       })
       .sort((a, b) => {
         const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -86,7 +98,7 @@ export function MeetingRevisionsCard({
   const pendingManagerCount = useMemo(() => {
     return sortedRevisions.filter((r) => {
       const s = (r.status || "").trim().toLowerCase();
-      return s === "ok";
+      return s === "ok" || s === "waitting" || s === "waiting";
     }).length;
   }, [sortedRevisions]);
 
@@ -180,10 +192,11 @@ export function MeetingRevisionsCard({
               revSec?.email ||
               tr("Người gửi", "Sender");
             const cleanContent = (rev.content || "")
-              .replace(/<!--ADD_MEMBER_METADATA:[\s\S]*?-->/g, "")
+              .replace(/<!--[\s\S]*?-->/g, "")
               .trim();
             const normStatus = (rev.status || "").trim().toLowerCase();
             const isFinalStatus =
+              normStatus === "ok" ||
               normStatus === "approved" ||
               normStatus === "yes" ||
               normStatus === "completed" ||
@@ -193,7 +206,9 @@ export function MeetingRevisionsCard({
               normStatus === "new" ||
               normStatus === "pending" ||
               normStatus === "in_progress";
-            const isManagerStep = normStatus === "ok";
+            const isManagerStep =
+              normStatus === "waitting" ||
+              normStatus === "waiting";
             const senderId = String(
               rev.senderId || rev.secretaryId || rev.sender?.id || rev.secretary?.id || ""
             )
@@ -279,7 +294,7 @@ export function MeetingRevisionsCard({
                                 id: rev.id,
                                 data: {
                                   status: targetAcceptStatus,
-                                  meetingRecordId: rev.meetingRecordId,
+                                  meetingInformationId: rev.meetingInformationId,
                                 },
                               },
                               {
@@ -376,7 +391,7 @@ export function MeetingRevisionsCard({
       <CreateRevisionModal
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
-        meetingRecordId={meetingRecordId}
+        meetingInformationId={meetingInformationId}
         meetingTitle={meetingTitle}
         managers={managers}
         secretaries={secretaries}

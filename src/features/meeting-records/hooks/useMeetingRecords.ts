@@ -32,11 +32,11 @@ export function useMeetingRecordUsers(id?: string) {
   });
 }
 
-export function useMeetingRecordEmails(meetingRecordId?: string) {
+export function useMeetingRecordEmails(meetingInformationId?: string) {
   return useQuery({
-    queryKey: QUERY_KEYS.MEETING_RECORD_EMAILS(meetingRecordId || ""),
-    queryFn: () => meetingRecordService.getMeetingEmails(meetingRecordId || ""),
-    enabled: !!meetingRecordId,
+    queryKey: QUERY_KEYS.MEETING_RECORD_EMAILS(meetingInformationId || ""),
+    queryFn: () => meetingRecordService.getMeetingEmails(meetingInformationId || ""),
+    enabled: !!meetingInformationId,
   });
 }
 
@@ -169,19 +169,19 @@ export function useAddMeetingRecordUser(options?: { onSuccess?: () => void }) {
 
   return useMutation({
     mutationFn: ({
-      meetingRecordId,
+      meetingInformationId,
       data,
     }: {
-      meetingRecordId: string;
+      meetingInformationId: string;
       data: AddMeetingRecordUserDto;
-    }) => meetingRecordService.addUser(meetingRecordId, data),
+    }) => meetingRecordService.addUser(meetingInformationId, data),
     onSuccess: (_, variables) => {
       toast.success("Thêm người dùng vào cuộc họp thành công!");
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(variables.meetingRecordId),
+        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(variables.meetingInformationId),
       });
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.meetingRecordId),
+        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.meetingInformationId),
       });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
       options?.onSuccess?.();
@@ -202,19 +202,19 @@ export function useRemoveMeetingRecordUser(options?: {
 
   return useMutation({
     mutationFn: ({
-      meetingRecordId,
+      meetingInformationId,
       userId,
     }: {
-      meetingRecordId: string;
+      meetingInformationId: string;
       userId: string;
-    }) => meetingRecordService.removeUser(meetingRecordId, userId),
+    }) => meetingRecordService.removeUser(meetingInformationId, userId),
     onSuccess: (_, variables) => {
       toast.success("Đã xóa người dùng khỏi cuộc họp!");
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(variables.meetingRecordId),
+        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(variables.meetingInformationId),
       });
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.meetingRecordId),
+        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.meetingInformationId),
       });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
       options?.onSuccess?.();

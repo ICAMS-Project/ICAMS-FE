@@ -42,7 +42,7 @@ export const workspaceService = {
 
     return rawList.map((item) => ({
       ...item,
-      meetingRecordId: item.meetingRecordId ?? item["meeting-record-id"],
+      meetingInformationId: item.meetingInformationId ?? item["meeting-record-id"],
       meetingRecordName: item.meetingRecordName ?? item["meeting-record-name"],
       workspaceId: item.workspaceId ?? item["workspaces-id"],
       workspaceName: item.workspaceName ?? item["workspaces-name"],
@@ -178,10 +178,11 @@ export const workspaceService = {
     }) as WorkspaceListResponse;
   },
 
-  // Lấy danh sách Workspace của người dùng hiện tại (Chỉ System Admin) - GET /workspaces/my-workspaces
-  async getMyWorkspaces(): Promise<WorkspaceListResponse> {
+  // Lấy danh sách Workspace của người dùng hiện tại - GET /workspaces/my-workspaces
+  async getMyWorkspaces(params?: GetWorkspacesParams): Promise<WorkspaceListResponse> {
     const response = await apiClient.get<WorkspaceListResponse>(
-      API_ENDPOINTS.WORKSPACES.MY_WORKSPACES
+      API_ENDPOINTS.WORKSPACES.MY_WORKSPACES,
+      params ? { params } : undefined
     );
     return response as unknown as WorkspaceListResponse;
   },

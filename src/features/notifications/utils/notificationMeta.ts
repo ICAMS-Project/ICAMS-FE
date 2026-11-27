@@ -143,7 +143,7 @@ export function resolveNotificationTargetRoute(
 ): string | null {
   const prefix = isAdmin ? "/admin" : "";
   const meetingId =
-    notification.meetingRecord?.id || notification.meetingRecordId || "";
+    notification.meetingRecord?.id || notification.meetingInformationId || "";
 
   switch (notification.type) {
     case "chat_message":

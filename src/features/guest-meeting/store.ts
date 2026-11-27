@@ -13,7 +13,7 @@ interface GuestMeetingStoreState {
   uploadState: GuestMeetingUploadState;
 
   setFilters: (partial: Partial<GetGuestMeetingsParams>) => void;
-  resetFilters: (meetingRecordId?: string) => void;
+  resetFilters: (meetingInformationId?: string) => void;
   setSelectedGuestId: (id: string | null) => void;
 
   startProcessing: (message?: string) => void;
@@ -37,7 +37,7 @@ const initialUploadState: GuestMeetingUploadState = {
 };
 
 const initialFilters: GetGuestMeetingsParams = {
-  meetingRecordId: undefined,
+  meetingInformationId: undefined,
   search: "",
   page: 1,
   limit: 20,
@@ -58,11 +58,11 @@ export const useGuestMeetingStore = create<GuestMeetingStoreState>()(
           },
         })),
 
-      resetFilters: (meetingRecordId) =>
+      resetFilters: (meetingInformationId) =>
         set({
           filters: {
             ...initialFilters,
-            ...(meetingRecordId ? { meetingRecordId } : {}),
+            ...(meetingInformationId ? { meetingInformationId } : {}),
           },
         }),
 

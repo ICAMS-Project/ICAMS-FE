@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
 import { useRequestRevisions } from "@/features/request-revisions/hooks";
+import { getAdminPendingRevisionCount } from "@/features/request-revisions/utils/revisionBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { useTranslation } from "@/shared/i18n";
 
@@ -43,18 +44,7 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = meUser || storeUser;
   const { data: revisions = [] } = useRequestRevisions();
-  const pendingRequestsCount = revisions.filter((r) => {
-    const status = (r.status || "").trim().toLowerCase();
-    return ![
-      "approved",
-      "rejected",
-      "yes",
-      "no",
-      "completed",
-      "cancelled",
-      "canceled",
-    ].includes(status);
-  }).length;
+  const pendingRequestsCount = getAdminPendingRevisionCount(revisions, currentUser);
 
   const adminNavSections: NavSection[] = [
     {

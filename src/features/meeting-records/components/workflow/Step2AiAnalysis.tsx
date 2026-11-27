@@ -11,10 +11,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { toast } from "sonner";
-import { transcriptsService } from "@/features/transcripts/services";
 import { meetingMinuteService } from "@/features/meeting-minutes/services";
 import { QUERY_KEYS } from "@/shared/constants";
 import { useTranslation } from "@/shared/i18n";
+import { useAiAnalysisStore } from "../../store/aiAnalysisStore";
 
 interface Step2AiAnalysisProps {
   meetingId?: string;
@@ -25,6 +25,7 @@ interface Step2AiAnalysisProps {
   audioUploadId?: string;
   onBackToStep1?: () => void;
   isInitialComplete?: boolean;
+  isReadOnly?: boolean;
   autoStart?: boolean;
 }
 
@@ -37,22 +38,15 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   audioUploadId,
   onBackToStep1,
   isInitialComplete = false,
+  isReadOnly = false,
   autoStart = false,
 }) => {
   const { tr } = useTranslation();
   const queryClient = useQueryClient();
-  const [hasStarted, setHasStarted] = useState(isInitialComplete);
-  const [progress, setProgress] = useState(isInitialComplete ? 100 : 0);
-  const [statusMessage, setStatusMessage] = useState(
-    isInitialComplete
-      ? "Phân tích AI hoàn tất 100%!"
-      : "Chưa xử lý AI — sẵn sàng phân tích & nhận diện người nói"
-  );
-  const [isDone, setIsDone] = useState(isInitialComplete);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [isReanalyzing, setIsReanalyzing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const abortCtrlRef = useRef<AbortController | null>(null);
+  const jobKey = String(audioUploadId || meetingId || "default");
+  const job = useAiAnalysisStore((s) => s.jobs[jobKey]);
+  const startAnalysisJob = useAiAnalysisStore((s) => s.startAnalysis);
+
   const hasAutoStartedForUploadRef = useRef<string | null>(null);
   const onAnalysisCompleteRef = useRef(onAnalysisComplete);
 
@@ -63,110 +57,67 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
     onAnalysisCompleteRef.current = onAnalysisComplete;
   }, [onAnalysisComplete]);
 
-  // Only abort active SSE requests when Step2AiAnalysis actually unmounts
-  useEffect(() => {
-    return () => {
-      abortCtrlRef.current?.abort();
-    };
-  }, []);
-
-  const [prevInitialComplete, setPrevInitialComplete] = useState(isInitialComplete);
-  if (isInitialComplete !== prevInitialComplete) {
-    setPrevInitialComplete(isInitialComplete);
-    if (isInitialComplete && !isReanalyzing && !isAnalyzing) {
-      setIsDone(true);
-      setProgress(100);
-      setHasStarted(true);
-    }
-  }
+  const isAnalyzing = Boolean(job?.isAnalyzing);
+  const isReanalyzing = Boolean(job?.isReanalyzing);
+  const error = job?.error ?? null;
+  const isDone = Boolean(
+    !isAnalyzing && !error && (job?.isDone || isInitialComplete)
+  );
+  const hasStarted = Boolean(job?.hasStarted || isInitialComplete);
+  const progress = isDone ? 100 : job?.progress ?? 0;
+  const statusMessage =
+    job?.statusMessage ||
+    (isDone
+      ? tr(
+          "Phân tích AI hoàn tất 100%!",
+          "AI analysis 100% complete!"
+        )
+      : tr(
+          "Chưa xử lý AI — sẵn sàng phân tích & nhận diện người nói",
+          "Not processed — ready for speaker identification"
+        ));
 
   const runAiAnalysis = useCallback(
     async (options?: { reanalyze?: boolean }) => {
       const isReanalyze = Boolean(options?.reanalyze);
-      if (!isReanalyze && (isInitialComplete || isDone)) return;
+      if (isReadOnly) return;
+      if (!isReanalyze && (isInitialComplete || isDone || hasStarted)) return;
 
       if (!audioUploadId) {
-        setError(
-          "Không tìm thấy mã tải lên bản ghi âm (audioUploadId). Vui lòng quay lại Bước 1 để tải file lên."
+        toast.error(
+          tr(
+            "Không tìm thấy mã tải lên bản ghi âm (audioUploadId). Vui lòng quay lại Bước 1 để tải file lên.",
+            "audioUploadId not found. Please return to Step 1 to upload a file."
+          )
         );
-        setIsAnalyzing(false);
-        setIsReanalyzing(false);
         return;
       }
 
-      // Abort any previous in-flight request before starting a new one
-      if (abortCtrlRef.current) {
-        abortCtrlRef.current.abort();
-      }
-      const abortCtrl = new AbortController();
-      abortCtrlRef.current = abortCtrl;
-
-      setHasStarted(true);
-      setIsAnalyzing(true);
-      setError(null);
-      setProgress(15);
-      setStatusMessage("Đọc dữ liệu DB lấy audio segments và profiles người tham gia...");
-
-      try {
-        const analyzeResult = await transcriptsService.analyzeWithSSE({
-          audioUploadId,
-          reanalyze: isReanalyze,
-          signal: abortCtrl.signal,
-          onProgress: (p, msg, stage) => {
-            const currentP = Math.min(100, Math.max(10, Math.round(p)));
-            setProgress((prev) => Math.max(prev, currentP));
-            if (msg) {
-              setStatusMessage(msg);
-            } else if (stage) {
-              setStatusMessage(stage);
-            }
-          },
-          onMessage: (data) => {
-            console.log("AI Analyze SSE event:", data);
-          },
-        });
-
-        if (abortCtrl.signal.aborted) return;
-
-        console.log("AI Analyze completed:", analyzeResult);
-
-        const analyzeObj = analyzeResult as { message?: string } | undefined;
-
-        // Cập nhật hoàn tất phân tích nhận diện người nói
-        setProgress(100);
-        setIsAnalyzing(false);
-        setIsReanalyzing(false);
-        setStatusMessage(
-          analyzeObj?.message ||
-            tr("Phân tích nhận diện người nói hoàn tất 100%!", "Speaker diarization 100% complete!")
-        );
-        setIsDone(true);
-        onAnalysisCompleteRef.current?.();
-
-        // Đồng bộ lại cache dữ liệu thực từ Backend (transcripts, audio_segments, uploads, meeting_records)
-        Promise.all([
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_UPLOADS }),
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS }),
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS }),
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
-        ]).catch(() => {});
-      } catch (err: unknown) {
-        const errorObj = err as { name?: string; message?: string } | undefined;
-        if (
-          abortCtrl.signal.aborted ||
-          errorObj?.name === "AbortError" ||
-          errorObj?.message?.includes("aborted")
-        ) {
-          console.log("AI analysis aborted:", errorObj?.message);
-          return;
-        }
-        console.error("AI analysis error:", err);
-        setIsAnalyzing(false);
-        setIsReanalyzing(false);
-        setError(errorObj?.message || "Quá trình phân tích AI gặp sự cố. Vui lòng thử lại!");
-      }
+      await startAnalysisJob({
+        jobKey,
+        audioUploadId,
+        reanalyze: isReanalyze,
+        queryClient,
+        completeMessage: tr(
+          "Phân tích nhận diện người nói hoàn tất 100%!",
+          "Speaker diarization 100% complete!"
+        ),
+        onComplete: () => {
+          onAnalysisCompleteRef.current?.();
+        },
+      });
     },
-    [audioUploadId, isInitialComplete, isDone, queryClient]
+    [
+      isReadOnly,
+      isInitialComplete,
+      isDone,
+      hasStarted,
+      audioUploadId,
+      startAnalysisJob,
+      jobKey,
+      queryClient,
+      tr,
+    ]
   );
 
   const handleGenerateMinutesInStep2 = async () => {
@@ -184,9 +135,8 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
     setSummaryProgress(15);
     try {
       const result = await meetingMinuteService.summaryWithSSE({
-        meetingRecordId: meetingId,
+        meetingInformationId: meetingId,
         audioUploadId: String(audioUploadId),
-        signal: abortCtrlRef.current?.signal,
         onProgress: (p) => {
           setSummaryProgress(Math.max(15, Math.min(100, Math.round(p))));
         },
@@ -216,7 +166,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
       console.warn("Summary SSE warning, trying REST fallback:", err);
       try {
         await meetingMinuteService.summary({
-          meetingRecordId: meetingId,
+          meetingInformationId: meetingId,
           audioUploadId: String(audioUploadId),
           sse: false,
         });
@@ -246,19 +196,13 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   };
 
   const handleReanalyze = () => {
-    setIsReanalyzing(true);
-    setIsDone(false);
-    setHasStarted(true);
-    setIsAnalyzing(true);
-    setError(null);
-    setProgress(15);
-    setStatusMessage("Đọc dữ liệu DB lấy audio segments và profiles người tham gia...");
+    if (isReadOnly || isAnalyzing) return;
     runAiAnalysis({ reanalyze: true });
   };
 
   // Auto-start AI analysis once per audioUploadId when step mounts and not already complete
   useEffect(() => {
-    if (!autoStart || isInitialComplete || isDone || isReanalyzing || !audioUploadId) {
+    if (!autoStart || hasStarted || isInitialComplete || isDone || isReanalyzing || !audioUploadId) {
       return;
     }
     if (hasAutoStartedForUploadRef.current === String(audioUploadId)) {
@@ -266,7 +210,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
     }
     hasAutoStartedForUploadRef.current = String(audioUploadId);
     runAiAnalysis();
-  }, [audioUploadId, autoStart, isInitialComplete, isDone, isReanalyzing, runAiAnalysis]);
+  }, [audioUploadId, autoStart, hasStarted, isInitialComplete, isDone, isReanalyzing, runAiAnalysis]);
 
   // If complete, show Image 4 screen
   if (isDone) {
@@ -308,37 +252,40 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
 
           {/* Action Buttons: 2-tier clean layout, completely inside the card without overflowing */}
           <div className="pt-2 max-w-lg mx-auto space-y-3">
-            {/* Primary Action Button: Generate Minutes */}
-            <Button
-              type="button"
-              onClick={handleGenerateMinutesInStep2}
-              disabled={isSummarizing}
-              className="w-full h-11 sm:h-12 bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              {isSummarizing ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  <span>{tr("Đang tạo biên bản...", "Generating minutes...")} ({summaryProgress}%)</span>
-                </>
-              ) : (
-                <>
-                  <span>{tr("Tạo Biên Bản Cuộc Họp Bằng AI", "Generate Meeting Minutes with AI")}</span>
-                </>
-              )}
-            </Button>
-
-            {/* Secondary Action Buttons Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+            {!isReadOnly && (
               <Button
                 type="button"
-                variant="outline"
-                onClick={handleReanalyze}
+                onClick={handleGenerateMinutesInStep2}
                 disabled={isSummarizing}
-                className="w-full h-10 sm:h-11 border-border/80 text-foreground hover:bg-muted font-semibold text-xs rounded-xl inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                className="w-full h-11 sm:h-12 bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <RotateCcw className="size-3.5 text-blue-600 dark:text-blue-400" />
-                <span>{tr("Phân Tích Lại Bằng AI", "Re-analyze with AI")}</span>
+                {isSummarizing ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>{tr("Đang tạo biên bản...", "Generating minutes...")} ({summaryProgress}%)</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{tr("Tạo Biên Bản Cuộc Họp Bằng AI", "Generate Meeting Minutes with AI")}</span>
+                  </>
+                )}
               </Button>
+            )}
+
+            {/* Secondary Action Buttons Grid */}
+            <div className={`grid grid-cols-1 ${!isReadOnly ? "sm:grid-cols-2" : ""} gap-3 w-full`}>
+              {!isReadOnly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleReanalyze}
+                  disabled={isSummarizing}
+                  className="w-full h-10 sm:h-11 border-border/80 text-foreground hover:bg-muted font-semibold text-xs rounded-xl inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <RotateCcw className="size-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>{tr("Phân Tích Lại Bằng AI", "Re-analyze with AI")}</span>
+                </Button>
+              )}
 
               <Button
                 type="button"
@@ -420,15 +367,17 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
                   {tr("Về bước 1", "Back to Step 1")}
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => runAiAnalysis({ reanalyze: true })}
-                className="h-8 text-xs font-semibold rounded-xl text-destructive hover:bg-destructive/10"
-              >
-                {tr("Thử lại", "Retry")}
-              </Button>
+              {!isReadOnly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => runAiAnalysis({ reanalyze: true })}
+                  className="h-8 text-xs font-semibold rounded-xl text-destructive hover:bg-destructive/10"
+                >
+                  {tr("Thử lại", "Retry")}
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -455,10 +404,16 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  {tr("1. Đọc DB lấy audio segments và voice profiles", "1. Read DB audio segments and voice profiles")}
+                  {tr(
+                    "1. Đọc dữ liệu phân đoạn âm thanh và hồ sơ giọng nói",
+                    "1. Read audio segments and voice profiles from DB"
+                  )}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  Fetch DB audio segments & speaker profiles
+                  {tr(
+                    "Truy xuất audio_segments & voice_profiles từ DB",
+                    "Fetch DB audio segments & speaker profiles"
+                  )}
                 </p>
               </div>
             </div>
@@ -499,10 +454,16 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  {tr("2. Gửi task lên RabbitMQ Identification", "2. Dispatch task to RabbitMQ Identification")}
+                  {tr(
+                    "2. Gửi tác vụ lên RabbitMQ Identification",
+                    "2. Dispatch task to RabbitMQ Identification"
+                  )}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  Queue task to RabbitMQ broker
+                  {tr(
+                    "Đưa tác vụ vào hàng đợi RabbitMQ broker",
+                    "Queue task to RabbitMQ broker"
+                  )}
                 </p>
               </div>
             </div>
@@ -551,10 +512,16 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  {tr("3. Đợi & nhận kết quả từ AI (Identification-result)", "3. Await & receive AI results (Identification-result)")}
+                  {tr(
+                    "3. Đợi & nhận kết quả từ AI (Identification-result)",
+                    "3. Await & receive AI results (Identification-result)"
+                  )}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  Biometric speaker diarization & voice matching
+                  {tr(
+                    "Phân tách người nói & đối chiếu sinh trắc học giọng nói",
+                    "Biometric speaker diarization & voice matching"
+                  )}
                 </p>
               </div>
             </div>
@@ -603,10 +570,16 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
               )}
               <div>
                 <p className="text-xs font-bold text-foreground">
-                  {tr("4. Tự động lưu person vào bảng audio_segments & hoàn tất", "4. Save speaker identities to audio_segments & complete")}
+                  {tr(
+                    "4. Tự động lưu định danh vào bảng audio_segments & hoàn tất",
+                    "4. Save speaker identities to audio_segments & complete"
+                  )}
                 </p>
                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  Save speaker identities & emit complete event
+                  {tr(
+                    "Lưu danh tính người nói & phát sự kiện hoàn tất",
+                    "Save speaker identities & emit complete event"
+                  )}
                 </p>
               </div>
             </div>
@@ -647,10 +620,11 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
             </Button>
           )}
 
-          {!hasStarted ? (
+          {!hasStarted && !isReadOnly ? (
             <Button
               type="button"
               onClick={() => runAiAnalysis()}
+              disabled={isAnalyzing || hasStarted}
               className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all"
             >
               <Cpu className="size-4" />

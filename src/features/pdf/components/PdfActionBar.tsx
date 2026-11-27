@@ -9,13 +9,13 @@ import {
 import { PdfPreviewModal } from "./PdfPreviewModal";
 
 export interface PdfActionBarProps {
-  meetingRecordId: string;
+  meetingInformationId: string;
   disabled?: boolean;
   className?: string;
 }
 
 export function PdfActionBar({
-  meetingRecordId,
+  meetingInformationId,
   disabled = false,
   className,
 }: PdfActionBarProps) {
@@ -45,7 +45,7 @@ export function PdfActionBar({
           variant="outline"
           size="sm"
           disabled={disabled || downloadMutation.isPending}
-          onClick={() => downloadMutation.mutate(meetingRecordId)}
+          onClick={() => downloadMutation.mutate(meetingInformationId)}
           className="h-9 text-xs rounded-xl gap-1.5"
         >
           {downloadMutation.isPending ? (
@@ -60,7 +60,7 @@ export function PdfActionBar({
           type="button"
           size="sm"
           disabled={disabled || sendEmailMutation.isPending}
-          onClick={() => sendEmailMutation.mutate(meetingRecordId)}
+          onClick={() => sendEmailMutation.mutate(meetingInformationId)}
           className="h-9 text-xs rounded-xl gap-1.5"
         >
           {sendEmailMutation.isPending ? (
@@ -75,7 +75,7 @@ export function PdfActionBar({
       <PdfPreviewModal
         open={isPreviewOpen}
         onOpenChange={setIsPreviewOpen}
-        meetingRecordId={meetingRecordId}
+        meetingInformationId={meetingInformationId}
       />
     </div>
   );

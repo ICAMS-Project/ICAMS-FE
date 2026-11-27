@@ -118,7 +118,7 @@ export function GuestMeetingTable({
                         <Calendar className="size-3.5 text-primary shrink-0" />
                         <span className="truncate">
                           {guest.meetingRecord?.title ||
-                            `${tr("Cuộc họp ID:", "Meeting ID:")} ${guest.meetingRecordId.slice(0, 8)}...`}
+                            `${tr("Cuộc họp ID:", "Meeting ID:")} ${guest.meetingInformationId.slice(0, 8)}...`}
                         </span>
                       </div>
                     </td>

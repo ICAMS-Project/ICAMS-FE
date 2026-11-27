@@ -22,7 +22,6 @@ const STATUS_FILTERS: { labelVi: string; labelEn: string; value?: TicketRoomStat
   { labelVi: "Tất cả", labelEn: "All", value: undefined },
   { labelVi: "Mới mở", labelEn: "Open", value: "open" },
   { labelVi: "Đang xử lý", labelEn: "In Progress", value: "in_progress" },
-  { labelVi: "Đã giải quyết", labelEn: "Resolved", value: "resolved" },
   { labelVi: "Đã đóng", labelEn: "Closed", value: "closed" },
 ];
 

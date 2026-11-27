@@ -160,7 +160,7 @@ export default function AdminRequestsPage() {
         id: item.id,
         data: {
           status: nextStatus,
-          ...(item.meetingRecordId ? { meetingRecordId: item.meetingRecordId } : {}),
+          ...(item.meetingInformationId ? { meetingInformationId: item.meetingInformationId } : {}),
         },
       },
       {

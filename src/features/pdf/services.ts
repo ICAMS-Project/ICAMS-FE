@@ -22,12 +22,12 @@ export const resolvePdfUrl = (
 };
 
 export const pdfService = {
-  // GET /pdf/meeting-minutes/{meetingRecordId}?format=json&redirect=false
+  // GET /pdf/meeting-minutes/{meetingInformationId}?format=json&redirect=false
   async getMeetingMinutesPdf(
     params: GetMeetingPdfParams
   ): Promise<MeetingMinutesPdfResponse> {
     const response = await apiClient.get<MeetingMinutesPdfResponse>(
-      PDF_ENDPOINTS.MEETING_MINUTES(params.meetingRecordId),
+      PDF_ENDPOINTS.MEETING_MINUTES(params.meetingInformationId),
       {
         params: {
           format: params.format ?? "json",
@@ -38,10 +38,10 @@ export const pdfService = {
     return unwrapPdfResponse(response);
   },
 
-  // GET /pdf/meeting-minutes/{meetingRecordId} (stream blob PDF trực tiếp)
-  async getMeetingMinutesPdfBlob(meetingRecordId: string): Promise<Blob> {
+  // GET /pdf/meeting-minutes/{meetingInformationId} (stream blob PDF trực tiếp)
+  async getMeetingMinutesPdfBlob(meetingInformationId: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(
-      PDF_ENDPOINTS.MEETING_MINUTES(meetingRecordId),
+      PDF_ENDPOINTS.MEETING_MINUTES(meetingInformationId),
       {
         responseType: "blob",
       }
@@ -49,32 +49,32 @@ export const pdfService = {
     return response as unknown as Blob;
   },
 
-  // GET /pdf/meeting-minutes/{meetingRecordId}/url
+  // GET /pdf/meeting-minutes/{meetingInformationId}/url
   async getMeetingMinutesPdfUrl(
-    meetingRecordId: string
+    meetingInformationId: string
   ): Promise<MeetingMinutesPdfResponse> {
     const response = await apiClient.get<MeetingMinutesPdfResponse>(
-      PDF_ENDPOINTS.MEETING_MINUTES_URL(meetingRecordId)
+      PDF_ENDPOINTS.MEETING_MINUTES_URL(meetingInformationId)
     );
     return unwrapPdfResponse(response);
   },
 
-  // GET /pdf/url/{meetingRecordId} (endpoint rút gọn)
+  // GET /pdf/url/{meetingInformationId} (endpoint rút gọn)
   async getQuickPdfUrl(
-    meetingRecordId: string
+    meetingInformationId: string
   ): Promise<MeetingMinutesPdfResponse> {
     const response = await apiClient.get<MeetingMinutesPdfResponse>(
-      PDF_ENDPOINTS.QUICK_URL(meetingRecordId)
+      PDF_ENDPOINTS.QUICK_URL(meetingInformationId)
     );
     return unwrapPdfResponse(response);
   },
 
-  // POST /pdf/meeting-minutes/{meetingRecordId}/send-email
+  // POST /pdf/meeting-minutes/{meetingInformationId}/send-email
   async sendMeetingMinutesPdfEmail(
-    meetingRecordId: string
+    meetingInformationId: string
   ): Promise<MeetingMinutesPdfResponse> {
     const response = await apiClient.post<MeetingMinutesPdfResponse>(
-      PDF_ENDPOINTS.SEND_EMAIL(meetingRecordId)
+      PDF_ENDPOINTS.SEND_EMAIL(meetingInformationId)
     );
     return unwrapPdfResponse(response);
   },

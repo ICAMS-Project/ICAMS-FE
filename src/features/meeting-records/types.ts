@@ -8,7 +8,7 @@ export type MeetingRecordStatus = "active" | "inactive" | string;
 
 export interface MeetingRecordUser {
   meetingId?: string;
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   userId: string;
   meetingRole: MeetingRole;
   joinedAt?: string;

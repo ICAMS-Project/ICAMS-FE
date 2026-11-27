@@ -270,7 +270,7 @@ export default function TranscriptSearchPage() {
     if (isAdmin) return list;
     return list.filter((item) => {
       const wsId = String(item.workspaceId || item["workspaces-id"] || "");
-      const mId = String(item.meetingRecordId || item["meeting-record-id"] || "");
+      const mId = String(item.meetingInformationId || item["meeting-record-id"] || "");
       return (
         (wsId && accessibleWorkspaceIds.has(wsId)) ||
         (mId && accessibleMeetingIds.has(mId))
@@ -292,7 +292,7 @@ export default function TranscriptSearchPage() {
   const meetingOptions = useMemo(() => {
     const map = new Map<string, { id: string; name: string; workspaceId: string }>();
     results.forEach((item) => {
-      const mId = item.meetingRecordId || item["meeting-record-id"];
+      const mId = item.meetingInformationId || item["meeting-record-id"];
       const mName = item.meetingRecordName || item["meeting-record-name"];
       const wsId = item.workspaceId || item["workspaces-id"];
       if (
@@ -321,7 +321,7 @@ export default function TranscriptSearchPage() {
     return results
       .filter((item) => {
         const wsId = item.workspaceId || item["workspaces-id"];
-        const mId = item.meetingRecordId || item["meeting-record-id"];
+        const mId = item.meetingInformationId || item["meeting-record-id"];
         const matchWs =
           selectedWorkspaceId === "ALL" || wsId === selectedWorkspaceId;
         const matchMeeting =
@@ -361,7 +361,7 @@ export default function TranscriptSearchPage() {
     >();
 
     filteredResults.forEach((item) => {
-      const mId = item.meetingRecordId || item["meeting-record-id"] || "unknown";
+      const mId = item.meetingInformationId || item["meeting-record-id"] || "unknown";
       const mName =
         item.meetingRecordName ||
         item["meeting-record-name"] ||
@@ -391,7 +391,7 @@ export default function TranscriptSearchPage() {
   const stats = useMemo(() => {
     const totalMatches = results.length;
     const uniqueMeetings = new Set(
-      results.map((r) => r.meetingRecordId || r["meeting-record-id"]).filter(Boolean)
+      results.map((r) => r.meetingInformationId || r["meeting-record-id"]).filter(Boolean)
     ).size;
     const uniqueWorkspaces = new Set(
       results.map((r) => r.workspaceId || r["workspaces-id"]).filter(Boolean)
@@ -410,7 +410,7 @@ export default function TranscriptSearchPage() {
       item.workspaceName ||
       item["workspaces-name"] ||
       tr("Không gian làm việc", "Workspace");
-    const meetingId = item.meetingRecordId || item["meeting-record-id"];
+    const meetingId = item.meetingInformationId || item["meeting-record-id"];
     const meetingName =
       item.meetingRecordName ||
       item["meeting-record-name"] ||

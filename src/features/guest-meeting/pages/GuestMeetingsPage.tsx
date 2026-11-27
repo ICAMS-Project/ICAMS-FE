@@ -154,10 +154,10 @@ export default function GuestMeetingsPage() {
         <div className="flex items-center gap-2">
           <Filter className="size-4 text-muted-foreground shrink-0" />
           <select
-            value={filters.meetingRecordId || ""}
+            value={filters.meetingInformationId || ""}
             onChange={(e) =>
               setFilters({
-                meetingRecordId: e.target.value || undefined,
+                meetingInformationId: e.target.value || undefined,
                 page: 1,
               })
             }
@@ -201,7 +201,7 @@ export default function GuestMeetingsPage() {
           if (!open) setEditingGuest(null);
         }}
         guest={editingGuest}
-        defaultMeetingRecordId={filters.meetingRecordId}
+        defaultMeetingInformationId={filters.meetingInformationId}
       />
 
       <GuestMeetingDetailModal

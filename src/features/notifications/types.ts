@@ -35,7 +35,7 @@ export interface AppNotification {
   type: NotificationType | string;         // Phân loại thông báo
   isRead: boolean;                         // Trạng thái đã đọc hay chưa
   createdAt: string;                       // ISO 8601 Timestamp
-  meetingRecordId?: string | null;         // ID cuộc họp (nếu có)
+  meetingInformationId?: string | null;         // ID cuộc họp (nếu có)
   meetingRecord?: MeetingRecordRef | null; // Tham chiếu cuộc họp (nếu có)
   user?: UserRef;                          // Người nhận
 }

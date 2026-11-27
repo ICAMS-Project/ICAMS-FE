@@ -72,7 +72,7 @@ export function useUpdateRequestRevision(options?: {
 
         // Tự động chuyển trạng thái biên bản cuộc họp sang "approved"
         const targetMeetingId =
-          updated?.meetingRecordId || variables.data.meetingRecordId;
+          updated?.meetingInformationId || variables.data.meetingInformationId;
         if (targetMeetingId) {
           try {
             const allMinutes = await meetingMinuteService.getAll();

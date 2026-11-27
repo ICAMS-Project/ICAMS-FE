@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const getMeetingPdfSchema = z.object({
-  meetingRecordId: z
+  meetingInformationId: z
     .string()
     .trim()
     .min(1, "Vui lòng chọn cuộc họp (Meeting Record ID)"),
@@ -12,7 +12,7 @@ export const getMeetingPdfSchema = z.object({
 export type GetMeetingPdfFormData = z.infer<typeof getMeetingPdfSchema>;
 
 export const sendMeetingPdfEmailSchema = z.object({
-  meetingRecordId: z
+  meetingInformationId: z
     .string()
     .trim()
     .min(1, "Vui lòng chọn cuộc họp để gửi email PDF"),

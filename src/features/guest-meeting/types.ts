@@ -24,7 +24,7 @@ export interface GuestMeetingStorageObject {
 
 export interface GuestMeeting {
   id: string;
-  meetingRecordId: string;
+  meetingInformationId: string;
   name: string;
   email?: string | null;
   embedding?: string | null;
@@ -58,14 +58,14 @@ export interface GuestMeetingListResponse {
 }
 
 export interface GetGuestMeetingsParams {
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   search?: string;
   page?: number;
   limit?: number;
 }
 
 export interface CreateGuestMeetingDto {
-  meetingRecordId: string;
+  meetingInformationId: string;
   name: string;
   email?: string;
   note?: string;
@@ -74,7 +74,7 @@ export interface CreateGuestMeetingDto {
 }
 
 export interface UpdateGuestMeetingDto {
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   name?: string;
   email?: string;
   note?: string;

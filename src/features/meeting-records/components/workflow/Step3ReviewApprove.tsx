@@ -247,6 +247,7 @@ interface Step3ReviewApproveProps {
   isSecretary?: boolean;
   isManager?: boolean;
   isWorkspaceManager?: boolean;
+  isReadOnly?: boolean;
 }
 
 export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
@@ -263,6 +264,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   isSecretary: propIsSecretary,
   isManager: propIsManager,
   isWorkspaceManager,
+  isReadOnly = false,
 }) => {
   const { tr } = useTranslation();
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
@@ -282,7 +284,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     propIsManager !== undefined
       ? propIsManager
       : !isUserSecretary && (isManager(effectiveRole) || isSystemAdmin(currentUserSystemRole));
-  const canEditMinutes = isUserSecretary || isUserManager || !effectiveRole;
+  const isParticipantOnly = Boolean(
+    effectiveRole && !isUserSecretary && !isUserManager
+  );
+  const canEditMinutes =
+    !isReadOnly &&
+    !isParticipantOnly &&
+    (isUserSecretary || isUserManager || !effectiveRole);
+  const canEditTranscript = !isReadOnly && !isParticipantOnly;
 
   const meetingManagers = React.useMemo(() => {
     const members = meetingUsersData?.meetingUsers || [];
@@ -384,7 +393,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         const mMeetingId = String(
           m.meetingId ||
             mRec.meeting_id ||
-            mRec.meetingRecordId ||
+            mRec.meetingInformationId ||
             mMeetingObj?.id ||
             mAudioObj?.meetingId ||
             mAudioObj?.meeting_id ||
@@ -543,7 +552,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       const mMeetingId = String(
         m.meetingId ||
           mRec.meeting_id ||
-          mRec.meetingRecordId ||
+          mRec.meetingInformationId ||
           mMeetingObj?.id ||
           mAudioObj?.meetingId ||
           mAudioObj?.meeting_id ||
@@ -678,9 +687,9 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     setIsGeneratingMinutes(true);
     setGenerationProgress(15);
     try {
-      // Gọi đúng API theo Swagger Image 3: POST /meeting-minutes/summary (kèm meetingRecordId và audioUploadId)
+      // Gọi đúng API theo Swagger Image 3: POST /meeting-minutes/summary (kèm meetingInformationId và audioUploadId)
       const result = await meetingMinuteService.summaryWithSSE({
-        meetingRecordId: meetingId,
+        meetingInformationId: meetingId,
         audioUploadId: uploadIdToUse,
         onProgress: (p) => {
           setGenerationProgress(Math.max(15, Math.min(100, Math.round(p))));
@@ -713,7 +722,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       console.warn("SSE summary failed, attempting REST fallback:", err);
       try {
         await meetingMinuteService.summary({
-          meetingRecordId: meetingId,
+          meetingInformationId: meetingId,
           audioUploadId: uploadIdToUse,
           sse: false,
         });
@@ -837,6 +846,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const [localTranscriptOverrides, setLocalTranscriptOverrides] = useState<Record<string, string>>({});
 
   const handleStartEditUtterance = (utt: { id: string; text: string }) => {
+    if (minutes.isApproved || !canEditTranscript) return;
     setEditingUtteranceId(utt.id);
     setEditingUtteranceText(utt.text);
   };
@@ -1629,7 +1639,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  {canEditMinutes && (
+                  {!minutes.isApproved && canEditMinutes && (
                     <Button
                       type="button"
                       variant="outline"
@@ -1768,20 +1778,27 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       {tr("Chưa Có Biên Bản Cuộc Họp", "No Meeting Minutes Yet")}
                     </h4>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      {tr(
-                        "Quá trình bóc tách nhận diện người nói đã hoàn tất. Bạn có thể nhấn nút bên dưới để AI tự động tổng hợp nội dung, quyết định và phân công nhiệm vụ vào biên bản cuộc họp.",
-                        "Speaker diarization is complete. Click the button below to have AI automatically summarize discussions, extract key decisions, and assign action items."
-                      )}
+                      {canEditMinutes
+                        ? tr(
+                            "Quá trình bóc tách nhận diện người nói đã hoàn tất. Bạn có thể nhấn nút bên dưới để AI tự động tổng hợp nội dung, quyết định và phân công nhiệm vụ vào biên bản cuộc họp.",
+                            "Speaker diarization is complete. Click the button below to have AI automatically summarize discussions, extract key decisions, and assign action items."
+                          )
+                        : tr(
+                            "Quá trình bóc tách nhận diện người nói đã hoàn tất. Đang chờ Thư ký hoặc Chủ trì tạo biên bản cuộc họp.",
+                            "Speaker diarization is complete. Waiting for the Secretary or Host to generate the meeting minutes."
+                          )}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    onClick={handleGenerateMinutesInStep3}
-                    disabled={isGeneratingMinutes}
-                    className="h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm shadow-md inline-flex items-center gap-2 cursor-pointer"
-                  >
-                    <span>{tr("Tạo Biên Bản Cuộc Họp Bằng AI", "Generate Meeting Minutes with AI")}</span>
-                  </Button>
+                  {canEditMinutes && (
+                    <Button
+                      type="button"
+                      onClick={handleGenerateMinutesInStep3}
+                      disabled={isGeneratingMinutes}
+                      className="h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm shadow-md inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <span>{tr("Tạo Biên Bản Cuộc Họp Bằng AI", "Generate Meeting Minutes with AI")}</span>
+                    </Button>
+                  )}
                 </div>
               )
             )}
@@ -2343,7 +2360,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               {meetingId && (
                 <div className="pt-2">
                   <MeetingRevisionsCard
-                    meetingRecordId={meetingId}
+                    meetingInformationId={meetingId}
                     meetingTitle={meetingTitle}
                     managers={meetingManagers}
                     canCreate={isUserSecretary || isUserManager}
@@ -2576,7 +2593,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {!isEditingThis && utt.transcriptId && (
+                          {canEditTranscript && !minutes.isApproved && !isEditingThis && utt.transcriptId && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -2681,17 +2698,17 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       ) : (
                         <p
                           onClick={() => {
-                            if (utt.transcriptId) {
+                            if (canEditTranscript && !minutes.isApproved && utt.transcriptId) {
                               handleStartEditUtterance(utt);
                             }
                           }}
                           className={`text-xs text-muted-foreground leading-relaxed pl-0.5 ${
-                            utt.transcriptId
+                            canEditTranscript && !minutes.isApproved && utt.transcriptId
                               ? "cursor-text hover:text-foreground transition-colors"
                               : ""
                           }`}
                           title={
-                            utt.transcriptId
+                            canEditTranscript && !minutes.isApproved && utt.transcriptId
                               ? tr("Nhấn vào lời thoại hoặc bấm nút Sửa để chỉnh sửa nội dung", "Click utterance or Edit button to modify text")
                               : undefined
                           }
@@ -2802,28 +2819,44 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       {activeTab === "overview" && (
         <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-6 animate-in fade-in duration-200">
           <h4 className="text-sm font-bold text-foreground">
-            {tr("Thông Số & Cấu Hình Phiên Họp", "Meeting Metrics & Configuration")}
+            {tr("Tổng Quan Cuộc Họp", "Meeting Overview")}
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
-              <span className="text-muted-foreground">{tr("Thời lượng ghi âm", "Recording Duration")}</span>
+              <span className="text-muted-foreground">{tr("Tên cuộc họp", "Meeting Name")}</span>
               <p className="text-base font-bold text-foreground">
-                {formatSeconds(durationSeconds || 2171)} {tr("phút", "min")}
+                {meetingDetail?.title || meetingTitle || tr("Chưa cập nhật", "Not updated")}
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
-              <span className="text-muted-foreground">{tr("Mô hình STT & Diarization", "STT & Diarization Model")}</span>
+              <span className="text-muted-foreground">{tr("Số người tham gia", "Participants")}</span>
               <p className="text-base font-bold text-foreground">
-                Whisper & PyAnnote AI
+                {meetingUsersData?.meetingUsers?.length ?? participants.length}{" "}
+                {tr("người", "participant(s)")}
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
-              <span className="text-muted-foreground">{tr("Hạ tầng phân tích", "Analysis Infrastructure")}</span>
+              <span className="text-muted-foreground">{tr("Thời lượng cuộc hội thoại", "Conversation Duration")}</span>
               <p className="text-base font-bold text-foreground">
-                {tr("Hệ thống ASR & LLM Server", "ASR & LLM Server Cluster")}
+                {durationSeconds > 0
+                  ? `${formatSeconds(durationSeconds)} ${tr("phút", "min")}`
+                  : tr("Chưa xác định", "Not available")}
               </p>
             </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1.5 text-xs">
+            <span className="text-muted-foreground font-medium">
+              {tr("Nội dung cuộc họp", "Meeting Content")}
+            </span>
+            <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
+              {currentMinute?.title ||
+                tr(
+                  "Tạo biên bản để có đầy đủ thông tin",
+                  "Generate meeting minutes for full details"
+                )}
+            </p>
           </div>
         </div>
       )}

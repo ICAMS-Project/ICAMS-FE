@@ -14,8 +14,8 @@ export const GUEST_MEETING_QUERY_KEYS = {
   ALL: ["guest-meetings"] as const,
   LIST: (params?: GetGuestMeetingsParams) =>
     ["guest-meetings", "list", params || {}] as const,
-  BY_MEETING: (meetingRecordId: string) =>
-    ["guest-meetings", "meeting", meetingRecordId] as const,
+  BY_MEETING: (meetingInformationId: string) =>
+    ["guest-meetings", "meeting", meetingInformationId] as const,
   DETAIL: (id: string) => ["guest-meetings", "detail", id] as const,
 };
 
@@ -34,12 +34,12 @@ export function useGuestMeetingDetail(id?: string) {
   });
 }
 
-export function useMeetingGuests(meetingRecordId?: string) {
+export function useMeetingGuests(meetingInformationId?: string) {
   return useQuery({
-    queryKey: GUEST_MEETING_QUERY_KEYS.BY_MEETING(meetingRecordId || ""),
+    queryKey: GUEST_MEETING_QUERY_KEYS.BY_MEETING(meetingInformationId || ""),
     queryFn: () =>
-      guestMeetingService.getByMeetingRecordId(meetingRecordId || ""),
-    enabled: Boolean(meetingRecordId),
+      guestMeetingService.getByMeetingInformationId(meetingInformationId || ""),
+    enabled: Boolean(meetingInformationId),
   });
 }
 
@@ -89,10 +89,10 @@ export function useCreateGuestMeeting(options?: {
     onSuccess: (created, variables) => {
       toast.success("Thêm khách mời vào cuộc họp thành công!");
       queryClient.invalidateQueries({ queryKey: GUEST_MEETING_QUERY_KEYS.ALL });
-      if (variables.meetingRecordId) {
+      if (variables.meetingInformationId) {
         queryClient.invalidateQueries({
           queryKey: GUEST_MEETING_QUERY_KEYS.BY_MEETING(
-            variables.meetingRecordId
+            variables.meetingInformationId
           ),
         });
       }
@@ -149,7 +149,7 @@ export function useUpdateGuestMeeting(options?: {
         queryKey: GUEST_MEETING_QUERY_KEYS.DETAIL(variables.id),
       });
       const targetMeetingId =
-        updated?.meetingRecordId || variables.data.meetingRecordId;
+        updated?.meetingInformationId || variables.data.meetingInformationId;
       if (targetMeetingId) {
         queryClient.invalidateQueries({
           queryKey: GUEST_MEETING_QUERY_KEYS.BY_MEETING(targetMeetingId),

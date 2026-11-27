@@ -39,14 +39,14 @@ export const useSummaryMeetingMinute = () => {
 
   return useMutation({
     mutationFn: ({
-      meetingRecordId,
+      meetingInformationId,
       audioUploadId,
       sse = false,
     }: {
-      meetingRecordId?: string | number;
+      meetingInformationId?: string | number;
       audioUploadId?: string | number;
       sse?: boolean;
-    }) => meetingMinuteService.summary({ meetingRecordId, audioUploadId, sse }),
+    }) => meetingMinuteService.summary({ meetingInformationId, audioUploadId, sse }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
@@ -93,7 +93,7 @@ export const useUpdateMeetingMinute = () => {
         });
         queryClient.invalidateQueries({
           queryKey: QUERY_KEYS.PDF_MEETING_MINUTES({
-            meetingRecordId: variables.data.meetingId,
+            meetingInformationId: variables.data.meetingId,
           }),
         });
       }

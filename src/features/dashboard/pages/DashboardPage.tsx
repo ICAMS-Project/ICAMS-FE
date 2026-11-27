@@ -243,23 +243,50 @@ export default function DashboardPage() {
       });
   }, [allVoiceSamples, currentUser]);
 
-  // Lọc các cuộc họp thuộc workspace của user và sắp xếp mới nhất lên đầu
+  // Chỉ lọc các cuộc họp thuộc workspace của user hoặc user được thêm vào/tạo ra
   const userMeetings = useMemo(() => {
-    if (!Array.isArray(allMeetings)) return [];
+    if (!Array.isArray(allMeetings) || !currentUser) return [];
+
+    const currentUserId = currentUser.id ? String(currentUser.id).trim() : "";
+    const currentUserEmail = (currentUser.email || "").trim().toLowerCase();
     const myWorkspaceIds = new Set(myWorkspaces.map((w) => String(w.id)));
-    const filtered =
-      myWorkspaceIds.size > 0
-        ? allMeetings.filter(
-            (m) => !m.workspaceId || myWorkspaceIds.has(String(m.workspaceId))
-          )
-        : allMeetings;
+
+    const myMeetingRoleIds = new Set<string>();
+    const rawMeetingRoles = (
+      currentUser as { meetingRoles?: Array<{ meetingId?: string }> } | undefined
+    )?.meetingRoles;
+    if (Array.isArray(rawMeetingRoles)) {
+      rawMeetingRoles.forEach((mr) => {
+        if (mr?.meetingId) myMeetingRoleIds.add(String(mr.meetingId));
+      });
+    }
+
+    const filtered = allMeetings.filter((m) => {
+      if (m.workspaceId && myWorkspaceIds.has(String(m.workspaceId))) {
+        return true;
+      }
+      if (currentUserId && m.creatorId && String(m.creatorId).trim() === currentUserId) {
+        return true;
+      }
+      if (m.id && myMeetingRoleIds.has(String(m.id))) {
+        return true;
+      }
+      const members =
+        m.meetingUsers || m.meetingRecordUsers || m.users || [];
+      return members.some(
+        (member) =>
+          (currentUserId && String(member.userId) === currentUserId) ||
+          (currentUserEmail &&
+            member.user?.email?.trim().toLowerCase() === currentUserEmail)
+      );
+    });
 
     return [...filtered].sort((a, b) => {
       const timeA = new Date(a.scheduledStart || a.createdAt || 0).getTime();
       const timeB = new Date(b.scheduledStart || b.createdAt || 0).getTime();
       return timeB - timeA;
     });
-  }, [allMeetings, myWorkspaces]);
+  }, [allMeetings, myWorkspaces, currentUser]);
 
   const activeMeetingsCount = useMemo(
     () => userMeetings.filter((m) => (m.status || "").toLowerCase() === "active").length,

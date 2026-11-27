@@ -7,8 +7,6 @@ import {
   Clock,
   User,
   Shield,
-  Trash2,
-  Edit,
   MailCheck,
   CheckCircle2,
   XCircle,
@@ -25,10 +23,8 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { RevisionStatusBadge } from "./RevisionStatusBadge";
-import {
-  useUpdateRequestRevision,
-  useDeleteRequestRevision,
-} from "../hooks";
+import { EditRevisionModal } from "./EditRevisionModal";
+import { useUpdateRequestRevision } from "../hooks";
 import { useAuthStore } from "@/features/auth/store";
 import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision, RequestRevisionStatus } from "../types";
@@ -50,7 +46,6 @@ export function RevisionDetailModal({
   revision,
   open,
   onOpenChange,
-  onEditClick,
   onApproved,
   readOnly = false,
   isHost,
@@ -63,13 +58,9 @@ export function RevisionDetailModal({
   const currentUserEmail = useAuthStore((s) => s.user?.email);
   const [copied, setCopied] = useState(false);
   const [pendingActionStatus, setPendingActionStatus] = useState<RequestRevisionStatus | null>(null);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
 
   const updateMutation = useUpdateRequestRevision();
-  const deleteMutation = useDeleteRequestRevision({
-    onSuccess: () => {
-      onOpenChange(false);
-    },
-  });
 
   if (!revision) return null;
 
@@ -77,10 +68,12 @@ export function RevisionDetailModal({
   const isCompletedStatus =
     normStatus === "yes" || normStatus === "completed" || normStatus === "approved";
   const isRejectedStatus = normStatus === "no" || normStatus === "rejected";
-  const isFinalStatus = isCompletedStatus || isRejectedStatus;
+  const isFinalStatus =
+    normStatus === "ok" || isCompletedStatus || isRejectedStatus;
   const isHostStep =
     normStatus === "new" || normStatus === "pending" || normStatus === "in_progress";
-  const isManagerStep = normStatus === "ok";
+  const isManagerStep =
+    normStatus === "waitting" || normStatus === "waiting";
   const senderId = String(
     revision.senderId ||
       revision.secretaryId ||
@@ -128,7 +121,7 @@ export function RevisionDetailModal({
     updateMutation.mutate(
       {
         id: revision.id,
-        data: { status: newStatus, meetingRecordId: revision.meetingRecordId },
+        data: { status: newStatus, meetingInformationId: revision.meetingInformationId },
       },
       {
         onSuccess: () => {
@@ -141,14 +134,6 @@ export function RevisionDetailModal({
         },
       }
     );
-  };
-
-  const handleDelete = () => {
-    if (
-      window.confirm(tr("Bạn có chắc chắn muốn xóa yêu cầu chỉnh sửa biên bản này?", "Are you sure you want to delete this revision request?"))
-    ) {
-      deleteMutation.mutate(revision.id);
-    }
   };
 
   const meeting = revision.meetingRecord;
@@ -176,7 +161,7 @@ export function RevisionDetailModal({
                   {tr("Chi tiết yêu cầu chỉnh sửa", "Revision Request Details")}
                 </DialogTitle>
                 <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground font-mono">
-                  <span>ID: {revision.id.slice(0, 10)}...</span>
+                  <span>ID: {revision.id ? String(revision.id).slice(0, 10) : "-"}...</span>
                   <button
                     onClick={handleCopyId}
                     className="hover:text-foreground inline-flex items-center"
@@ -203,7 +188,7 @@ export function RevisionDetailModal({
               <span>{tr("Biên bản cuộc họp liên kết", "Linked Meeting")}</span>
             </div>
             <p className="font-semibold text-foreground text-sm">
-              {meeting?.title || `${tr("Cuộc họp ID:", "Meeting ID:")} ${revision.meetingRecordId}`}
+              {meeting?.title || `${tr("Cuộc họp ID:", "Meeting ID:")} ${revision.meetingInformationId}`}
             </p>
             {meeting?.scheduledStart && (
               <p className="text-[11px] text-muted-foreground">
@@ -247,7 +232,7 @@ export function RevisionDetailModal({
             </span>
             <div className="p-3.5 rounded-xl bg-muted/30 border border-border text-foreground leading-relaxed whitespace-pre-wrap">
               {(revision.content || "")
-                .replace(/<!--ADD_MEMBER_METADATA:[\s\S]*?-->/g, "")
+                .replace(/<!--[\s\S]*?-->/g, "")
                 .trim() || (
                 <span className="italic text-muted-foreground">
                   {tr("(Không có nội dung đính kèm)", "(No content attached)")}
@@ -336,7 +321,7 @@ export function RevisionDetailModal({
                 })()}
                 <button
                   type="button"
-                  onClick={() => !isRejectedStatus && handleQuickStatusChange("no")}
+                  onClick={() => !isRejectedStatus && setIsRejectModalOpen(true)}
                   disabled={updateMutation.isPending}
                   className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
                     isRejectedStatus
@@ -370,24 +355,12 @@ export function RevisionDetailModal({
 
         <DialogFooter
           className={`flex items-center gap-2 pt-2 ${
-            hideActions && !(onAdminDecision && !isFinalStatus)
+            !(onAdminDecision && !isFinalStatus)
               ? "justify-end sm:justify-end"
               : "justify-between sm:justify-between"
           }`}
         >
-          {!hideActions ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleDelete}
-              disabled={deleteMutation.isPending}
-              className="h-8.5 px-3.5 text-xs font-semibold rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/80 hover:bg-rose-600 hover:text-white hover:border-rose-600 hover:shadow-md hover:shadow-rose-600/20 active:scale-95 transition-all gap-1.5 cursor-pointer"
-            >
-              <Trash2 className="size-3.5" />
-              <span>{tr("Xóa", "Delete")}</span>
-            </Button>
-          ) : onAdminDecision && !isFinalStatus ? (
+          {onAdminDecision && !isFinalStatus ? (
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -423,21 +396,6 @@ export function RevisionDetailModal({
           ) : null}
 
           <div className="flex items-center gap-2">
-            {!hideActions && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onOpenChange(false);
-                  onEditClick?.(revision);
-                }}
-                className="h-8 text-xs gap-1.5"
-              >
-                <Edit className="size-3.5" />
-                <span>{tr("Sửa", "Edit")}</span>
-              </Button>
-            )}
             <Button
               type="button"
               size="sm"
@@ -449,6 +407,16 @@ export function RevisionDetailModal({
           </div>
         </DialogFooter>
       </DialogContent>
+
+      <EditRevisionModal
+        revision={revision}
+        open={isRejectModalOpen}
+        onOpenChange={setIsRejectModalOpen}
+        mode="reject"
+        onSuccess={() => {
+          setIsRejectModalOpen(false);
+        }}
+      />
     </Dialog>
   );
 }

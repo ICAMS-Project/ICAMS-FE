@@ -30,8 +30,14 @@ export default function ManageWorkspaceList() {
 
   // Khi ở trang người dùng (/workspaces), gọi API GET /workspaces/my-workspaces để chỉ lấy workspace mà tài khoản này được gán vào
   // Khi ở trang quản trị hệ thống (/admin/workspaces), gọi API GET /workspaces (phân trang 20/page) để lấy danh sách workspace
-  const myWorkspacesQuery = useMyWorkspaces();
-  const allWorkspacesQuery = useWorkspaces({ page: currentPage, limit: pageSize });
+  const myWorkspacesQuery = useMyWorkspaces(
+    { page: currentPage, limit: pageSize },
+    { enabled: !isAdminPath }
+  );
+  const allWorkspacesQuery = useWorkspaces(
+    { page: currentPage, limit: pageSize },
+    { enabled: isAdminPath }
+  );
   const activeQuery = isAdminPath ? allWorkspacesQuery : myWorkspacesQuery;
   const { isLoading, refetch, isFetching } = activeQuery;
   const rawWorkspaces = activeQuery.data;
@@ -42,6 +48,34 @@ export default function ManageWorkspaceList() {
     : [];
 
   const rawMeta = (rawWorkspaces as { meta?: WorkspacePaginationMeta } | undefined)?.meta;
+  const needsFullStatsFetch = Boolean(rawMeta?.total && rawMeta.total > workspaces.length);
+
+  const myStatsQuery = useMyWorkspaces(
+    { page: 1, limit: rawMeta?.total || 1000 },
+    { enabled: !isAdminPath && needsFullStatsFetch }
+  );
+  const allStatsQuery = useWorkspaces(undefined, {
+    enabled: isAdminPath && needsFullStatsFetch,
+  });
+
+  const statsWorkspaces: Workspace[] = useMemo(() => {
+    const statsRaw = isAdminPath ? allStatsQuery.data : myStatsQuery.data;
+    const statsList = Array.isArray(statsRaw)
+      ? statsRaw
+      : Array.isArray((statsRaw as unknown as { data?: unknown })?.data)
+      ? ((statsRaw as unknown as { data: Workspace[] }).data)
+      : [];
+    return statsList.length > workspaces.length ? statsList : workspaces;
+  }, [isAdminPath, allStatsQuery.data, myStatsQuery.data, workspaces]);
+
+  const activeWorkspacesCount = useMemo(
+    () => statsWorkspaces.filter((w) => w.isActive === "active").length,
+    [statsWorkspaces]
+  );
+  const pausedWorkspacesCount = useMemo(
+    () => statsWorkspaces.filter((w) => w.isActive !== "active").length,
+    [statsWorkspaces]
+  );
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -60,9 +94,9 @@ export default function ManageWorkspaceList() {
   const filteredWorkspaces = useMemo(() => {
     return workspaces
       .filter((ws) => {
-        const matchSearch =
-          ws.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (ws.description && ws.description.toLowerCase().includes(searchTerm.toLowerCase()));
+        const matchSearch = ws.name
+          .toLowerCase()
+          .includes(searchTerm.trim().toLowerCase());
         const matchStatus =
           statusFilter === "ALL" || ws.isActive === statusFilter.toLowerCase();
         return matchSearch && matchStatus;
@@ -88,8 +122,10 @@ export default function ManageWorkspaceList() {
       });
   }, [workspaces, searchTerm, statusFilter, sortBy]);
 
+  const isServerPaginated = Boolean(rawMeta && workspaces.length <= pageSize);
+
   const paginationMeta: PaginationMeta = useMemo(() => {
-    if (rawMeta) {
+    if (isServerPaginated && rawMeta) {
       const totalItems = rawMeta.total ?? workspaces.length;
       const itemsPerPage = rawMeta.limit ?? pageSize;
       const totalPages =
@@ -115,15 +151,15 @@ export default function ManageWorkspaceList() {
       hasNextPage: currentPage < totalPages,
       hasPreviousPage: currentPage > 1,
     };
-  }, [rawMeta, workspaces.length, filteredWorkspaces.length, currentPage, pageSize]);
+  }, [isServerPaginated, rawMeta, workspaces.length, filteredWorkspaces.length, currentPage, pageSize]);
 
   const displayedWorkspaces = useMemo(() => {
-    if (rawMeta) {
+    if (isServerPaginated) {
       return filteredWorkspaces;
     }
     const startIdx = (currentPage - 1) * pageSize;
     return filteredWorkspaces.slice(startIdx, startIdx + pageSize);
-  }, [rawMeta, filteredWorkspaces, currentPage, pageSize]);
+  }, [isServerPaginated, filteredWorkspaces, currentPage, pageSize]);
 
   return (
     <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6">
@@ -180,7 +216,7 @@ export default function ManageWorkspaceList() {
             {tr("Tổng Workspace", "Total Workspaces")}
           </span>
           <p className="text-xl font-extrabold text-foreground mt-0.5">
-            {rawMeta?.total ?? workspaces.length}
+            {rawMeta?.total ?? statsWorkspaces.length}
           </p>
         </div>
         <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
@@ -188,7 +224,7 @@ export default function ManageWorkspaceList() {
             {tr("Đang hoạt động", "Active")}
           </span>
           <p className="text-xl font-extrabold text-foreground mt-0.5">
-            {workspaces.filter((w) => w.isActive === "active").length}
+            {activeWorkspacesCount}
           </p>
         </div>
         <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
@@ -196,7 +232,7 @@ export default function ManageWorkspaceList() {
             {tr("Tạm dừng", "Paused")}
           </span>
           <p className="text-xl font-extrabold text-foreground mt-0.5">
-            {workspaces.filter((w) => w.isActive !== "active").length}
+            {pausedWorkspacesCount}
           </p>
         </div>
       </div>
@@ -209,7 +245,7 @@ export default function ManageWorkspaceList() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={tr("Tìm theo tên Workspace, mô tả...", "Search by Workspace name, description...")}
+            placeholder={tr("Tìm theo tên Workspace...", "Search by Workspace name...")}
             className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-4 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
           />
         </div>
@@ -244,13 +280,13 @@ export default function ManageWorkspaceList() {
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
           >
             <option value="ALL">
-              {tr("Tất cả", "All")} ({workspaces.length})
+              {tr("Tất cả", "All")} ({rawMeta?.total ?? statsWorkspaces.length})
             </option>
             <option value="ACTIVE">
-              {tr("Đang hoạt động", "Active")} ({workspaces.filter((w) => w.isActive === "active").length})
+              {tr("Đang hoạt động", "Active")} ({activeWorkspacesCount})
             </option>
             <option value="INACTIVE">
-              {tr("Tạm dừng", "Paused")} ({workspaces.filter((w) => w.isActive !== "active").length})
+              {tr("Tạm dừng", "Paused")} ({pausedWorkspacesCount})
             </option>
           </select>
         </div>

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { jwtDecode } from "jwt-decode";
 import {
   FileEdit,
   Plus,
@@ -30,13 +31,39 @@ export default function RequestRevisionsPage() {
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((s) => s.user);
   const storeRole = useAuthStore((s) => s.role);
+  const accessToken = useAuthStore((s) => s.access_token);
   const currentUser = meUser || storeUser;
   const userRole = currentUser?.role || storeRole;
   const isAdmin = hasAdminAccess(userRole, currentUser?.roles);
 
+  const myMeetingRoleByMeetingId = useMemo(() => {
+    const map = new Map<string, string>();
+    const addRoles = (list?: Array<{ meetingId?: string; meetingRole?: string }>) => {
+      if (!Array.isArray(list)) return;
+      list.forEach((mr) => {
+        if (mr?.meetingId && mr?.meetingRole) {
+          map.set(String(mr.meetingId).trim(), String(mr.meetingRole).trim().toLowerCase());
+        }
+      });
+    };
+    if (accessToken) {
+      try {
+        const decoded = jwtDecode<{
+          meetingRoles?: Array<{ meetingId?: string; meetingRole?: string }>;
+        }>(accessToken);
+        addRoles(decoded?.meetingRoles);
+      } catch {
+        // ignore invalid token
+      }
+    }
+    addRoles((storeUser as { meetingRoles?: Array<{ meetingId?: string; meetingRole?: string }> } | null)?.meetingRoles);
+    addRoles((currentUser as { meetingRoles?: Array<{ meetingId?: string; meetingRole?: string }> } | null)?.meetingRoles);
+    return map;
+  }, [accessToken, storeUser, currentUser]);
+
   const { data: revisions = [], isLoading, refetch } = useRequestRevisions({
     status: statusFilter,
-    meetingRecordId: meetingFilter,
+    meetingInformationId: meetingFilter,
   });
 
   const { data: allMeetings = [] } = useMeetingRecords();
@@ -122,10 +149,47 @@ export default function RequestRevisionsPage() {
 
       if (myEmail && relatedEmails.includes(myEmail)) return true;
 
-      // Workspace Manager nhận được request sau khi Host đã Accept (status: "ok" và các trạng thái sau đó)
       const normStatus = (rev.status || "").trim().toLowerCase();
+      const meetingIdStr = String(rev.meetingInformationId || "").trim();
+      const myRoleFromClaims = myMeetingRoleByMeetingId.get(meetingIdStr) || "";
+
+      // Nếu request đang ở bước Host (new / pending / in_progress), Host của cuộc họp cũng được xem dù chưa gán managerId/reviewerId
+      if (
+        normStatus === "new" ||
+        normStatus === "pending" ||
+        normStatus === "in_progress"
+      ) {
+        if (
+          myRoleFromClaims === "host" ||
+          myRoleFromClaims === "manager" ||
+          myRoleFromClaims === "chair"
+        ) {
+          return true;
+        }
+        const targetMeeting = allMeetings.find(
+          (m) => String(m.id).trim() === meetingIdStr
+        );
+        const meetingMembers =
+          targetMeeting?.meetingUsers ||
+          targetMeeting?.meetingRecordUsers ||
+          targetMeeting?.users ||
+          [];
+        const isHostInMeeting = meetingMembers.some((member) => {
+          const uid = String(member.userId || "").trim();
+          const uemail = (member.user?.email || "").trim().toLowerCase();
+          const isMe = (myId && uid === myId) || (myEmail && uemail === myEmail);
+          if (!isMe) return false;
+          const mRole = (member.meetingRole || "").trim().toLowerCase();
+          return mRole === "host" || mRole === "manager" || mRole === "chair";
+        });
+        if (isHostInMeeting) return true;
+      }
+
+      // Workspace Manager, Host và Secretary của cuộc họp có thể xem request waitting (và sau đó)
       const isHostAcceptedOrLater =
         normStatus === "ok" ||
+        normStatus === "waitting" ||
+        normStatus === "waiting" ||
         normStatus === "yes" ||
         normStatus === "completed" ||
         normStatus === "approved" ||
@@ -134,16 +198,58 @@ export default function RequestRevisionsPage() {
       if (isHostAcceptedOrLater) {
         const wsId =
           rev.meetingRecord?.workspaceId ||
-          meetingWorkspaceMap.get(String(rev.meetingRecordId || "").trim()) ||
+          meetingWorkspaceMap.get(meetingIdStr) ||
           "";
         if (wsId && managedWorkspaceIds.has(String(wsId).trim())) {
           return true;
+        }
+        if (normStatus === "waitting" || normStatus === "waiting") {
+          if (
+            myRoleFromClaims === "host" ||
+            myRoleFromClaims === "manager" ||
+            myRoleFromClaims === "chair" ||
+            myRoleFromClaims === "secretary" ||
+            myRoleFromClaims === "note_taker"
+          ) {
+            return true;
+          }
+          const targetMeeting = allMeetings.find(
+            (m) => String(m.id).trim() === meetingIdStr
+          );
+          const meetingMembers =
+            targetMeeting?.meetingUsers ||
+            targetMeeting?.meetingRecordUsers ||
+            targetMeeting?.users ||
+            [];
+          const isHostOrSecretaryInMeeting = meetingMembers.some((member) => {
+            const uid = String(member.userId || "").trim();
+            const uemail = (member.user?.email || "").trim().toLowerCase();
+            const isMe = (myId && uid === myId) || (myEmail && uemail === myEmail);
+            if (!isMe) return false;
+            const mRole = (member.meetingRole || "").trim().toLowerCase();
+            return (
+              mRole === "host" ||
+              mRole === "manager" ||
+              mRole === "chair" ||
+              mRole === "secretary" ||
+              mRole === "note_taker"
+            );
+          });
+          if (isHostOrSecretaryInMeeting) return true;
         }
       }
 
       return false;
     });
-  }, [revisions, isAdmin, currentUser, managedWorkspaceIds, meetingWorkspaceMap]);
+  }, [
+    revisions,
+    isAdmin,
+    currentUser,
+    managedWorkspaceIds,
+    meetingWorkspaceMap,
+    allMeetings,
+    myMeetingRoleByMeetingId,
+  ]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -154,6 +260,8 @@ export default function RequestRevisionsPage() {
     const inProgress = visibleRevisions.filter(
       (r) =>
         r.status === "ok" ||
+        r.status === "waitting" ||
+        r.status === "waiting" ||
         r.status === "in_progress" ||
         r.status === "no" ||
         r.status === "rejected"
@@ -303,6 +411,14 @@ export default function RequestRevisionsPage() {
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}
         onCreateClick={() => setIsCreateOpen(true)}
+        isWorkspaceManagerForRevision={(rev) => {
+          if (isAdmin) return true;
+          const wsId =
+            rev.meetingRecord?.workspaceId ||
+            meetingWorkspaceMap.get(String(rev.meetingInformationId || "").trim()) ||
+            "";
+          return Boolean(wsId && managedWorkspaceIds.has(String(wsId).trim()));
+        }}
       />
 
       {/* Create Modal */}

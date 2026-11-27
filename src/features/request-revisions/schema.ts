@@ -13,7 +13,7 @@ export const createRequestRevisionSchema = z.object({
     .max(3000, "Nội dung không được vượt quá 3000 ký tự")
     .optional()
     .default(""),
-  meetingRecordId: z
+  meetingInformationId: z
     .string()
     .min(1, "Vui lòng chọn cuộc họp (Meeting Record) cần chỉnh sửa"),
   managerId: z
@@ -34,7 +34,7 @@ export const updateRequestRevisionSchema = z.object({
     .string()
     .max(3000, "Nội dung không được vượt quá 3000 ký tự")
     .optional(),
-  meetingRecordId: z.string().optional(),
+  meetingInformationId: z.string().optional(),
   meetingId: z.string().optional(),
   managerId: z.string().optional(),
   secretaryId: z.string().optional(),

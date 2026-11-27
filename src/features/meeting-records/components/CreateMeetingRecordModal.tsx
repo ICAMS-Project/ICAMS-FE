@@ -1,6 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -9,12 +11,18 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
-import { CalendarPlus, Loader2 } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
+import { CalendarPlus, Loader2, Search, UserPlus, Check } from "lucide-react";
+import { QUERY_KEYS } from "@/shared/constants";
 import {
   createMeetingRecordSchema,
   type CreateMeetingRecordFormData,
 } from "../schema";
 import { useCreateMeetingRecord } from "../hooks";
+import { meetingRecordService } from "../services";
+import type { MeetingRole } from "../types";
+import { useUsers } from "@/features/users/hooks";
+import { useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { useTranslation } from "@/shared/i18n";
 
 interface CreateMeetingRecordModalProps {
@@ -30,7 +38,18 @@ export function CreateMeetingRecordModal({
   open,
   onOpenChange,
 }: CreateMeetingRecordModalProps) {
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
+  const queryClient = useQueryClient();
+  const [memberSearch, setMemberSearch] = useState("");
+  const [selectedRolesByUserId, setSelectedRolesByUserId] = useState<
+    Record<string, MeetingRole>
+  >({});
+  const [isAddingMembers, setIsAddingMembers] = useState(false);
+
+  const { data: usersData, isLoading: isLoadingUsers } = useUsers();
+  const { data: workspaceDetail, isLoading: isLoadingWorkspace } =
+    useWorkspaceDetail(open && workspaceId ? workspaceId : "");
+
   // Format current datetime for datetime-local input (YYYY-MM-DDTHH:mm)
   const getDefaultDatetime = () => {
     const now = new Date();
@@ -64,26 +83,145 @@ export function CreateMeetingRecordModal({
     }
   }, [open, workspaceId, reset]);
 
-  const createMutation = useCreateMeetingRecord({
-    onSuccess: () => {
-      reset();
-      onOpenChange(false);
-    },
-  });
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setMemberSearch("");
+      setSelectedRolesByUserId({});
+      setIsAddingMembers(false);
+    }
+    onOpenChange(nextOpen);
+  };
 
-  const onSubmit = (data: CreateMeetingRecordFormData) => {
-    // Convert local datetime to full ISO-8601 string before sending
-    const isoDate = new Date(data.scheduledStart).toISOString();
-    createMutation.mutate({
-      ...data,
-      scheduledStart: isoDate,
-      workspaceId: workspaceId || data.workspaceId,
+  const availableMembers = useMemo(() => {
+    const wsUsers = workspaceDetail?.workspaceUsers || [];
+    const wsUserIds = new Set(wsUsers.map((wu) => String(wu.userId)));
+    const map = new Map<
+      string,
+      { id: string; fullName: string; email: string; isInWorkspace: boolean }
+    >();
+
+    (usersData || [])
+      .filter((u) => (u.isActive || "").trim().toLowerCase() === "active")
+      .forEach((u) => {
+        map.set(u.id, {
+          id: u.id,
+          fullName: u.fullName || u.email || u.id,
+          email: u.email || "",
+          isInWorkspace: wsUserIds.has(String(u.id)),
+        });
+      });
+
+    wsUsers.forEach((wu) => {
+      if (map.has(wu.userId)) return;
+      const status = (wu.user?.isActive || "active").trim().toLowerCase();
+      if (status !== "active") return;
+      map.set(wu.userId, {
+        id: wu.userId,
+        fullName: wu.user?.fullName || wu.user?.email || wu.userId,
+        email: wu.user?.email || "",
+        isInWorkspace: true,
+      });
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.isInWorkspace !== b.isInWorkspace) return a.isInWorkspace ? -1 : 1;
+      return a.fullName.localeCompare(b.fullName, "vi");
+    });
+  }, [usersData, workspaceDetail]);
+
+  const filteredMembers = useMemo(() => {
+    const term = memberSearch.trim().toLowerCase();
+    if (!term) return availableMembers;
+    return availableMembers.filter(
+      (m) =>
+        m.fullName.toLowerCase().includes(term) ||
+        m.email.toLowerCase().includes(term)
+    );
+  }, [availableMembers, memberSearch]);
+
+  const selectedEntries = Object.entries(selectedRolesByUserId);
+
+  const toggleMemberSelection = (userId: string) => {
+    setSelectedRolesByUserId((prev) => {
+      if (userId in prev) {
+        const next = { ...prev };
+        delete next[userId];
+        return next;
+      }
+      return { ...prev, [userId]: "participant" };
     });
   };
 
+  const updateMemberRole = (userId: string, role: MeetingRole) => {
+    setSelectedRolesByUserId((prev) => ({ ...prev, [userId]: role }));
+  };
+
+  const createMutation = useCreateMeetingRecord();
+
+  const isSubmittingAll = createMutation.isPending || isAddingMembers;
+
+  const onSubmit = async (data: CreateMeetingRecordFormData) => {
+    const isoDate = new Date(data.scheduledStart).toISOString();
+    const targetWorkspaceId = workspaceId || data.workspaceId;
+
+    try {
+      const createdMeeting = await createMutation.mutateAsync({
+        ...data,
+        scheduledStart: isoDate,
+        workspaceId: targetWorkspaceId,
+      });
+
+      if (selectedEntries.length > 0 && createdMeeting?.id) {
+        setIsAddingMembers(true);
+        const results = await Promise.allSettled(
+          selectedEntries.map(([userId, meetingRole]) =>
+            meetingRecordService.addUser(createdMeeting.id, {
+              userId,
+              meetingRole,
+            })
+          )
+        );
+        const failedCount = results.filter((r) => r.status === "rejected").length;
+        if (failedCount > 0) {
+          toast.warning(
+            tr(
+              `Đã tạo cuộc họp nhưng có ${failedCount}/${selectedEntries.length} thành viên thêm thất bại.`,
+              `Meeting created, but failed to add ${failedCount}/${selectedEntries.length} participant(s).`
+            )
+          );
+        } else {
+          toast.success(
+            tr(
+              `Đã thêm ${selectedEntries.length} thành viên vào cuộc họp!`,
+              `Added ${selectedEntries.length} participant(s) to the meeting!`
+            )
+          );
+        }
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.MEETING_RECORD_USERS(createdMeeting.id),
+        });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+        if (targetWorkspaceId) {
+          queryClient.invalidateQueries({
+            queryKey: QUERY_KEYS.WORKSPACE_MEETING_RECORDS(targetWorkspaceId),
+          });
+        }
+      }
+
+      reset();
+      setMemberSearch("");
+      setSelectedRolesByUserId({});
+      onOpenChange(false);
+    } catch {
+      // Lỗi tạo cuộc họp đã được xử lý toast trong useCreateMeetingRecord
+    } finally {
+      setIsAddingMembers(false);
+    }
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
@@ -162,14 +300,119 @@ export function CreateMeetingRecordModal({
             )}
           </div>
 
+          {/* Thêm thành viên vào cuộc họp (Tùy chọn) */}
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <UserPlus className="size-3.5 text-primary" />
+                <span>{tr("Thêm thành viên cuộc họp (Tùy chọn)", "Add Meeting Participants (Optional)")}</span>
+              </label>
+              {selectedEntries.length > 0 && (
+                <span className="text-[11px] font-semibold text-primary">
+                  {tr(`Đã chọn ${selectedEntries.length} người`, `${selectedEntries.length} selected`)}
+                </span>
+              )}
+            </div>
+
+            <div className="relative">
+              <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder={tr("Tìm thành viên theo tên hoặc email...", "Search members by name or email...")}
+                className="h-8 w-full rounded-xl border border-input bg-muted/40 pl-8 pr-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
+              />
+            </div>
+
+            <div className="max-h-44 overflow-y-auto rounded-xl border border-border/80 bg-muted/20 p-1.5 space-y-1">
+              {isLoadingUsers || isLoadingWorkspace ? (
+                <div className="py-5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  <span>{tr("Đang tải danh sách thành viên...", "Loading members...")}</span>
+                </div>
+              ) : filteredMembers.length === 0 ? (
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  {tr("Không tìm thấy thành viên phù hợp", "No matching members found")}
+                </p>
+              ) : (
+                filteredMembers.map((member) => {
+                  const selectedRole = selectedRolesByUserId[member.id];
+                  const isSelected = Boolean(selectedRole);
+
+                  return (
+                    <div
+                      key={member.id}
+                      onClick={() => toggleMemberSelection(member.id)}
+                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors cursor-pointer ${
+                        isSelected
+                          ? "bg-primary/10 border border-primary/25"
+                          : "hover:bg-muted/60 border border-transparent"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div
+                          className={`size-4 rounded-full flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? "bg-primary text-primary-foreground"
+                              : "border border-muted-foreground/40 bg-background"
+                          }`}
+                        >
+                          {isSelected && <Check className="size-2.5 stroke-[3]" />}
+                        </div>
+                        <Avatar className="size-6 shrink-0">
+                          <AvatarFallback className="text-[10px] font-bold bg-primary/10 text-primary">
+                            {member.fullName.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="font-semibold text-foreground truncate">
+                              {member.fullName}
+                            </p>
+                            {member.isInWorkspace && (
+                              <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                                WS
+                              </span>
+                            )}
+                          </div>
+                          {member.email && (
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {member.email}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {isSelected && (
+                        <select
+                          value={selectedRole}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) =>
+                            updateMemberRole(member.id, e.target.value as MeetingRole)
+                          }
+                          className="h-7 rounded-lg border border-input bg-background px-2 text-[11px] font-medium text-foreground outline-none focus:border-primary shrink-0"
+                        >
+                          <option value="participant">{tr("Người tham gia", "Participant")}</option>
+                          <option value="secretary">{tr("Thư ký", "Secretary")}</option>
+                          <option value="manager">{tr("Người chủ trì", "Host")}</option>
+                        </select>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-border/60">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={createMutation.isPending}
-              onClick={() => onOpenChange(false)}
+              disabled={isSubmittingAll}
+              onClick={() => handleOpenChange(false)}
               className="h-9 text-xs rounded-xl"
             >
               {t("createMeeting.cancel")}
@@ -177,10 +420,10 @@ export function CreateMeetingRecordModal({
             <Button
               type="submit"
               size="sm"
-              disabled={createMutation.isPending}
+              disabled={isSubmittingAll}
               className="h-9 text-xs rounded-xl font-semibold"
             >
-              {createMutation.isPending && (
+              {isSubmittingAll && (
                 <Loader2 className="mr-1.5 size-3.5 animate-spin" />
               )}
               {t("createMeeting.submit")}

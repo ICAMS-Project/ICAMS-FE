@@ -3,7 +3,6 @@ import {
   Search,
   FileEdit,
   Eye,
-  Trash2,
   RefreshCw,
   Plus,
   ChevronLeft,
@@ -13,10 +12,6 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { RevisionStatusBadge } from "./RevisionStatusBadge";
 import { RevisionDetailModal } from "./RevisionDetailModal";
-import { EditRevisionModal } from "./EditRevisionModal";
-import {
-  useDeleteRequestRevision,
-} from "../hooks";
 import type { RequestRevision } from "../types";
 import { useTranslation } from "@/shared/i18n";
 import { cn } from "@/lib/utils";
@@ -27,6 +22,7 @@ export interface RevisionListTableProps {
   statusFilter?: string;
   onStatusFilterChange?: (status?: string) => void;
   onCreateClick?: () => void;
+  isWorkspaceManagerForRevision?: (rev: RequestRevision) => boolean;
 }
 
 export function RevisionListTable({
@@ -35,12 +31,14 @@ export function RevisionListTable({
   statusFilter,
   onStatusFilterChange,
   onCreateClick,
+  isWorkspaceManagerForRevision,
 }: RevisionListTableProps) {
   const { tr, isEnglish } = useTranslation();
   const statusTabs = [
     { key: undefined, label: tr("Tất cả", "All") },
     { key: "pending", label: tr("Chờ xử lý", "Pending") },
-    { key: "ok", label: tr("Chờ Manager", "Host Accepted") },
+    { key: "ok", label: tr("Host đã duyệt", "Host Approved") },
+    { key: "waitting", label: tr("Chờ Manager", "Waiting for Manager") },
     { key: "yes", label: tr("Hoàn thành", "Completed") },
     { key: "no", label: tr("Từ chối", "Rejected") },
   ];
@@ -50,9 +48,6 @@ export function RevisionListTable({
   const [selectedRevision, setSelectedRevision] =
     useState<RequestRevision | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [isEditOpen, setIsEditOpen] = useState(false);
-
-  const deleteMutation = useDeleteRequestRevision();
 
   const filteredRevisions = useMemo(() => {
     return revisions.filter((rev) => {
@@ -79,14 +74,6 @@ export function RevisionListTable({
     const start = (safePage - 1) * pageSize;
     return filteredRevisions.slice(start, start + pageSize);
   }, [filteredRevisions, safePage, pageSize]);
-
-  const handleDelete = (rev: RequestRevision) => {
-    if (
-      window.confirm(tr("Bạn có chắc chắn muốn xóa yêu cầu chỉnh sửa này không?", "Are you sure you want to delete this revision request?"))
-    ) {
-      deleteMutation.mutate(rev.id);
-    }
-  };
 
   return (
     <div className="space-y-4">
@@ -191,7 +178,9 @@ export function RevisionListTable({
                 paginatedRevisions.map((rev) => {
                   const meetingTitle =
                     (rev.meetingRecord as { title?: string } | undefined)?.title ||
-                    `${tr("Cuộc họp ID:", "Meeting ID:")} ${rev.meetingRecordId.slice(0, 8)}...`;
+                    (rev.meetingInformationId
+                      ? `${tr("Cuộc họp ID:", "Meeting ID:")} ${String(rev.meetingInformationId).slice(0, 8)}...`
+                      : tr("Cuộc họp", "Meeting"));
                   const mgr = (rev.reviewer || rev.manager) as { fullName?: string; email?: string } | undefined;
                   const managerName =
                     mgr?.fullName ||
@@ -203,18 +192,11 @@ export function RevisionListTable({
                     sec?.email ||
                     tr("Người gửi", "Sender");
                   const cleanContent = (rev.content || "")
-                    .replace(/<!--ADD_MEMBER_METADATA:[\s\S]*?-->/g, "")
+                    .replace(/<!--[\s\S]*?-->/g, "")
                     .trim();
                   const dateStr = rev.createdAt
                     ? new Date(rev.createdAt).toLocaleDateString(isEnglish ? "en-GB" : "vi-VN")
                     : "-";
-                  const normStatus = (rev.status || "").toLowerCase();
-                  const isFinalStatus =
-                    normStatus === "approved" ||
-                    normStatus === "yes" ||
-                    normStatus === "completed" ||
-                    normStatus === "no" ||
-                    normStatus === "rejected";
 
                   return (
                     <tr
@@ -276,32 +258,6 @@ export function RevisionListTable({
                           >
                             <Eye className="size-3.5" />
                           </Button>
-                          {!isFinalStatus && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => {
-                                  setSelectedRevision(rev);
-                                  setIsEditOpen(true);
-                                }}
-                                className="size-7 text-muted-foreground hover:text-foreground"
-                                title={tr("Chỉnh sửa nội dung", "Edit content")}
-                              >
-                                <FileEdit className="size-3.5" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleDelete(rev)}
-                                disabled={deleteMutation.isPending}
-                                className="size-7 text-destructive hover:bg-destructive/10"
-                                title={tr("Xóa yêu cầu", "Delete request")}
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
-                            </>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -376,18 +332,13 @@ export function RevisionListTable({
           revisions.find((r) => r.id === selectedRevision?.id) ||
           selectedRevision
         }
+        isWorkspaceManager={
+          selectedRevision && isWorkspaceManagerForRevision
+            ? isWorkspaceManagerForRevision(selectedRevision)
+            : undefined
+        }
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
-        onEditClick={(rev) => {
-          setSelectedRevision(rev);
-          setIsEditOpen(true);
-        }}
-      />
-
-      <EditRevisionModal
-        revision={selectedRevision}
-        open={isEditOpen}
-        onOpenChange={setIsEditOpen}
       />
     </div>
   );

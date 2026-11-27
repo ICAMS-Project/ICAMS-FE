@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useParams, useNavigate, useLocation, useSearchParams, Link } from "react-router-dom";
+import { useParams, useLocation, useSearchParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, ShieldAlert, UserPlus } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -127,7 +127,6 @@ export default function MeetingDetailPage() {
   }>();
   const currentMeetingId = meetingId || id || "";
 
-  const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -458,7 +457,7 @@ export default function MeetingDetailPage() {
       const mMeetingId = String(
         m.meetingId ||
           mRec.meeting_id ||
-          mRec.meetingRecordId ||
+          mRec.meetingInformationId ||
           mMeetingObj?.id ||
           mAudioObj?.meetingId ||
           mAudioObj?.meeting_id ||
@@ -492,6 +491,46 @@ export default function MeetingDetailPage() {
   );
   const isStep3Done = Boolean(
     isStep1Done && hasTranscriptContent && hasMeetingMinutesForThisMeeting
+  );
+
+  const isMeetingApproved = useMemo(() => {
+    if (
+      String(meetingDetail?.latestMeetingMinute?.status || "").toLowerCase() ===
+      "approved"
+    ) {
+      return true;
+    }
+    const targetMeetingId = String(currentMeetingId || "").trim().toLowerCase();
+    return combinedMeetingMinutes.some((m) => {
+      const mRec = m as unknown as Record<string, unknown>;
+      const mMeetingId = String(
+        m.meetingId || mRec.meeting_id || mRec.meetingInformationId || ""
+      )
+        .trim()
+        .toLowerCase();
+      const mAudioUploadId = String(
+        m.audioUploadId || m.audioUpload?.id || mRec.audio_upload_id || ""
+      )
+        .trim()
+        .toLowerCase();
+      const belongsToMeeting =
+        (targetMeetingId && mMeetingId === targetMeetingId) ||
+        (mAudioUploadId && validMeetingUploadIds.has(mAudioUploadId));
+      return (
+        belongsToMeeting &&
+        String(m.status || "").toLowerCase() === "approved"
+      );
+    });
+  }, [
+    meetingDetail,
+    combinedMeetingMinutes,
+    currentMeetingId,
+    validMeetingUploadIds,
+  ]);
+
+  const effectiveCanUpload = canUpload && !isMeetingApproved;
+  const isParticipantReadOnly = Boolean(
+    currentUserMeetingRole && !isUserSecretary && !isUserManager
   );
 
   // Tự động xác định bước hiện tại khi vào cuộc họp (nếu không có ?tab= chỉ định)
@@ -852,25 +891,24 @@ export default function MeetingDetailPage() {
             </span>
           )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsManageUsersOpen(true)}
-            className="text-xs font-semibold rounded-xl gap-1.5"
-            title={tr("Quản lý thành viên & phân công Thư ký", "Manage participants & assign Secretary")}
-          >
-            <UserPlus className="size-3.5" />
-            <span>{tr("Thành viên", "Participants")}</span>
-          </Button>
+          {isMeetingApproved && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+              {tr("Đã phê duyệt • Chỉ xem", "Approved • View Only")}
+            </span>
+          )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(backUrl)}
-            className="text-xs font-semibold rounded-xl"
-          >
-            {tr("Hủy thao tác", "Cancel")}
-          </Button>
+          {!isMeetingApproved && !isParticipantReadOnly && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsManageUsersOpen(true)}
+              className="text-xs font-semibold rounded-xl gap-1.5"
+              title={tr("Quản lý thành viên & phân công Thư ký", "Manage participants & assign Secretary")}
+            >
+              <UserPlus className="size-3.5" />
+              <span>{tr("Thành viên", "Participants")}</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -899,10 +937,13 @@ export default function MeetingDetailPage() {
           setFormData={setFormData}
           availableParticipants={participants}
           onStartAnalysis={startAnalysis}
-          canUpload={canUpload}
+          canUpload={effectiveCanUpload}
+          isReadOnly={isMeetingApproved}
           userMeetingRole={currentUserMeetingRole}
           secretaryName={secretaryName}
-          onOpenManageUsers={() => setIsManageUsersOpen(true)}
+          onOpenManageUsers={() => {
+            if (!isMeetingApproved) setIsManageUsersOpen(true);
+          }}
           isUploading={isUploadingAudio}
           uploadProgress={uploadProgress}
           uploadMessage={uploadMessage}
@@ -923,6 +964,7 @@ export default function MeetingDetailPage() {
           audioUploadId={activeAudioUploadId}
           onBackToStep1={() => setCurrentStep(1)}
           isInitialComplete={isStep2Done}
+          isReadOnly={isMeetingApproved || isParticipantReadOnly}
           autoStart={false}
           onAnalysisComplete={() => {
             setIsAiComplete(true);
@@ -957,12 +999,13 @@ export default function MeetingDetailPage() {
           isSecretary={isUserSecretary}
           isManager={isUserManager}
           isWorkspaceManager={isUserWorkspaceManager}
+          isReadOnly={isMeetingApproved || isParticipantReadOnly}
         />
       )}
 
       {/* Manage Members Modal */}
       <AddMeetingRecordUserModal
-        meetingRecordId={currentMeetingId}
+        meetingInformationId={currentMeetingId}
         meetingTitle={formData.title}
         workspaceId={targetWorkspaceId}
         open={isManageUsersOpen}

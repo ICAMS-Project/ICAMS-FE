@@ -24,10 +24,10 @@ const buildUpdateRevisionPayload = (
   data: UpdateRequestRevisionDto
 ): Record<string, unknown> => {
   const payload: Record<string, unknown> = {};
-  const resolvedMeetingRecordId = data.meetingRecordId || data.meetingId;
-  const resolvedMeetingId = data.meetingId || data.meetingRecordId;
+  const resolvedMeetingInformationId = data.meetingInformationId || data.meetingId;
+  const resolvedMeetingId = data.meetingId || data.meetingInformationId;
 
-  if (resolvedMeetingRecordId) payload.meetingRecordId = resolvedMeetingRecordId;
+  if (resolvedMeetingInformationId) payload.meetingInformationId = resolvedMeetingInformationId;
   if (resolvedMeetingId) payload.meetingId = resolvedMeetingId;
   if (data.content !== undefined) payload.content = data.content;
   if (data.managerId) payload.managerId = data.managerId;
@@ -76,7 +76,7 @@ export const requestRevisionService = {
         API_ENDPOINTS.REQUEST_REVISIONS.BASE,
         {
           params: {
-            meetingRecordId: params?.meetingRecordId || undefined,
+            meetingInformationId: params?.meetingInformationId || undefined,
             status: params?.status || undefined,
             page,
             limit,
@@ -144,7 +144,7 @@ export const requestRevisionService = {
       API_ENDPOINTS.REQUEST_REVISIONS.BASE,
       {
         content: data.content ?? "",
-        meetingRecordId: data.meetingRecordId,
+        meetingInformationId: data.meetingInformationId,
         managerId: data.managerId,
         secretaryId: data.secretaryId,
         status: data.status || "pending",

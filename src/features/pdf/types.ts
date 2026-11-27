@@ -5,7 +5,7 @@ export interface MeetingMinutesPdfResponse {
   downloadUrl?: string | null;
   pdfUrl?: string | null;
   filename?: string;
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   meetingMinuteId?: string;
   meetingTitle?: string;
   version?: number;
@@ -16,13 +16,13 @@ export interface MeetingMinutesPdfResponse {
 }
 
 export interface GetMeetingPdfParams {
-  meetingRecordId: string;
+  meetingInformationId: string;
   format?: "json" | string;
   redirect?: boolean;
 }
 
 export interface PdfPreviewState {
-  selectedMeetingRecordId: string;
+  selectedMeetingInformationId: string;
   activePdf: MeetingMinutesPdfResponse | null;
   isPreviewOpen: boolean;
 }

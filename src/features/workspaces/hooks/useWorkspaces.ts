@@ -29,17 +29,25 @@ export function useSearchWorkspaceTranscripts(
 
 export const useSearchTranscripts = useSearchWorkspaceTranscripts;
 
-export function useWorkspaces(params?: GetWorkspacesParams) {
+export function useWorkspaces(
+  params?: GetWorkspacesParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: params ? [...QUERY_KEYS.WORKSPACES, params] : QUERY_KEYS.WORKSPACES,
     queryFn: () => workspaceService.getAll(params),
+    enabled: options?.enabled ?? true,
   });
 }
 
-export function useMyWorkspaces() {
+export function useMyWorkspaces(
+  params?: GetWorkspacesParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
-    queryKey: QUERY_KEYS.MY_WORKSPACES,
-    queryFn: () => workspaceService.getMyWorkspaces(),
+    queryKey: params ? [...QUERY_KEYS.MY_WORKSPACES, params] : QUERY_KEYS.MY_WORKSPACES,
+    queryFn: () => workspaceService.getMyWorkspaces(params),
+    enabled: options?.enabled ?? true,
   });
 }
 

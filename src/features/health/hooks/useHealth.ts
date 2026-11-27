@@ -1,0 +1,64 @@
+import { useQuery } from "@tanstack/react-query";
+import { QUERY_KEYS } from "@/shared/constants";
+import { healthService } from "../services";
+
+interface HealthQueryOptions {
+  enabled?: boolean;
+  refetchInterval?: number | false;
+}
+
+export function useDbHealth(options?: HealthQueryOptions) {
+  return useQuery({
+    queryKey: QUERY_KEYS.HEALTH_DB,
+    queryFn: () => healthService.getDbHealth(),
+    enabled: options?.enabled ?? true,
+    refetchInterval: options?.refetchInterval ?? false,
+    retry: false,
+  });
+}
+
+export function useRabbitMqHealth(options?: HealthQueryOptions) {
+  return useQuery({
+    queryKey: QUERY_KEYS.HEALTH_RABBITMQ,
+    queryFn: () => healthService.getRabbitMqHealth(),
+    enabled: options?.enabled ?? true,
+    refetchInterval: options?.refetchInterval ?? false,
+    retry: false,
+  });
+}
+
+export function useRustFsHealth(options?: HealthQueryOptions) {
+  return useQuery({
+    queryKey: QUERY_KEYS.HEALTH_RUSTFS,
+    queryFn: () => healthService.getRustFsHealth(),
+    enabled: options?.enabled ?? true,
+    refetchInterval: options?.refetchInterval ?? false,
+    retry: false,
+  });
+}
+
+export function useSystemHealth(options?: HealthQueryOptions) {
+  const dbQuery = useDbHealth(options);
+  const rabbitMqQuery = useRabbitMqHealth(options);
+  const rustFsQuery = useRustFsHealth(options);
+
+  const isLoading =
+    dbQuery.isLoading || rabbitMqQuery.isLoading || rustFsQuery.isLoading;
+  const isFetching =
+    dbQuery.isFetching || rabbitMqQuery.isFetching || rustFsQuery.isFetching;
+
+  const refetchAll = () => {
+    void dbQuery.refetch();
+    void rabbitMqQuery.refetch();
+    void rustFsQuery.refetch();
+  };
+
+  return {
+    dbQuery,
+    rabbitMqQuery,
+    rustFsQuery,
+    isLoading,
+    isFetching,
+    refetchAll,
+  };
+}

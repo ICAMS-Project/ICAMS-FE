@@ -27,7 +27,7 @@ import type { MeetingMinutesPdfResponse } from "../types";
 export interface PdfPreviewModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   initialPdf?: MeetingMinutesPdfResponse | null;
 }
 
@@ -41,7 +41,7 @@ const formatBytes = (bytes?: number) => {
 export function PdfPreviewModal({
   open,
   onOpenChange,
-  meetingRecordId,
+  meetingInformationId,
   initialPdf = null,
 }: PdfPreviewModalProps) {
   const { tr } = useTranslation();
@@ -50,8 +50,8 @@ export function PdfPreviewModal({
     isLoading,
     refetch,
     isFetching,
-  } = useMeetingPdfUrl(meetingRecordId, {
-    enabled: open && Boolean(meetingRecordId),
+  } = useMeetingPdfUrl(meetingInformationId, {
+    enabled: open && Boolean(meetingInformationId),
   });
 
   const downloadMutation = useDownloadMeetingPdf();
@@ -82,7 +82,7 @@ export function PdfPreviewModal({
               </div>
             </div>
 
-            {meetingRecordId && (
+            {meetingInformationId && (
               <Button
                 type="button"
                 variant="outline"
@@ -127,14 +127,14 @@ export function PdfPreviewModal({
 
         <DialogFooter className="flex flex-wrap items-center justify-between sm:justify-between gap-2 pt-2">
           <div className="flex items-center gap-2 flex-wrap">
-            {meetingRecordId && (
+            {meetingInformationId && (
               <>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={downloadMutation.isPending}
-                  onClick={() => downloadMutation.mutate(meetingRecordId)}
+                  onClick={() => downloadMutation.mutate(meetingInformationId)}
                   className="h-8.5 text-xs rounded-xl gap-1.5"
                 >
                   {downloadMutation.isPending ? (
@@ -150,7 +150,7 @@ export function PdfPreviewModal({
                   variant="outline"
                   size="sm"
                   disabled={sendEmailMutation.isPending}
-                  onClick={() => sendEmailMutation.mutate(meetingRecordId)}
+                  onClick={() => sendEmailMutation.mutate(meetingInformationId)}
                   className="h-8.5 text-xs rounded-xl gap-1.5"
                 >
                   {sendEmailMutation.isPending ? (

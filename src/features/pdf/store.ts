@@ -3,18 +3,18 @@ import { devtools } from "zustand/middleware";
 import type { MeetingMinutesPdfResponse, PdfPreviewState } from "./types";
 
 interface PdfStoreActions {
-  setSelectedMeetingRecordId: (meetingRecordId: string) => void;
+  setSelectedMeetingInformationId: (meetingInformationId: string) => void;
   setActivePdf: (pdf: MeetingMinutesPdfResponse | null) => void;
   setPreviewOpen: (isOpen: boolean) => void;
   openPreviewWithPdf: (
-    meetingRecordId: string,
+    meetingInformationId: string,
     pdf: MeetingMinutesPdfResponse | null
   ) => void;
   resetPdfState: () => void;
 }
 
 const initialState: PdfPreviewState = {
-  selectedMeetingRecordId: "",
+  selectedMeetingInformationId: "",
   activePdf: null,
   isPreviewOpen: false,
 };
@@ -24,16 +24,16 @@ export const usePdfStore = create<PdfPreviewState & PdfStoreActions>()(
     (set) => ({
       ...initialState,
 
-      setSelectedMeetingRecordId: (selectedMeetingRecordId) =>
-        set({ selectedMeetingRecordId }),
+      setSelectedMeetingInformationId: (selectedMeetingInformationId) =>
+        set({ selectedMeetingInformationId }),
 
       setActivePdf: (activePdf) => set({ activePdf }),
 
       setPreviewOpen: (isPreviewOpen) => set({ isPreviewOpen }),
 
-      openPreviewWithPdf: (selectedMeetingRecordId, activePdf) =>
+      openPreviewWithPdf: (selectedMeetingInformationId, activePdf) =>
         set({
-          selectedMeetingRecordId,
+          selectedMeetingInformationId,
           activePdf,
           isPreviewOpen: true,
         }),

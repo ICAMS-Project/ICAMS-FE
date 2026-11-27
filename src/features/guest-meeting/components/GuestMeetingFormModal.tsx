@@ -37,7 +37,7 @@ export interface GuestMeetingFormModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   guest?: GuestMeeting | null;
-  defaultMeetingRecordId?: string;
+  defaultMeetingInformationId?: string;
   onSuccess?: (guest: GuestMeeting) => void;
 }
 
@@ -45,7 +45,7 @@ export function GuestMeetingFormModal({
   open,
   onOpenChange,
   guest = null,
-  defaultMeetingRecordId = "",
+  defaultMeetingInformationId = "",
   onSuccess,
 }: GuestMeetingFormModalProps) {
   const { tr } = useTranslation();
@@ -54,8 +54,8 @@ export function GuestMeetingFormModal({
   const uploadState = useGuestMeetingStore((s) => s.uploadState);
   const resetProcessing = useGuestMeetingStore((s) => s.resetProcessing);
 
-  const [meetingRecordId, setMeetingRecordId] = useState(
-    defaultMeetingRecordId
+  const [meetingInformationId, setMeetingInformationId] = useState(
+    defaultMeetingInformationId
   );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -66,7 +66,7 @@ export function GuestMeetingFormModal({
 
   const [prevSyncKey, setPrevSyncKey] = useState("");
   const syncKey = open
-    ? `${guest?.id || "new"}|${defaultMeetingRecordId}`
+    ? `${guest?.id || "new"}|${defaultMeetingInformationId}`
     : "";
 
   if (open && syncKey !== prevSyncKey) {
@@ -74,13 +74,13 @@ export function GuestMeetingFormModal({
     resetProcessing();
     setErrorMsg(null);
     if (guest) {
-      setMeetingRecordId(guest.meetingRecordId || defaultMeetingRecordId);
+      setMeetingInformationId(guest.meetingInformationId || defaultMeetingInformationId);
       setName(guest.name || "");
       setEmail(guest.email || "");
       setNote(guest.note || "");
       setFile(null);
     } else {
-      setMeetingRecordId(defaultMeetingRecordId || "");
+      setMeetingInformationId(defaultMeetingInformationId || "");
       setName("");
       setEmail("");
       setNote("");
@@ -113,7 +113,7 @@ export function GuestMeetingFormModal({
 
     if (isEditMode && guest) {
       const parsed = updateGuestMeetingSchema.safeParse({
-        meetingRecordId: meetingRecordId || undefined,
+        meetingInformationId: meetingInformationId || undefined,
         name,
         email,
         note,
@@ -129,7 +129,7 @@ export function GuestMeetingFormModal({
       updateMutation.mutate({
         id: guest.id,
         data: {
-          meetingRecordId: parsed.data.meetingRecordId,
+          meetingInformationId: parsed.data.meetingInformationId,
           name: parsed.data.name,
           email: parsed.data.email,
           note: parsed.data.note,
@@ -141,7 +141,7 @@ export function GuestMeetingFormModal({
     }
 
     const parsed = createGuestMeetingSchema.safeParse({
-      meetingRecordId,
+      meetingInformationId,
       name,
       email,
       note,
@@ -155,7 +155,7 @@ export function GuestMeetingFormModal({
     }
 
     createMutation.mutate({
-      meetingRecordId: parsed.data.meetingRecordId,
+      meetingInformationId: parsed.data.meetingInformationId,
       name: parsed.data.name,
       email: parsed.data.email,
       note: parsed.data.note,
@@ -212,9 +212,9 @@ export function GuestMeetingFormModal({
               <span className="text-destructive">*</span>
             </label>
             <select
-              value={meetingRecordId}
-              onChange={(e) => setMeetingRecordId(e.target.value)}
-              disabled={isSubmitting || Boolean(defaultMeetingRecordId && !isEditMode)}
+              value={meetingInformationId}
+              onChange={(e) => setMeetingInformationId(e.target.value)}
+              disabled={isSubmitting || Boolean(defaultMeetingInformationId && !isEditMode)}
               className="h-9 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none focus:border-primary disabled:opacity-60"
             >
               <option value="">

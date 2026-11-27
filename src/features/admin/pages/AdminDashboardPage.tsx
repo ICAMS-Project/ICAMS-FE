@@ -25,6 +25,7 @@ import { useWorkspaces } from "@/features/workspaces/hooks";
 import { useMeetingRecords } from "@/features/meeting-records/hooks";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
 import { useAudioUploads } from "@/features/audio-uploads/hooks/useAudioUploads";
+import { useSystemHealth } from "@/features/health";
 import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 
 export default function AdminDashboardPage() {
@@ -67,6 +68,13 @@ export default function AdminDashboardPage() {
     refetch: refetchAudio,
     isFetching: fetchingAudio,
   } = useAudioUploads();
+  const {
+    dbQuery,
+    rabbitMqQuery,
+    rustFsQuery,
+    isFetching: fetchingHealth,
+    refetchAll: refetchHealth,
+  } = useSystemHealth();
 
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const isRefreshing =
@@ -75,7 +83,8 @@ export default function AdminDashboardPage() {
     fetchingWorkspaces ||
     fetchingMeetings ||
     fetchingVoice ||
-    fetchingAudio;
+    fetchingAudio ||
+    fetchingHealth;
 
   const handleRefresh = async () => {
     setIsManualRefreshing(true);
@@ -87,6 +96,7 @@ export default function AdminDashboardPage() {
         refetchMeetings(),
         refetchVoice(),
         refetchAudio(),
+        Promise.resolve(refetchHealth()),
       ]);
     } finally {
       setTimeout(() => {
@@ -225,29 +235,47 @@ export default function AdminDashboardPage() {
     },
   ];
 
-  // System Services Health with live database context
+  const getHealthState = (q: {
+    data?: { alive?: boolean; status?: string };
+    isLoading: boolean;
+    isError: boolean;
+  }): "operational" | "checking" | "down" => {
+    if (q.isLoading) return "checking";
+    if (!q.isError && q.data?.alive && q.data?.status === "ok") {
+      return "operational";
+    }
+    return "down";
+  };
+
+  // System Services Health (PostgreSQL, RabbitMQ, RustFS from live /health/* APIs)
   const systemServices = [
     {
       name: "API Gateway (FastAPI / Core)",
-      status: "Operational",
+      healthState: "operational" as const,
       detail: tr("Kết nối API đồng bộ trực tiếp", "Live API synchronized"),
       icon: Server,
     },
     {
       name: "PostgreSQL Database",
-      status: "Operational",
-      detail: `${users.length} ${tr("users", "users")} • ${workspaces.length} ${tr("workspaces", "workspaces")} • ${meetingRecords.length} ${tr("meetings", "meetings")}`,
+      healthState: getHealthState(dbQuery),
+      detail: undefined as string | undefined,
       icon: Database,
     },
     {
-      name: "MinIO Audio Storage",
-      status: "Operational",
-      detail: `${audioUploads.length} ${tr("tệp âm thanh đã lưu trữ", "meeting audios stored")}`,
+      name: "RabbitMQ Message Broker",
+      healthState: getHealthState(rabbitMqQuery),
+      detail: undefined as string | undefined,
+      icon: Server,
+    },
+    {
+      name: "RustFS S3 Storage",
+      healthState: getHealthState(rustFsQuery),
+      detail: undefined as string | undefined,
       icon: HardDrive,
     },
     {
       name: "STT Whisper Pipeline",
-      status: "Operational",
+      healthState: "operational" as const,
       detail: `${completedAudioCount} ${tr("bản ghi hoàn tất", "recordings completed")}${
         pendingAudioCount > 0 ? ` • ${pendingAudioCount} ${tr("đang xử lý", "processing")}` : ""
       }`,
@@ -255,13 +283,13 @@ export default function AdminDashboardPage() {
     },
     {
       name: "Speaker Diarization Engine",
-      status: "Operational",
+      healthState: "operational" as const,
       detail: `${validVoiceSamples.length} ${tr("mẫu giọng nói sẵn sàng đối soát", "voice profiles ready for matching")}`,
       icon: Mic,
     },
     {
       name: "RBAC & Phân quyền Hệ thống",
-      status: "Operational",
+      healthState: "operational" as const,
       detail: `${adminUsersCount} ${tr("Quản trị viên", "Admin")} • ${customerUsersCount} ${tr("Khách hàng", "Customer")}`,
       icon: ShieldCheck,
     },
@@ -374,13 +402,35 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-foreground truncate">{svc.name}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">{svc.detail}</p>
+                    {svc.detail && (
+                      <p className="text-[11px] text-muted-foreground truncate">{svc.detail}</p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0 pl-2">
-                  <span className="size-2 rounded-full bg-emerald-500" />
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    {svc.status}
+                  <span
+                    className={`size-2 rounded-full ${
+                      svc.healthState === "operational"
+                        ? "bg-emerald-500"
+                        : svc.healthState === "checking"
+                        ? "bg-amber-500 animate-pulse"
+                        : "bg-destructive"
+                    }`}
+                  />
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      svc.healthState === "operational"
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : svc.healthState === "checking"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-destructive"
+                    }`}
+                  >
+                    {svc.healthState === "operational"
+                      ? "Operational"
+                      : svc.healthState === "checking"
+                      ? tr("Đang kiểm tra...", "Checking...")
+                      : tr("Không hoạt động", "Unavailable")}
                   </span>
                 </div>
               </div>

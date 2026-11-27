@@ -73,15 +73,15 @@ export const API_ENDPOINTS = {
         UPDATE: (id: string | number) => `/meeting-minutes/${id}`,
         DELETE: (id: string | number) => `/meeting-minutes/${id}`,
     },
-    MEETING_RECORDS: {
-        BASE: "/meeting-records",
-        BY_ID: (id: string | number) => `/meeting-records/${id}`,
-        UPDATE: (id: string | number) => `/meeting-records/${id}`,
-        DELETE: (id: string | number) => `/meeting-records/${id}`,
-        USERS: (id: string | number) => `/meeting-records/${id}/users`,
-        EMAILS: "/meeting-records/emails",
-        ASSIGN_USER: (id: string | number) => `/meeting-records/${id}/users`,
-        REMOVE_USER: (id: string | number, userId: string | number) => `/meeting-records/${id}/users/${userId}`,
+    MEETING_INFORMATION: {
+        BASE: "/meeting-information",
+        BY_ID: (id: string | number) => `/meeting-information/${id}`,
+        UPDATE: (id: string | number) => `/meeting-information/${id}`,
+        DELETE: (id: string | number) => `/meeting-information/${id}`,
+        USERS: (id: string | number) => `/meeting-information/${id}/users`,
+        EMAILS: "/meeting-information/emails",
+        ASSIGN_USER: (id: string | number) => `/meeting-information/${id}/users`,
+        REMOVE_USER: (id: string | number, userId: string | number) => `/meeting-information/${id}/users/${userId}`,
     },
     WORKSPACES: {
         BASE: "/workspaces",
@@ -130,14 +130,19 @@ export const API_ENDPOINTS = {
         DELETE: (id: string | number) => `/notifications/${id}`,
     },
     PDF: {
-        MEETING_MINUTES: (meetingRecordId: string | number) =>
-            `/pdf/meeting-minutes/${meetingRecordId}`,
-        MEETING_MINUTES_URL: (meetingRecordId: string | number) =>
-            `/pdf/meeting-minutes/${meetingRecordId}/url`,
-        QUICK_URL: (meetingRecordId: string | number) =>
-            `/pdf/url/${meetingRecordId}`,
-        SEND_EMAIL: (meetingRecordId: string | number) =>
-            `/pdf/meeting-minutes/${meetingRecordId}/send-email`,
+        MEETING_MINUTES: (meetingInformationId: string | number) =>
+            `/pdf/meeting-minutes/${meetingInformationId}`,
+        MEETING_MINUTES_URL: (meetingInformationId: string | number) =>
+            `/pdf/meeting-minutes/${meetingInformationId}/url`,
+        QUICK_URL: (meetingInformationId: string | number) =>
+            `/pdf/url/${meetingInformationId}`,
+        SEND_EMAIL: (meetingInformationId: string | number) =>
+            `/pdf/meeting-minutes/${meetingInformationId}/send-email`,
+    },
+    HEALTH: {
+        DB: "/health/db",
+        RABBITMQ: "/health/rabbitmq",
+        RUSTFS: "/health/rustfs",
     },
 };
 
@@ -166,7 +171,7 @@ export const QUERY_KEYS = {
     MEETING_RECORDS: ["meeting-records"],
     MEETING_RECORD_DETAIL: (id: string | number) => ["meeting-record", id],
     MEETING_RECORD_USERS: (id: string | number) => ["meeting-record", id, "users"],
-    MEETING_RECORD_EMAILS: (meetingRecordId: string | number) => ["meeting-record", meetingRecordId, "emails"],
+    MEETING_RECORD_EMAILS: (meetingInformationId: string | number) => ["meeting-record", meetingInformationId, "emails"],
     WORKSPACE_MEETING_RECORDS: (workspaceId: string | number) => ["meeting-records", "workspace", workspaceId],
     WORKSPACES: ["workspaces"],
     MY_WORKSPACES: ["workspaces", "my"],
@@ -186,7 +191,7 @@ export const QUERY_KEYS = {
     TICKET_ROOM_DETAIL: (id: string | number) => ["ticket-room", id],
     TICKET_ROOM_MESSAGES: (ticketRoomId: string | number, page?: number) => ["ticket-room", ticketRoomId, "messages", { page }],
     REQUEST_REVISIONS: ["request-revisions"],
-    REQUEST_REVISIONS_LIST: (params?: { meetingRecordId?: string; status?: string }) => [
+    REQUEST_REVISIONS_LIST: (params?: { meetingInformationId?: string; status?: string }) => [
         "request-revisions",
         params || {},
     ],
@@ -200,19 +205,23 @@ export const QUERY_KEYS = {
     NOTIFICATIONS_UNREAD_COUNT: ["notifications", "unread-count"],
     PDF: ["pdf"],
     PDF_MEETING_MINUTES: (params: {
-        meetingRecordId: string;
+        meetingInformationId: string;
         format?: string;
         redirect?: boolean;
     }) => ["pdf", "meeting-minutes", params],
-    PDF_MEETING_MINUTES_URL: (meetingRecordId: string | number) => [
+    PDF_MEETING_MINUTES_URL: (meetingInformationId: string | number) => [
         "pdf",
         "meeting-minutes",
-        meetingRecordId,
+        meetingInformationId,
         "url",
     ],
-    PDF_QUICK_URL: (meetingRecordId: string | number) => [
+    PDF_QUICK_URL: (meetingInformationId: string | number) => [
         "pdf",
         "url",
-        meetingRecordId,
+        meetingInformationId,
     ],
+    HEALTH: ["health"],
+    HEALTH_DB: ["health", "db"],
+    HEALTH_RABBITMQ: ["health", "rabbitmq"],
+    HEALTH_RUSTFS: ["health", "rustfs"],
 };

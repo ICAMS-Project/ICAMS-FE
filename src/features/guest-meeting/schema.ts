@@ -9,7 +9,7 @@ const optionalEmailSchema = z
   );
 
 export const createGuestMeetingSchema = z.object({
-  meetingRecordId: z
+  meetingInformationId: z
     .string()
     .trim()
     .min(1, "Vui lòng chọn cuộc họp cho khách mời"),
@@ -31,7 +31,7 @@ export const createGuestMeetingSchema = z.object({
 export type CreateGuestMeetingFormData = z.infer<typeof createGuestMeetingSchema>;
 
 export const updateGuestMeetingSchema = z.object({
-  meetingRecordId: z.string().trim().optional(),
+  meetingInformationId: z.string().trim().optional(),
   name: z
     .string()
     .trim()

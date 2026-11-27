@@ -526,13 +526,19 @@ export function PublicSupportWidget() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <Label className="text-[11px]">
-                    {tr("Họ và tên", "Full Name")}
+                    {tr("Họ và tên", "Full Name")}{" "}
+                    <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     {...register("fullName")}
                     placeholder={tr("Nguyễn Văn A", "John Doe")}
                     className="h-8 text-xs rounded-xl"
                   />
+                  {errors.fullName && (
+                    <p className="text-[10px] text-destructive">
+                      {errors.fullName.message}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[11px]">
@@ -548,7 +554,8 @@ export function PublicSupportWidget() {
 
               <div className="space-y-1">
                 <Label className="text-[11px]">
-                  {tr("Email liên hệ", "Email")}
+                  {tr("Email liên hệ", "Email")}{" "}
+                  <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   type="email"

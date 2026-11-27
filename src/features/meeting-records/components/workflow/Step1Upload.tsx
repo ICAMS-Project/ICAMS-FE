@@ -14,7 +14,6 @@ import {
   Loader2,
   CheckCircle2,
   Headphones,
-  RotateCcw,
   FileAudio,
   Mic,
   MicOff,
@@ -104,6 +103,7 @@ interface Step1UploadProps {
   availableParticipants: ParticipantItem[];
   onStartAnalysis: () => void;
   canUpload?: boolean;
+  isReadOnly?: boolean;
   userMeetingRole?: string | null;
   secretaryName?: string | null;
   onOpenManageUsers?: () => void;
@@ -171,6 +171,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   availableParticipants,
   onStartAnalysis,
   canUpload = true,
+  isReadOnly = false,
   userMeetingRole,
   secretaryName,
   onOpenManageUsers,
@@ -187,7 +188,6 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
-  const [showReuploadForm, setShowReuploadForm] = useState(false);
   const [showMissingVoiceModal, setShowMissingVoiceModal] = useState(false);
   const [showDuplicateVoiceModal, setShowDuplicateVoiceModal] = useState(false);
   const [similaritySearch, setSimilaritySearch] = useState("");
@@ -707,17 +707,13 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
     }
   };
 
-  const toggleParticipant = (id: string) => {
-    setFormData((prev) => {
-      const isSelected = prev.selectedParticipantIds.includes(id);
-      return {
-        ...prev,
-        selectedParticipantIds: isSelected
-          ? prev.selectedParticipantIds.filter((pId) => pId !== id)
-          : [...prev.selectedParticipantIds, id],
-      };
-    });
-  };
+  const isInteractive = canUpload && !isReadOnly;
+  const isParticipantRole = Boolean(
+    userMeetingRole &&
+      !isSecretary(userMeetingRole) &&
+      !isManager(userMeetingRole) &&
+      !canUpload
+  );
 
   const filteredParticipants = availableParticipants.filter(
     (p) =>
@@ -731,7 +727,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
       {/* ================= LEFT COLUMN (AUDIO & PARTICIPANTS) ================= */}
       <div className="lg:col-span-7 space-y-6">
         {/* ================= SECTION 1: AUDIO RECORDING (PLAYBACK OR UPLOAD) ================= */}
-        {hasExistingAudio && !showReuploadForm ? (
+        {hasExistingAudio ? (
           /* Cuộc họp ĐÃ CÓ BẢN GHI ÂM: Mọi thành viên (Participant / Manager / Secretary) đều nghe lại được */
           <div className="space-y-4 animate-in fade-in duration-300">
             {/* Banner: Thông báo bản ghi âm sẵn sàng */}
@@ -764,21 +760,6 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     </p>
                   </div>
                 </div>
-
-                {/* Option for Secretary to re-upload / replace file */}
-                {canUpload && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowReuploadForm(true)}
-                    className="text-xs font-semibold rounded-xl h-8 gap-1.5 shrink-0 border-blue-200 dark:border-blue-900 hover:bg-blue-100/50 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300"
-                    title={tr("Tải lên bản ghi mới để thay thế file hiện tại", "Upload a new recording to replace the current file")}
-                  >
-                    <RotateCcw className="size-3.5" />
-                    <span>{tr("Đổi file khác", "Replace File")}</span>
-                  </Button>
-                )}
               </div>
             </div>
 
@@ -849,23 +830,6 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     <Mic className="size-3.5 mr-1.5" />
                     {tr("Cập nhật Voice Profile", "Update Voice Profile")}
                   </a>
-                </Button>
-              </div>
-            )}
-            {/* If in Re-upload mode, show cancel button */}
-            {hasExistingAudio && showReuploadForm && (
-              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-muted/40 border border-border text-xs">
-                <span className="font-medium text-foreground">
-                  {tr("Đang ở chế độ tải lên file âm thanh mới để thay thế", "In new audio file replacement mode")}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowReuploadForm(false)}
-                  className="h-7 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                >
-                  {tr("Hủy & Quay lại nghe bản ghi hiện tại", "Cancel & Return to Current Recording")}
                 </Button>
               </div>
             )}
@@ -1100,13 +1064,13 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <h4 className="text-sm font-bold text-foreground">
                   {tr("Thành viên tham gia", "Participants")} ({formData.selectedParticipantIds.length} {tr("người", "selected")})
                 </h4>
-                {missingVoiceParticipants.length > 0 && (
+                {!isParticipantRole && missingVoiceParticipants.length > 0 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25">
                     <AlertTriangle className="size-3" />
                     {missingVoiceParticipants.length} {tr("người chưa có mẫu giọng", "missing voice profile")}
                   </span>
                 )}
-                {pairwiseVoiceComparisons.length > 0 && (
+                {!isParticipantRole && pairwiseVoiceComparisons.length > 0 && (
                   duplicateVoicePairs.length > 0 ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/25">
                       <AlertTriangle className="size-3" />
@@ -1124,59 +1088,50 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {tr(
-                  "AI sẽ dùng mẫu giọng nói (Voice Profile) để tự động định danh người phát biểu.",
-                  "AI will use Voice Profiles to automatically identify speakers."
-                )}
+                {isParticipantRole
+                  ? tr(
+                      "Danh sách thành viên tham gia cuộc họp.",
+                      "List of participants in this meeting."
+                    )
+                  : tr(
+                      "AI sẽ dùng mẫu giọng nói (Voice Profile) để tự động định danh người phát biểu.",
+                      "AI will use Voice Profiles to automatically identify speakers."
+                    )}
               </p>
             </div>
 
-            {(missingVoiceParticipants.length > 0 || (isUserSecretary && Boolean(meetingId))) && (
+            {isInteractive && isUserSecretary && Boolean(meetingId) && (
               <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
-                {missingVoiceParticipants.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDeselectMissingVoiceUsers}
-                    className="h-7 px-2.5 text-[11px] font-semibold rounded-lg text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100/50 dark:hover:bg-amber-950/50"
-                    title={tr("Bỏ chọn nhanh những người chưa có mẫu giọng để có thể tải lên ngay", "Quickly deselect members without voice samples to upload immediately")}
-                  >
-                    <UserX className="size-3 mr-1" />
-                    {tr("Bỏ chọn người thiếu giọng", "Deselect missing voice")}
-                  </Button>
-                )}
-
-                {isUserSecretary && Boolean(meetingId) && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setEditingGuest(null);
-                      setIsGuestModalOpen(true);
-                    }}
-                    className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
-                  >
-                    <UserPlus className="size-3 mr-1" />
-                    {tr("Thêm khách mời", "Add Guest")}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEditingGuest(null);
+                    setIsGuestModalOpen(true);
+                  }}
+                  className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
+                >
+                  <UserPlus className="size-3 mr-1" />
+                  {tr("Thêm khách mời", "Add Guest")}
+                </Button>
               </div>
             )}
           </div>
 
-          {/* Search Member */}
-          <div className="relative">
-            <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={memberSearch}
-              onChange={(e) => setMemberSearch(e.target.value)}
-              placeholder={tr("Tìm theo tên hoặc email...", "Search by name or email...")}
-              className="w-full pl-9 pr-4 py-2 bg-muted/30 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-            />
-          </div>
+          {/* Search Member (ẩn với role participant) */}
+          {!isParticipantRole && (
+            <div className="relative">
+              <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder={tr("Tìm theo tên hoặc email...", "Search by name or email...")}
+                className="w-full pl-9 pr-4 py-2 bg-muted/30 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              />
+            </div>
+          )}
 
           {/* Members 2-Column Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
@@ -1197,12 +1152,11 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 return (
                   <div
                     key={member.id}
-                    onClick={() => toggleParticipant(member.id)}
-                    className={`flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between p-3 rounded-2xl border transition-all cursor-default ${
                       isChecked
-                        ? hasActiveDuplicate
+                        ? !isParticipantRole && hasActiveDuplicate
                           ? "bg-rose-50/40 dark:bg-rose-950/20 border-rose-300/80 dark:border-rose-800/80 shadow-2xs"
-                          : hasVoice
+                          : isParticipantRole || hasVoice
                           ? "bg-blue-50/30 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/80 shadow-2xs"
                           : "bg-amber-50/40 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/70 shadow-2xs"
                         : "bg-muted/10 border-border/70 hover:bg-muted/30"
@@ -1241,21 +1195,22 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                             {getMeetingRoleDisplayName(member.role)}
                           </span>
 
-                          {/* Trạng thái Voice Profile của thành viên */}
-                          {hasVoice ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                              <Mic className="size-2.5" />
-                              {tr("Có mẫu giọng", "Voice ready")}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                              <MicOff className="size-2.5" />
-                              {tr("Chưa có mẫu giọng", "No voice sample")}
-                            </span>
-                          )}
+                          {/* Trạng thái Voice Profile của thành viên (ẩn với role participant) */}
+                          {!isParticipantRole &&
+                            (hasVoice ? (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                <Mic className="size-2.5" />
+                                {tr("Có mẫu giọng", "Voice ready")}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+                                <MicOff className="size-2.5" />
+                                {tr("Chưa có mẫu giọng", "No voice sample")}
+                              </span>
+                            ))}
 
                           {/* Cảnh báo trùng mẫu giọng nói với tài khoản khác */}
-                          {activeDuplicateMatch && (
+                          {!isParticipantRole && activeDuplicateMatch && (
                             <span
                               className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30"
                               title={tr(
@@ -1271,20 +1226,17 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                       </div>
                     </div>
 
-                    {/* Circular / Rounded Checkbox */}
-                    <div
-                      className={`size-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${
                         isChecked
-                          ? hasActiveDuplicate
-                            ? "bg-rose-600 text-white"
-                            : hasVoice
-                            ? "bg-blue-600 text-white"
-                            : "bg-amber-600 text-white"
-                          : "border-2 border-slate-300 dark:border-slate-600 bg-transparent"
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                          : "bg-muted text-muted-foreground border-border"
                       }`}
                     >
-                      {isChecked && <Check className="size-3 stroke-[3]" />}
-                    </div>
+                      {isChecked
+                        ? tr("Đã tham gia", "Joined")
+                        : tr("Chưa tham gia", "Not joined")}
+                    </span>
                   </div>
                 );
               })
@@ -1292,7 +1244,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
           </div>
 
           {/* KẾT QUẢ TỰ ĐỘNG KIỂM TRA ĐỘ TƯƠNG ĐỒNG MẪU GIỌNG (COSINE SIMILARITY) TRỰC TIẾP TRÊN GIAO DIỆN */}
-          {pairwiseVoiceComparisons.length > 0 && (() => {
+          {!isParticipantRole && pairwiseVoiceComparisons.length > 0 && (() => {
             const hasRedVoicePair = pairwiseVoiceComparisons.some(
               (p) => p.hasBothVectors && p.similarity > 0.75
             );
@@ -1535,10 +1487,12 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                               {guest.name}
                             </p>
                             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                              <GuestMeetingStatusBadge
-                                embedding={guest.embedding}
-                                audioUrl={guestAudioUrl}
-                              />
+                              {!isParticipantRole && (
+                                <GuestMeetingStatusBadge
+                                  embedding={guest.embedding}
+                                  audioUrl={guestAudioUrl}
+                                />
+                              )}
                               {guest.email && (
                                 <span className="text-[10px] text-muted-foreground truncate flex items-center gap-0.5 max-w-[140px]">
                                   <Mail className="size-2.5 shrink-0" />
@@ -1549,7 +1503,12 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                           </div>
                         </div>
 
-                        {isUserSecretary && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                            {tr("Đã tham gia", "Joined")}
+                          </span>
+
+                          {isUserSecretary && isInteractive && (
                           <div
                             className="flex items-center gap-0.5 shrink-0"
                             onClick={(e) => e.stopPropagation()}
@@ -1576,6 +1535,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                             </button>
                           </div>
                         )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -1585,7 +1545,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
           )}
 
           {/* Cảnh báo chi tiết danh sách người dùng chưa có Voice Profile */}
-          {missingVoiceParticipants.length > 0 && (
+          {!isParticipantRole && missingVoiceParticipants.length > 0 && (
             <div className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-xs space-y-2 animate-in fade-in duration-200">
               <div className="flex items-start gap-2.5">
                 <div className="size-6 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
@@ -1607,27 +1567,19 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-1 pl-8">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDeselectMissingVoiceUsers}
-                  className="h-7 px-2.5 text-[11px] font-semibold rounded-lg bg-amber-100/70 dark:bg-amber-900/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 shadow-2xs"
-                >
-                  <UserX className="size-3 mr-1" />
-                  {tr(`Bỏ chọn ${missingVoiceParticipants.length} người này`, `Deselect ${missingVoiceParticipants.length} participant(s)`)}
-                </Button>
-                <a
-                  href="/voice-samples/upload"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline px-2"
-                >
-                  <span>{tr("Tới trang tạo mẫu giọng nói", "Go to Voice Sample Upload")}</span>
-                  <ExternalLink className="size-3" />
-                </a>
-              </div>
+              {isInteractive && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 pl-8">
+                  <a
+                    href="/voice-samples/upload"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    <span>{tr("Tới trang tạo mẫu giọng nói", "Go to Voice Sample Upload")}</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1690,11 +1642,16 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <div className="relative flex items-center">
                   <input
                     type="date"
+                    disabled={!isInteractive}
                     value={formData.date}
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, date: e.target.value }))
                     }
-                    className="w-full pl-3.5 pr-10 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer cursor-pointer"
+                    className={`w-full pl-3.5 pr-10 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full ${
+                      isInteractive
+                        ? "[&::-webkit-calendar-picker-indicator]:cursor-pointer cursor-pointer"
+                        : "opacity-75 cursor-not-allowed"
+                    }`}
                   />
                   <Calendar className="size-4 text-muted-foreground absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
@@ -1708,6 +1665,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <div className="relative flex items-center">
                   <input
                     type="time"
+                    disabled={!isInteractive}
                     value={formData.startTime}
                     onChange={(e) =>
                       setFormData((prev) => ({
@@ -1715,7 +1673,11 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                         startTime: e.target.value,
                       }))
                     }
-                    className="w-full pl-3 pr-8 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer cursor-pointer"
+                    className={`w-full pl-3 pr-8 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full ${
+                      isInteractive
+                        ? "[&::-webkit-calendar-picker-indicator]:cursor-pointer cursor-pointer"
+                        : "opacity-75 cursor-not-allowed"
+                    }`}
                   />
                   <Clock className="size-3.5 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
@@ -1729,6 +1691,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               </label>
               <textarea
                 rows={3}
+                disabled={!isInteractive}
                 value={formData.description}
                 onChange={(e) =>
                   setFormData((prev) => ({
@@ -1737,7 +1700,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   }))
                 }
                 placeholder={tr("Nhập mục tiêu cuộc họp...", "Enter meeting objectives...")}
-                className="w-full p-3 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none"
+                className="w-full p-3 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none disabled:opacity-75 disabled:cursor-not-allowed"
               />
             </div>
           </div>
@@ -1745,14 +1708,25 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
           {/* Primary CTA Button */}
           <div className="pt-2">
             {hasExistingAudio && !isUploading ? (
-              <Button
-                type="button"
-                onClick={onGoToStep2}
-                className="w-full h-11 font-bold text-xs sm:text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer active:scale-[0.99] transition-all"
-              >
-                <span>{tr("Chuyển sang bước Phân tích AI", "Proceed to AI Analysis")}</span>
-                <ArrowRight className="size-4" />
-              </Button>
+              isInteractive ? (
+                <Button
+                  type="button"
+                  onClick={onGoToStep2}
+                  className="w-full h-11 font-bold text-xs sm:text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer active:scale-[0.99] transition-all"
+                >
+                  <span>{tr("Chuyển sang bước Phân tích AI", "Proceed to AI Analysis")}</span>
+                  <ArrowRight className="size-4" />
+                </Button>
+              ) : (
+                <div className="w-full h-11 font-semibold text-xs rounded-xl flex items-center justify-center gap-2 bg-muted text-muted-foreground border border-border cursor-not-allowed">
+                  <Lock className="size-4 shrink-0" />
+                  <span>
+                    {isReadOnly
+                      ? tr("Biên bản đã phê duyệt • Chỉ xem", "Minutes approved • View Only")
+                      : tr("Chế độ chỉ xem", "View Only Mode")}
+                  </span>
+                </div>
+              )
             ) : (
               <Button
                 type="button"
@@ -2133,7 +2107,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               if (!open) setEditingGuest(null);
             }}
             guest={editingGuest}
-            defaultMeetingRecordId={meetingId}
+            defaultMeetingInformationId={meetingId}
           />
           <GuestMeetingDetailModal
             guest={detailGuest}

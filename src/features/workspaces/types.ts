@@ -90,7 +90,7 @@ export interface WorkspaceTranscriptSearchItem {
   "workspaces-id": string;
   "workspaces-name": string;
   // Các trường chuẩn hóa camelCase hỗ trợ truy cập thuận tiện ở UI
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   meetingRecordName?: string;
   workspaceId?: string;
   workspaceName?: string;

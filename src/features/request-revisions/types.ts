@@ -6,6 +6,7 @@ export type RequestRevisionStatus =
   | "pending"
   | "new"
   | "ok"
+  | "waitting"
   | "in_progress"
   | "approved"
   | "rejected"
@@ -34,7 +35,7 @@ export interface RequestRevisionMeeting {
 export interface RequestRevision {
   id: string;
   content: string;
-  meetingRecordId: string;
+  meetingInformationId: string;
   managerId: string;
   secretaryId: string;
   senderId?: string;
@@ -66,7 +67,7 @@ export type RequestRevisionListResponse = RequestRevision[] & {
 };
 
 export interface GetRequestRevisionsQueryParams {
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   status?: RequestRevisionStatus | string;
   page?: number;
   limit?: number;
@@ -74,7 +75,7 @@ export interface GetRequestRevisionsQueryParams {
 
 export interface CreateRequestRevisionDto {
   content?: string;
-  meetingRecordId: string;
+  meetingInformationId: string;
   managerId: string;
   secretaryId: string;
   status?: RequestRevisionStatus;
@@ -83,7 +84,7 @@ export interface CreateRequestRevisionDto {
 
 export interface UpdateRequestRevisionDto {
   content?: string;
-  meetingRecordId?: string;
+  meetingInformationId?: string;
   meetingId?: string;
   managerId?: string;
   secretaryId?: string;

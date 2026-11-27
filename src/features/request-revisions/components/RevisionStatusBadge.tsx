@@ -34,8 +34,15 @@ const statusConfig: Record<
     icon: RefreshCw,
   },
   ok: {
-    labelVi: "Chờ Manager duyệt",
-    labelEn: "Host Accepted",
+    labelVi: "Host đã duyệt",
+    labelEn: "Host Approved",
+    className:
+      "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
+    icon: CheckCircle2,
+  },
+  waitting: {
+    labelVi: "Đang chờ Manager duyệt",
+    labelEn: "Waiting for Manager",
     className:
       "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
     icon: Clock,
@@ -89,6 +96,8 @@ export function RevisionStatusBadge({
       ? normStatus
       : normStatus === "no" || normStatus === "rejected"
       ? normStatus
+      : normStatus === "waitting" || normStatus === "waiting"
+      ? "waitting"
       : normStatus === "ok"
       ? "ok"
       : "pending";

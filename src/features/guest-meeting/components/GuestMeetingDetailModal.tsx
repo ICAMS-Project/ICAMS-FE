@@ -95,7 +95,7 @@ export function GuestMeetingDetailModal({
             </div>
             <p className="font-semibold text-foreground text-sm">
               {activeGuest.meetingRecord?.title ||
-                `${tr("Cuộc họp ID:", "Meeting ID:")} ${activeGuest.meetingRecordId}`}
+                `${tr("Cuộc họp ID:", "Meeting ID:")} ${activeGuest.meetingInformationId}`}
             </p>
             {activeGuest.meetingRecord?.scheduledStart && (
               <p className="text-[11px] text-muted-foreground">

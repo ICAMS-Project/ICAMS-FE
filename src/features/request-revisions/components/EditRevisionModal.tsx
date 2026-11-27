@@ -75,7 +75,7 @@ export function EditRevisionModal({
       id: revision.id,
       data: {
         content: content.trim(),
-        meetingRecordId: revision.meetingRecordId,
+        meetingInformationId: revision.meetingInformationId,
         ...(isRejectMode ? { status: "no" } : {}),
       },
     });

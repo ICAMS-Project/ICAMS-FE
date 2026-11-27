@@ -427,7 +427,7 @@ export function MeetingRecordTable({
       />
 
       <AddMeetingRecordUserModal
-        meetingRecordId={selectedMeetingForUsers?.id || ""}
+        meetingInformationId={selectedMeetingForUsers?.id || ""}
         meetingTitle={selectedMeetingForUsers?.title}
         existingUsers={
           selectedMeetingForUsers?.meetingUsers ||

@@ -240,7 +240,6 @@ export function TicketChatWindow({
             >
               <option value="open">{tr("Mở mới", "Open")}</option>
               <option value="in_progress">{tr("Đang xử lý", "In Progress")}</option>
-              <option value="resolved">{tr("Đã giải quyết", "Resolved")}</option>
               <option value="closed">{tr("Đã đóng", "Closed")}</option>
             </select>
           ) : (

@@ -41,7 +41,7 @@ import type { WorkspaceUser } from "@/features/workspaces/types";
 import type { MeetingRecordUser, MeetingRole } from "../types";
 
 interface AddMeetingRecordUserModalProps {
-  meetingRecordId: string;
+  meetingInformationId: string;
   meetingTitle?: string;
   workspaceId?: string;
   workspaceUsers?: WorkspaceUser[];
@@ -51,7 +51,7 @@ interface AddMeetingRecordUserModalProps {
 }
 
 export function AddMeetingRecordUserModal({
-  meetingRecordId,
+  meetingInformationId,
   meetingTitle,
   workspaceId,
   workspaceUsers,
@@ -63,7 +63,7 @@ export function AddMeetingRecordUserModal({
   const queryClient = useQueryClient();
   // Fetch real-time meeting users from GET /meeting-records/{id}/users
   const { data: meetingUsersData, isLoading: isLoadingMeetingUsers } =
-    useMeetingRecordUsers(open && meetingRecordId ? meetingRecordId : undefined);
+    useMeetingRecordUsers(open && meetingInformationId ? meetingInformationId : undefined);
 
   const currentMeetingUsers = useMemo(() => {
     if (meetingUsersData?.meetingUsers && Array.isArray(meetingUsersData.meetingUsers)) {
@@ -269,14 +269,14 @@ export function AddMeetingRecordUserModal({
 
       if (existingUserIds.has(targetUserId)) {
         try {
-          await meetingRecordService.removeUser(meetingRecordId, targetUserId);
+          await meetingRecordService.removeUser(meetingInformationId, targetUserId);
         } catch {
           // Ignore if already removed
         }
       }
 
       try {
-        await meetingRecordService.addUser(meetingRecordId, {
+        await meetingRecordService.addUser(meetingInformationId, {
           userId: targetUserId,
           meetingRole: selectedRole as MeetingRole,
         });
@@ -291,10 +291,10 @@ export function AddMeetingRecordUserModal({
 
     await Promise.all([
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(meetingRecordId),
+        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(meetingInformationId),
       }),
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(meetingRecordId),
+        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(meetingInformationId),
       }),
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
     ]);
@@ -327,7 +327,7 @@ export function AddMeetingRecordUserModal({
 
   const handleRemoveUser = (userId: string) => {
     removeMutation.mutate({
-      meetingRecordId,
+      meetingInformationId,
       userId,
     });
   };

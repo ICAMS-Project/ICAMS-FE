@@ -30,13 +30,16 @@ export const createPublicTicketRoomSchema = z.object({
       (val) => (val.match(/https?:\/\/\S+/gi) || []).length <= 3,
       "Nội dung không được chứa quá 3 đường dẫn (URL)"
     ),
-  fullName: z.string().trim().optional(),
+  fullName: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập họ và tên")
+    .max(100, "Họ và tên không được vượt quá 100 ký tự"),
   email: z
     .string()
     .trim()
-    .email("Email không đúng định dạng")
-    .optional()
-    .or(z.literal("")),
+    .min(1, "Vui lòng nhập email liên hệ")
+    .email("Email không đúng định dạng"),
   phoneNumber: z.string().trim().optional(),
   storageObjectId: z.string().optional(),
   website: z.string().optional(),
