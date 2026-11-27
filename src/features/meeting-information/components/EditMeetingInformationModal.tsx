@@ -11,24 +11,24 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { Edit3, Loader2 } from "lucide-react";
 import {
-  updateMeetingRecordSchema,
-  type UpdateMeetingRecordFormData,
+  updateMeetingInformationSchema,
+  type UpdateMeetingInformationFormData,
 } from "../schema";
-import { useUpdateMeetingRecord } from "../hooks";
+import { useUpdateMeetingInformation } from "../hooks";
 import { useTranslation } from "@/shared/i18n";
-import type { MeetingRecord } from "../types";
+import type { MeetingInformation } from "../types";
 
-interface EditMeetingRecordModalProps {
-  meeting: MeetingRecord | null;
+interface EditMeetingInformationModalProps {
+  meeting: MeetingInformation | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function EditMeetingRecordModal({
+export function EditMeetingInformationModal({
   meeting,
   open,
   onOpenChange,
-}: EditMeetingRecordModalProps) {
+}: EditMeetingInformationModalProps) {
   const { tr } = useTranslation();
   const formatDatetimeForInput = (isoString?: string) => {
     if (!isoString) return "";
@@ -46,8 +46,8 @@ export function EditMeetingRecordModal({
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<UpdateMeetingRecordFormData>({
-    resolver: zodResolver(updateMeetingRecordSchema),
+  } = useForm<UpdateMeetingInformationFormData>({
+    resolver: zodResolver(updateMeetingInformationSchema),
     defaultValues: {
       title: "",
       scheduledStart: "",
@@ -67,13 +67,13 @@ export function EditMeetingRecordModal({
     }
   }, [meeting, open, reset]);
 
-  const updateMutation = useUpdateMeetingRecord({
+  const updateMutation = useUpdateMeetingInformation({
     onSuccess: () => {
       onOpenChange(false);
     },
   });
 
-  const onSubmit = (data: UpdateMeetingRecordFormData) => {
+  const onSubmit = (data: UpdateMeetingInformationFormData) => {
     if (!meeting) return;
     const isoDate = new Date(data.scheduledStart).toISOString();
     updateMutation.mutate({

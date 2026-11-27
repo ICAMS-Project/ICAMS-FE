@@ -2,7 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useMyWorkspaces } from "@/features/workspaces/hooks";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { InvitedExternalMeetingsSection } from "../components/InvitedExternalMeetingsSection";
 import { useTranslation } from "@/shared/i18n";
 
@@ -10,7 +10,7 @@ export default function InvitedMeetingsPage() {
   const { tr } = useTranslation();
   const { refetch: refetchMe, isFetching: isFetchingMe } = useGetMeQuery();
   const { refetch: refetchWorkspaces, isFetching: isFetchingWorkspaces } = useMyWorkspaces();
-  const { refetch: refetchMeetings, isFetching: isFetchingMeetings } = useMeetingRecords();
+  const { refetch: refetchMeetings, isFetching: isFetchingMeetings } = useMeetingInformation();
 
   const isRefreshing = isFetchingMe || isFetchingWorkspaces || isFetchingMeetings;
 

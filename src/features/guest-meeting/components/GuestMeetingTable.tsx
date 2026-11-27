@@ -117,7 +117,7 @@ export function GuestMeetingTable({
                       <div className="flex items-center gap-1.5 text-foreground font-medium">
                         <Calendar className="size-3.5 text-primary shrink-0" />
                         <span className="truncate">
-                          {guest.meetingRecord?.title ||
+                          {guest.meetingInformation?.title ||
                             `${tr("Cuộc họp ID:", "Meeting ID:")} ${guest.meetingInformationId.slice(0, 8)}...`}
                         </span>
                       </div>

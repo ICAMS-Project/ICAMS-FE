@@ -136,7 +136,7 @@ export function RevisionDetailModal({
     );
   };
 
-  const meeting = revision.meetingRecord;
+  const meeting = revision.meetingInformation;
   const manager = revision.reviewer || revision.manager;
   const secretary = revision.sender || revision.secretary;
 

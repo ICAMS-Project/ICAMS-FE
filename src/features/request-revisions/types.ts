@@ -1,6 +1,6 @@
 import type { CurrentUser } from "../auth/types";
 import type { User } from "../users/types";
-import type { MeetingRecord } from "../meeting-records/types";
+import type { MeetingInformation } from "../meeting-information/types";
 
 export type RequestRevisionStatus =
   | "pending"
@@ -46,7 +46,7 @@ export interface RequestRevision {
   updatedAt?: string;
 
   // Relations if populated
-  meetingRecord?: RequestRevisionMeeting | MeetingRecord;
+  meetingInformation?: RequestRevisionMeeting | MeetingInformation;
   manager?: RequestRevisionUser | CurrentUser | User;
   secretary?: RequestRevisionUser | CurrentUser | User;
   sender?: RequestRevisionUser | CurrentUser | User;

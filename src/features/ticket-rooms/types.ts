@@ -172,7 +172,7 @@ export interface RealtimeNotification {
   type: NotificationType;
   isRead: boolean;
   createdAt: string;
-  meetingRecord?: {
+  meetingInformation?: {
     id: string;
   };
   user?: {

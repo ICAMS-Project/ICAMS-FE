@@ -22,7 +22,7 @@ import { useGetMeQuery } from "@/features/auth/hooks";
 import { useTranslation } from "@/shared/i18n";
 import { useUsers } from "@/features/users/hooks";
 import { useWorkspaces } from "@/features/workspaces/hooks";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
 import { useAudioUploads } from "@/features/audio-uploads/hooks/useAudioUploads";
 import { useSystemHealth } from "@/features/health";
@@ -50,11 +50,11 @@ export default function AdminDashboardPage() {
   } = useWorkspaces();
 
   const {
-    data: meetingRecords = [],
+    data: meetingInformation = [],
     isLoading: loadingMeetings,
     refetch: refetchMeetings,
     isFetching: fetchingMeetings,
-  } = useMeetingRecords();
+  } = useMeetingInformation();
 
   const {
     data: allVoiceSamples = [],
@@ -145,8 +145,8 @@ export default function AdminDashboardPage() {
   );
 
   const activeMeetingsCount = useMemo(
-    () => meetingRecords.filter((m) => m.status === "active").length,
-    [meetingRecords]
+    () => meetingInformation.filter((m) => m.status === "active").length,
+    [meetingInformation]
   );
 
   const validVoiceSamples = useMemo(
@@ -186,14 +186,14 @@ export default function AdminDashboardPage() {
 
   // Top 5 Recent Meetings sorted by scheduledStart / createdAt desc
   const recentMeetings = useMemo(() => {
-    return [...meetingRecords]
+    return [...meetingInformation]
       .sort(
         (a, b) =>
           new Date(b.createdAt || b.scheduledStart || 0).getTime() -
           new Date(a.createdAt || a.scheduledStart || 0).getTime()
       )
       .slice(0, 5);
-  }, [meetingRecords]);
+  }, [meetingInformation]);
 
   // 4 KPI Cards calculated entirely from database
   const statCards = [
@@ -217,7 +217,7 @@ export default function AdminDashboardPage() {
     },
     {
       title: tr("Cuộc họp trên hệ thống", "System Meetings"),
-      value: loadingMeetings ? "..." : meetingRecords.length.toLocaleString(),
+      value: loadingMeetings ? "..." : meetingInformation.length.toLocaleString(),
       badge: `${activeMeetingsCount} ${tr("hoạt động", "active")}`,
       badgeColor: "text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800",
       description: `${audioUploads.length} ${tr("tệp ghi âm đã tải lên", "audio recordings uploaded")}`,
@@ -561,7 +561,7 @@ export default function AdminDashboardPage() {
                 to="/workspaces"
                 className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
               >
-                {tr("Xem tất cả", "View all")} ({meetingRecords.length}) <ChevronRight className="size-3" />
+                {tr("Xem tất cả", "View all")} ({meetingInformation.length}) <ChevronRight className="size-3" />
               </Link>
             </div>
 
@@ -625,7 +625,7 @@ export default function AdminDashboardPage() {
 
           <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
             <span>
-              {activeMeetingsCount} / {meetingRecords.length} {tr("cuộc họp đang hoạt động", "meetings active")}
+              {activeMeetingsCount} / {meetingInformation.length} {tr("cuộc họp đang hoạt động", "meetings active")}
             </span>
             <Link to="/workspaces" className="text-primary hover:underline font-medium">
               {tr("Đi tới Không gian làm việc", "Go to workspaces")} →

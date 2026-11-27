@@ -85,11 +85,11 @@ export const useUpdateMeetingMinute = () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTE_DETAIL(variables.id) });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PDF });
       if (variables.data.meetingId) {
         queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.data.meetingId),
+          queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(variables.data.meetingId),
         });
         queryClient.invalidateQueries({
           queryKey: QUERY_KEYS.PDF_MEETING_MINUTES({

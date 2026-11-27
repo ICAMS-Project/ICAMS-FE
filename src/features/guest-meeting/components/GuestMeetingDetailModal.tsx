@@ -94,13 +94,13 @@ export function GuestMeetingDetailModal({
               <span>{tr("Thông tin cuộc họp", "Meeting Information")}</span>
             </div>
             <p className="font-semibold text-foreground text-sm">
-              {activeGuest.meetingRecord?.title ||
+              {activeGuest.meetingInformation?.title ||
                 `${tr("Cuộc họp ID:", "Meeting ID:")} ${activeGuest.meetingInformationId}`}
             </p>
-            {activeGuest.meetingRecord?.scheduledStart && (
+            {activeGuest.meetingInformation?.scheduledStart && (
               <p className="text-[11px] text-muted-foreground">
                 {tr("Thời gian:", "Scheduled:")}{" "}
-                {new Date(activeGuest.meetingRecord.scheduledStart).toLocaleString(
+                {new Date(activeGuest.meetingInformation.scheduledStart).toLocaleString(
                   isEnglish ? "en-GB" : "vi-VN"
                 )}
               </p>

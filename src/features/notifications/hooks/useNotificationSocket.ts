@@ -95,11 +95,11 @@ export function useNotificationSocket() {
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MY_WORKSPACES });
           break;
         case "meeting_invite":
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
           break;
         case "upload_completed":
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_UPLOADS });
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
           break;
         case "analyze_completed":
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS });

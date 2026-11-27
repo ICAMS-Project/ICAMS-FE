@@ -145,7 +145,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
       await Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION }),
       ]);
 
       const isQueued = Boolean((result as Record<string, unknown> | null)?.isBackgroundQueued);
@@ -173,7 +173,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
         await Promise.allSettled([
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION }),
         ]);
         toast.info(
           tr(

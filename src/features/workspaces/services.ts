@@ -42,8 +42,8 @@ export const workspaceService = {
 
     return rawList.map((item) => ({
       ...item,
-      meetingInformationId: item.meetingInformationId ?? item["meeting-record-id"],
-      meetingRecordName: item.meetingRecordName ?? item["meeting-record-name"],
+      meetingInformationId: item.meetingInformationId ?? item["meeting-information-id"],
+      meetingInformationName: item.meetingInformationName ?? item["meeting-information-name"],
       workspaceId: item.workspaceId ?? item["workspaces-id"],
       workspaceName: item.workspaceName ?? item["workspaces-name"],
     }));

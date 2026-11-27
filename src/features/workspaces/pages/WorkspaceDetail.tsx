@@ -16,10 +16,10 @@ import { useWorkspaceDetail, useMyWorkspaces } from "../hooks";
 import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin, isCustomer } from "@/shared/utils/role";
 import {
-  useWorkspaceMeetingRecords,
-  CreateMeetingRecordModal,
-  MeetingRecordTable,
-} from "@/features/meeting-records";
+  useWorkspaceMeetingInformation,
+  CreateMeetingInformationModal,
+  MeetingInformationTable,
+} from "@/features/meeting-information";
 import { WorkspaceUserTable } from "../components/WorkspaceUserTable";
 import { AssignUserModal } from "../components/AssignUserModal";
 import { EditWorkspaceModal } from "../components/EditWorkspaceModal";
@@ -68,9 +68,9 @@ export default function WorkspaceDetail() {
   }, [isAdmin, id, currentUserId, myWorkspaces, workspace]);
 
   const {
-    data: meetingRecords = [],
+    data: meetingInformation = [],
     isLoading: isLoadingMeetings,
-  } = useWorkspaceMeetingRecords(id, {
+  } = useWorkspaceMeetingInformation(id, {
     enabled: Boolean(id) && (isAdmin || isWorkspaceMember),
   });
 
@@ -84,7 +84,7 @@ export default function WorkspaceDetail() {
   const [isCreateMeetingOpen, setIsCreateMeetingOpen] = useState(false);
 
   const filteredMeetings = useMemo(() => {
-    return meetingRecords
+    return meetingInformation
       .filter((meeting) => {
         const matchSearch =
           meeting.title.toLowerCase().includes(meetingSearch.toLowerCase()) ||
@@ -99,7 +99,7 @@ export default function WorkspaceDetail() {
         const timeB = new Date(b.createdAt || b.scheduledStart || 0).getTime();
         return timeB - timeA;
       });
-  }, [meetingRecords, meetingSearch, statusFilter]);
+  }, [meetingInformation, meetingSearch, statusFilter]);
 
   if (isLoading || (!isAdmin && !isWorkspaceMember && isLoadingMyWorkspaces && !isError)) {
     return (
@@ -230,7 +230,7 @@ export default function WorkspaceDetail() {
           }`}
         >
           <Calendar className="size-4" />
-          <span>{t("workspaceDetail.meetingsTab")} ({meetingRecords.length})</span>
+          <span>{t("workspaceDetail.meetingsTab")} ({meetingInformation.length})</span>
         </button>
 
         <button
@@ -268,12 +268,12 @@ export default function WorkspaceDetail() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
               >
-                <option value="ALL">{t("workspaceDetail.allStatuses")} ({meetingRecords.length})</option>
+                <option value="ALL">{t("workspaceDetail.allStatuses")} ({meetingInformation.length})</option>
                 <option value="active">
-                  {t("workspaceDetail.statusActive")} ({meetingRecords.filter((m) => m.status === "active").length})
+                  {t("workspaceDetail.statusActive")} ({meetingInformation.filter((m) => m.status === "active").length})
                 </option>
                 <option value="inactive">
-                  {t("workspaceDetail.statusInactive")} ({meetingRecords.filter((m) => m.status !== "active").length})
+                  {t("workspaceDetail.statusInactive")} ({meetingInformation.filter((m) => m.status !== "active").length})
                 </option>
               </select>
             </div>
@@ -288,8 +288,8 @@ export default function WorkspaceDetail() {
               </div>
             </div>
           ) : filteredMeetings.length > 0 ? (
-            <MeetingRecordTable
-              meetingRecords={filteredMeetings}
+            <MeetingInformationTable
+              meetingInformation={filteredMeetings}
               workspaceName={workspace.name}
               workspaceUsers={users}
               workspaceId={workspace.id}
@@ -350,7 +350,7 @@ export default function WorkspaceDetail() {
       )}
 
       {/* Modals */}
-      <CreateMeetingRecordModal
+      <CreateMeetingInformationModal
         workspaceId={workspace.id}
         workspaceName={workspace.name}
         open={isCreateMeetingOpen}

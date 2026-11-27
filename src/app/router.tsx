@@ -26,7 +26,7 @@ import ManageWorkspaceList from "@/features/workspaces/pages/ManageWorkspaceList
 import InvitedMeetingsPage from "@/features/workspaces/pages/InvitedMeetingsPage";
 import WorkspaceDetail from "@/features/workspaces/pages/WorkspaceDetail";
 import TranscriptSearchPage from "@/features/workspaces/pages/TranscriptSearchPage";
-import { MeetingDetailPage } from "@/features/meeting-records";
+import { MeetingDetailPage } from "@/features/meeting-information";
 import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
 import { RequestRevisionsPage } from "@/features/request-revisions";
 import { NotificationsPage } from "@/features/notifications";

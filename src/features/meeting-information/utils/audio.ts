@@ -1,4 +1,4 @@
-import type { MeetingRecord, MeetingAudioUpload } from "../types";
+import type { MeetingInformation, MeetingAudioUpload } from "../types";
 
 export function formatDuration(seconds?: number): string {
   if (!seconds || seconds <= 0 || isNaN(seconds)) return "00:00";
@@ -36,7 +36,7 @@ export interface MeetingAudioInfo {
   allUploads: MeetingAudioUpload[];
 }
 
-export function getMeetingAudioInfo(meeting?: MeetingRecord | null): MeetingAudioInfo {
+export function getMeetingAudioInfo(meeting?: MeetingInformation | null): MeetingAudioInfo {
   if (!meeting) {
     return {
       hasAudio: false,

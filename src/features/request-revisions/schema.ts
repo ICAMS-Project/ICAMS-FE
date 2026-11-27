@@ -15,7 +15,7 @@ export const createRequestRevisionSchema = z.object({
     .default(""),
   meetingInformationId: z
     .string()
-    .min(1, "Vui lòng chọn cuộc họp (Meeting Record) cần chỉnh sửa"),
+    .min(1, "Vui lòng chọn cuộc họp (Meeting Information) cần chỉnh sửa"),
   managerId: z
     .string()
     .min(1, "Vui lòng cung cấp ID người quản lý / chủ trì gửi yêu cầu"),

@@ -14,20 +14,20 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
-import type { MeetingRecord, MeetingRecordUser } from "../types";
+import type { MeetingInformation, MeetingInformationUser } from "../types";
 import type { WorkspaceUser } from "@/features/workspaces/types";
-import { useMeetingRecordUsers } from "../hooks";
-import { EditMeetingRecordModal } from "./EditMeetingRecordModal";
-import { DeleteMeetingRecordModal } from "./DeleteMeetingRecordModal";
-import { AddMeetingRecordUserModal } from "./AddMeetingRecordUserModal";
+import { useMeetingInformationUsers } from "../hooks";
+import { EditMeetingInformationModal } from "./EditMeetingInformationModal";
+import { DeleteMeetingInformationModal } from "./DeleteMeetingInformationModal";
+import { AddMeetingInformationUserModal } from "./AddMeetingInformationUserModal";
 import { QuickAudioPlayerModal } from "./QuickAudioPlayerModal";
 import { getMeetingAudioInfo } from "../utils/audio";
 import { useTranslation } from "@/shared/i18n";
 import { useAuthStore } from "@/features/auth/store";
 import { getMeetingRoleDisplayName, isSecretary } from "@/shared/utils/role";
 
-interface MeetingRecordTableProps {
-  meetingRecords: MeetingRecord[];
+interface MeetingInformationTableProps {
+  meetingInformation: MeetingInformation[];
   workspaceName?: string;
   workspaceUsers?: WorkspaceUser[];
   workspaceId?: string;
@@ -57,16 +57,15 @@ function MeetingMembersCell({
   meeting,
   onManageUsers,
 }: {
-  meeting: MeetingRecord;
+  meeting: MeetingInformation;
   onManageUsers?: () => void;
 }) {
-  const { data: meetingData, isLoading } = useMeetingRecordUsers(meeting.id);
+  const { data: meetingData, isLoading } = useMeetingInformationUsers(meeting.id);
   const { t } = useTranslation();
 
-  const members: MeetingRecordUser[] =
+  const members: MeetingInformationUser[] =
     meetingData?.meetingUsers ||
     meeting.meetingUsers ||
-    meeting.meetingRecordUsers ||
     meeting.users ||
     [];
 
@@ -162,12 +161,12 @@ function MeetingMembersCell({
   );
 }
 
-export function MeetingRecordTable({
-  meetingRecords,
+export function MeetingInformationTable({
+  meetingInformation,
   workspaceUsers,
   workspaceId,
   canManageMeetings,
-}: MeetingRecordTableProps) {
+}: MeetingInformationTableProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { t, isEnglish } = useTranslation();
@@ -185,13 +184,13 @@ export function MeetingRecordTable({
     canManageMeetings ?? (wsRole === "mana" || wsRole === "manager");
 
   const [selectedMeetingForEdit, setSelectedMeetingForEdit] =
-    useState<MeetingRecord | null>(null);
+    useState<MeetingInformation | null>(null);
   const [selectedMeetingForDelete, setSelectedMeetingForDelete] =
-    useState<MeetingRecord | null>(null);
+    useState<MeetingInformation | null>(null);
   const [selectedMeetingForUsers, setSelectedMeetingForUsers] =
-    useState<MeetingRecord | null>(null);
+    useState<MeetingInformation | null>(null);
   const [selectedMeetingForAudio, setSelectedMeetingForAudio] =
-    useState<MeetingRecord | null>(null);
+    useState<MeetingInformation | null>(null);
 
   return (
     <>
@@ -209,7 +208,7 @@ export function MeetingRecordTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {meetingRecords.map((m) => {
+              {meetingInformation.map((m) => {
                 const meetingDate = m.scheduledStart
                   ? new Date(m.scheduledStart).toLocaleDateString(dateLocale, {
                       day: "2-digit",
@@ -414,24 +413,23 @@ export function MeetingRecordTable({
         onOpenChange={(open) => !open && setSelectedMeetingForAudio(null)}
       />
 
-      <EditMeetingRecordModal
+      <EditMeetingInformationModal
         meeting={selectedMeetingForEdit}
         open={!!selectedMeetingForEdit}
         onOpenChange={(open) => !open && setSelectedMeetingForEdit(null)}
       />
 
-      <DeleteMeetingRecordModal
+      <DeleteMeetingInformationModal
         meeting={selectedMeetingForDelete}
         open={!!selectedMeetingForDelete}
         onOpenChange={(open) => !open && setSelectedMeetingForDelete(null)}
       />
 
-      <AddMeetingRecordUserModal
+      <AddMeetingInformationUserModal
         meetingInformationId={selectedMeetingForUsers?.id || ""}
         meetingTitle={selectedMeetingForUsers?.title}
         existingUsers={
           selectedMeetingForUsers?.meetingUsers ||
-          selectedMeetingForUsers?.meetingRecordUsers ||
           selectedMeetingForUsers?.users ||
           []
         }

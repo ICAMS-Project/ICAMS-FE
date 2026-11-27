@@ -1,6 +1,6 @@
 import type { RequestRevision } from "../types";
 import type { Workspace } from "@/features/workspaces/types";
-import type { MeetingRecord } from "@/features/meeting-records/types";
+import type { MeetingInformation } from "@/features/meeting-information/types";
 import { isSystemAdmin } from "@/shared/utils/role";
 
 interface UserLike {
@@ -70,7 +70,7 @@ export function getUserPendingRevisionCount(
   revisions: RequestRevision[],
   currentUser?: UserLike | null,
   myWorkspaces: Workspace[] = [],
-  allMeetings: MeetingRecord[] = []
+  allMeetings: MeetingInformation[] = []
 ): number {
   if (!Array.isArray(revisions) || !currentUser) return 0;
   const myId = currentUser.id ? String(currentUser.id).trim() : "";
@@ -122,7 +122,7 @@ export function getUserPendingRevisionCount(
     if (m.id && m.workspaceId) {
       meetingWorkspaceMap.set(String(m.id).trim(), String(m.workspaceId).trim());
     }
-    const members = m.meetingUsers || m.meetingRecordUsers || m.users || [];
+    const members = m.meetingUsers || m.users || [];
     const isHost = members.some((member) => {
       if (!matchesUser(member.userId, member.user?.email, myId, myEmail)) {
         return false;
@@ -154,7 +154,7 @@ export function getUserPendingRevisionCount(
       managedWorkspaceIds.size > 0
     ) {
       const wsId =
-        (rev.meetingRecord as { workspaceId?: string } | undefined)?.workspaceId ||
+        (rev.meetingInformation as { workspaceId?: string } | undefined)?.workspaceId ||
         meetingWorkspaceMap.get(String(rev.meetingInformationId || "").trim());
       return Boolean(wsId && managedWorkspaceIds.has(String(wsId).trim()));
     }

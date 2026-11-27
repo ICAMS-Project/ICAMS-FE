@@ -19,7 +19,7 @@ import { useTranslation } from "@/shared/i18n";
 import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin } from "@/shared/utils/role";
 import { useSearchWorkspaceTranscripts, useMyWorkspaces } from "../hooks";
-import { useMeetingRecords } from "@/features/meeting-records";
+import { useMeetingInformation } from "@/features/meeting-information";
 import {
   searchWorkspaceTranscriptsSchema,
   MAX_SEARCH_KEYWORD_LENGTH,
@@ -111,7 +111,7 @@ export default function TranscriptSearchPage() {
   const isAdmin = isSystemAdmin(user?.role || role);
 
   const { data: rawMyWorkspaces } = useMyWorkspaces();
-  const { data: allMeetings = [] } = useMeetingRecords();
+  const { data: allMeetings = [] } = useMeetingInformation();
 
   const accessibleWorkspaceIds = useMemo(() => {
     const set = new Set<string>();
@@ -139,7 +139,7 @@ export default function TranscriptSearchPage() {
         return;
       }
       const members =
-        m.meetingUsers || m.meetingRecordUsers || m.users || [];
+        m.meetingUsers || m.users || [];
       if (members.some((u) => String(u.userId) === currentUserId)) {
         set.add(String(m.id));
       }
@@ -270,7 +270,7 @@ export default function TranscriptSearchPage() {
     if (isAdmin) return list;
     return list.filter((item) => {
       const wsId = String(item.workspaceId || item["workspaces-id"] || "");
-      const mId = String(item.meetingInformationId || item["meeting-record-id"] || "");
+      const mId = String(item.meetingInformationId || item["meeting-information-id"] || "");
       return (
         (wsId && accessibleWorkspaceIds.has(wsId)) ||
         (mId && accessibleMeetingIds.has(mId))
@@ -292,8 +292,8 @@ export default function TranscriptSearchPage() {
   const meetingOptions = useMemo(() => {
     const map = new Map<string, { id: string; name: string; workspaceId: string }>();
     results.forEach((item) => {
-      const mId = item.meetingInformationId || item["meeting-record-id"];
-      const mName = item.meetingRecordName || item["meeting-record-name"];
+      const mId = item.meetingInformationId || item["meeting-information-id"];
+      const mName = item.meetingInformationName || item["meeting-information-name"];
       const wsId = item.workspaceId || item["workspaces-id"];
       if (
         mId &&
@@ -321,7 +321,7 @@ export default function TranscriptSearchPage() {
     return results
       .filter((item) => {
         const wsId = item.workspaceId || item["workspaces-id"];
-        const mId = item.meetingInformationId || item["meeting-record-id"];
+        const mId = item.meetingInformationId || item["meeting-information-id"];
         const matchWs =
           selectedWorkspaceId === "ALL" || wsId === selectedWorkspaceId;
         const matchMeeting =
@@ -361,10 +361,10 @@ export default function TranscriptSearchPage() {
     >();
 
     filteredResults.forEach((item) => {
-      const mId = item.meetingInformationId || item["meeting-record-id"] || "unknown";
+      const mId = item.meetingInformationId || item["meeting-information-id"] || "unknown";
       const mName =
-        item.meetingRecordName ||
-        item["meeting-record-name"] ||
+        item.meetingInformationName ||
+        item["meeting-information-name"] ||
         tr("Cuộc họp không tên", "Untitled Meeting");
       const wsId = item.workspaceId || item["workspaces-id"] || "";
       const wsName =
@@ -391,7 +391,7 @@ export default function TranscriptSearchPage() {
   const stats = useMemo(() => {
     const totalMatches = results.length;
     const uniqueMeetings = new Set(
-      results.map((r) => r.meetingInformationId || r["meeting-record-id"]).filter(Boolean)
+      results.map((r) => r.meetingInformationId || r["meeting-information-id"]).filter(Boolean)
     ).size;
     const uniqueWorkspaces = new Set(
       results.map((r) => r.workspaceId || r["workspaces-id"]).filter(Boolean)
@@ -410,10 +410,10 @@ export default function TranscriptSearchPage() {
       item.workspaceName ||
       item["workspaces-name"] ||
       tr("Không gian làm việc", "Workspace");
-    const meetingId = item.meetingInformationId || item["meeting-record-id"];
+    const meetingId = item.meetingInformationId || item["meeting-information-id"];
     const meetingName =
-      item.meetingRecordName ||
-      item["meeting-record-name"] ||
+      item.meetingInformationName ||
+      item["meeting-information-name"] ||
       tr("Cuộc họp", "Meeting");
     const duration = Math.max(0, (item.endTime || 0) - (item.startTime || 0));
     const keywordQuery = queryKeyword ? `&q=${encodeURIComponent(queryKeyword)}` : "";

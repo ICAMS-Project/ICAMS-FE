@@ -17,7 +17,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { useRequestRevisions } from "@/features/request-revisions/hooks";
 import { getUserPendingRevisionCount } from "@/features/request-revisions/utils/revisionBadge";
 import { useMyWorkspaces } from "@/features/workspaces/hooks";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { isCustomer } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 
@@ -36,7 +36,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
   const isCustomerUser = isCustomer(userRole);
   const { data: revisions = [] } = useRequestRevisions();
   const { data: myWorkspaces = [] } = useMyWorkspaces();
-  const { data: allMeetings = [] } = useMeetingRecords();
+  const { data: allMeetings = [] } = useMeetingInformation();
   const pendingRevisionsCount = getUserPendingRevisionCount(
     revisions,
     currentUser,

@@ -1,4 +1,4 @@
-export interface GuestMeetingRecordRef {
+export interface GuestMeetingInformationRef {
   id: string;
   title?: string;
   status?: string;
@@ -40,7 +40,7 @@ export interface GuestMeeting {
   storageObject?: GuestMeetingStorageObject | null;
   createdAt: string;
   deletedAt?: string | null;
-  meetingRecord?: GuestMeetingRecordRef | null;
+  meetingInformation?: GuestMeetingInformationRef | null;
 }
 
 export interface GuestMeetingPaginationMeta {

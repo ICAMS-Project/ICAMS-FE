@@ -29,8 +29,8 @@ import { useMyWorkspaces } from "@/features/workspaces/hooks";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
 import { useTicketRooms } from "@/features/ticket-rooms/hooks";
 import { useNotifications } from "@/features/notifications/hooks";
-import { useMeetingRecords } from "@/features/meeting-records/hooks/useMeetingRecords";
-import type { MeetingRecord, MeetingRecordUser } from "@/features/meeting-records/types";
+import { useMeetingInformation } from "@/features/meeting-information/hooks/useMeetingInformation";
+import type { MeetingInformation, MeetingInformationUser } from "@/features/meeting-information/types";
 import { useMyMeetingMinutes } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
 import type { MeetingMinute } from "@/features/meeting-minutes/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
@@ -64,17 +64,17 @@ const isPendingMinuteStatus = (status?: string): boolean => {
   );
 };
 
-const getMeetingMemberName = (member?: MeetingRecordUser): string => {
+const getMeetingMemberName = (member?: MeetingInformationUser): string => {
   if (!member?.user) return "";
   return member.user.fullName || member.user.email || "";
 };
 
 const getMeetingParticipantsSummary = (
-  meeting: MeetingRecord,
+  meeting: MeetingInformation,
   tr: (vi: string, en: string) => string
 ): { host: string; secretary: string } => {
   const members =
-    meeting.meetingUsers || meeting.meetingRecordUsers || meeting.users || [];
+    meeting.meetingUsers || meeting.users || [];
 
   const hostMember = members.find((m) => {
     const role = (m.meetingRole || "").toLowerCase();
@@ -98,7 +98,7 @@ const getMeetingParticipantsSummary = (
   return { host: hostName, secretary: secretaryName };
 };
 
-const getMeetingLink = (meeting: MeetingRecord): string =>
+const getMeetingLink = (meeting: MeetingInformation): string =>
   meeting.workspaceId
     ? `/workspaces/${meeting.workspaceId}/meetings/${meeting.id}`
     : `/meetings/${meeting.id}`;
@@ -138,7 +138,7 @@ export default function DashboardPage() {
     isLoading: isLoadingMeetings,
     refetch: refetchMeetings,
     isFetching: isFetchingMeetings,
-  } = useMeetingRecords();
+  } = useMeetingInformation();
 
   const {
     data: myMinutes = [],
@@ -272,7 +272,7 @@ export default function DashboardPage() {
         return true;
       }
       const members =
-        m.meetingUsers || m.meetingRecordUsers || m.users || [];
+        m.meetingUsers || m.users || [];
       return members.some(
         (member) =>
           (currentUserId && String(member.userId) === currentUserId) ||

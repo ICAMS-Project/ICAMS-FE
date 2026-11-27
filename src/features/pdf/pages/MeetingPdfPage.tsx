@@ -8,7 +8,7 @@ import {
   Filter,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { useTranslation } from "@/shared/i18n";
 import { resolvePdfUrl } from "../services";
 import {
@@ -25,7 +25,7 @@ export default function MeetingPdfPage() {
     (s) => s.setSelectedMeetingInformationId
   );
 
-  const { data: meetings = [] } = useMeetingRecords();
+  const { data: meetings = [] } = useMeetingInformation();
   const {
     data: pdfData,
     isLoading,

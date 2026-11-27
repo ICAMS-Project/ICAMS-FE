@@ -4,9 +4,9 @@ import type { MeetingMinute } from "../meeting-minutes/types";
 
 export type MeetingRole = "Manager" | "Participant" | "Secretary" | string;
 
-export type MeetingRecordStatus = "active" | "inactive" | string;
+export type MeetingInformationStatus = "active" | "inactive" | string;
 
-export interface MeetingRecordUser {
+export interface MeetingInformationUser {
   meetingId?: string;
   meetingInformationId?: string;
   userId: string;
@@ -15,7 +15,7 @@ export interface MeetingRecordUser {
   user?: CurrentUser | User;
 }
 
-export interface MeetingRecordWorkspace {
+export interface MeetingInformationWorkspace {
   id: string;
   name: string;
   description?: string;
@@ -49,21 +49,20 @@ export interface MeetingAudioUpload {
   uploadedBy?: CurrentUser | User | null;
 }
 
-export interface MeetingRecord {
+export interface MeetingInformation {
   id: string;
   title: string;
-  status: MeetingRecordStatus;
+  status: MeetingInformationStatus;
   scheduledStart: string;
   description?: string;
   creatorId?: string;
   creator?: CurrentUser | User;
   workspaceId: string;
-  workspace?: MeetingRecordWorkspace;
+  workspace?: MeetingInformationWorkspace;
   createdAt?: string;
   updatedAt?: string;
-  meetingUsers?: MeetingRecordUser[];
-  meetingRecordUsers?: MeetingRecordUser[];
-  users?: MeetingRecordUser[];
+  meetingUsers?: MeetingInformationUser[];
+  users?: MeetingInformationUser[];
 
   // Audio links & storage from new backend API
   downloadUrl?: string | null;
@@ -73,32 +72,32 @@ export interface MeetingRecord {
   storageObject?: MeetingStorageObject | null;
   audioUploads?: MeetingAudioUpload[];
 
-  // Versioned meeting minutes & PDFs from GET /meeting-records/{id}
+  // Versioned meeting minutes & PDFs from GET /meeting-information/{id}
   meetingMinutes?: MeetingMinute[];
   latestMeetingMinute?: MeetingMinute | null;
 }
 
-export interface MeetingRecordWithUsers extends MeetingRecord {
-  meetingUsers: MeetingRecordUser[];
+export interface MeetingInformationWithUsers extends MeetingInformation {
+  meetingUsers: MeetingInformationUser[];
 }
 
-export type MeetingRecordListResponse = MeetingRecord[];
+export type MeetingInformationListResponse = MeetingInformation[];
 
-export interface CreateMeetingRecordDto {
+export interface CreateMeetingInformationDto {
   title?: string;
   scheduledStart?: string;
   description?: string;
   workspaceId: string;
 }
 
-export interface UpdateMeetingRecordDto {
+export interface UpdateMeetingInformationDto {
   title?: string;
   scheduledStart?: string;
   description?: string;
   workspaceId?: string;
 }
 
-export interface AddMeetingRecordUserDto {
+export interface AddMeetingInformationUserDto {
   userId: string;
   meetingRole?: MeetingRole;
 }

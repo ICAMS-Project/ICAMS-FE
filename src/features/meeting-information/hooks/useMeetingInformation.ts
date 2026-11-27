@@ -1,65 +1,65 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/shared/constants";
-import { meetingRecordService } from "../services";
+import { meetingInformationService } from "../services";
 import type {
-  MeetingRecord,
-  CreateMeetingRecordDto,
-  UpdateMeetingRecordDto,
-  AddMeetingRecordUserDto,
+  MeetingInformation,
+  CreateMeetingInformationDto,
+  UpdateMeetingInformationDto,
+  AddMeetingInformationUserDto,
 } from "../types";
 
-export function useMeetingRecords() {
+export function useMeetingInformation() {
   return useQuery({
-    queryKey: QUERY_KEYS.MEETING_RECORDS,
-    queryFn: () => meetingRecordService.getAll(),
+    queryKey: QUERY_KEYS.MEETING_INFORMATION,
+    queryFn: () => meetingInformationService.getAll(),
   });
 }
 
-export function useMeetingRecordDetail(id: string) {
+export function useMeetingInformationDetail(id: string) {
   return useQuery({
-    queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(id),
-    queryFn: () => meetingRecordService.getById(id),
+    queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(id),
+    queryFn: () => meetingInformationService.getById(id),
     enabled: !!id,
   });
 }
 
-export function useMeetingRecordUsers(id?: string) {
+export function useMeetingInformationUsers(id?: string) {
   return useQuery({
-    queryKey: QUERY_KEYS.MEETING_RECORD_USERS(id || ""),
-    queryFn: () => meetingRecordService.getMeetingUsers(id || ""),
+    queryKey: QUERY_KEYS.MEETING_INFORMATION_USERS(id || ""),
+    queryFn: () => meetingInformationService.getMeetingUsers(id || ""),
     enabled: !!id,
   });
 }
 
-export function useMeetingRecordEmails(meetingInformationId?: string) {
+export function useMeetingInformationEmails(meetingInformationId?: string) {
   return useQuery({
-    queryKey: QUERY_KEYS.MEETING_RECORD_EMAILS(meetingInformationId || ""),
-    queryFn: () => meetingRecordService.getMeetingEmails(meetingInformationId || ""),
+    queryKey: QUERY_KEYS.MEETING_INFORMATION_EMAILS(meetingInformationId || ""),
+    queryFn: () => meetingInformationService.getMeetingEmails(meetingInformationId || ""),
     enabled: !!meetingInformationId,
   });
 }
 
-export function useWorkspaceMeetingRecords(
+export function useWorkspaceMeetingInformation(
   workspaceId?: string,
   options?: { enabled?: boolean }
 ) {
   return useQuery({
     queryKey: workspaceId
-      ? QUERY_KEYS.WORKSPACE_MEETING_RECORDS(workspaceId)
-      : QUERY_KEYS.MEETING_RECORDS,
+      ? QUERY_KEYS.WORKSPACE_MEETING_INFORMATION(workspaceId)
+      : QUERY_KEYS.MEETING_INFORMATION,
     queryFn: async () => {
-      const records = await meetingRecordService.getAll(workspaceId);
+      const records = await meetingInformationService.getAll(workspaceId);
       const workspaceRecords = workspaceId
         ? records.filter((r) => r.workspaceId === workspaceId)
         : records;
 
-      // Enhance meeting records with their live members from GET /meeting-records/{id}/users
+      // Enhance meeting information with their live members from GET /meeting-information/{id}/users
       const detailedRecords = await Promise.all(
         workspaceRecords.map(async (rec) => {
           try {
-            const detailWithUsers = await meetingRecordService.getMeetingUsers(rec.id);
-            const extra = detailWithUsers as unknown as Partial<MeetingRecord>;
+            const detailWithUsers = await meetingInformationService.getMeetingUsers(rec.id);
+            const extra = detailWithUsers as unknown as Partial<MeetingInformation>;
             return {
               ...rec,
               downloadUrl: extra.downloadUrl || rec.downloadUrl,
@@ -87,18 +87,18 @@ export function useWorkspaceMeetingRecords(
   });
 }
 
-export function useCreateMeetingRecord(options?: { onSuccess?: () => void }) {
+export function useCreateMeetingInformation(options?: { onSuccess?: () => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: CreateMeetingRecordDto) =>
-      meetingRecordService.create(data),
+    mutationFn: (data: CreateMeetingInformationDto) =>
+      meetingInformationService.create(data),
     onSuccess: (result) => {
       toast.success("Tạo biên bản cuộc họp thành công!");
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       if (result.workspaceId) {
         queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.WORKSPACE_MEETING_RECORDS(result.workspaceId),
+          queryKey: QUERY_KEYS.WORKSPACE_MEETING_INFORMATION(result.workspaceId),
         });
       }
       options?.onSuccess?.();
@@ -112,21 +112,21 @@ export function useCreateMeetingRecord(options?: { onSuccess?: () => void }) {
   });
 }
 
-export function useUpdateMeetingRecord(options?: { onSuccess?: () => void }) {
+export function useUpdateMeetingInformation(options?: { onSuccess?: () => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateMeetingRecordDto }) =>
-      meetingRecordService.update(id, data),
+    mutationFn: ({ id, data }: { id: string; data: UpdateMeetingInformationDto }) =>
+      meetingInformationService.update(id, data),
     onSuccess: (_, variables) => {
       toast.success("Cập nhật cuộc họp thành công!");
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.id),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(variables.id),
       });
       if (variables.data.workspaceId) {
         queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.WORKSPACE_MEETING_RECORDS(
+          queryKey: QUERY_KEYS.WORKSPACE_MEETING_INFORMATION(
             variables.data.workspaceId
           ),
         });
@@ -142,16 +142,16 @@ export function useUpdateMeetingRecord(options?: { onSuccess?: () => void }) {
   });
 }
 
-export function useDeleteMeetingRecord(options?: { onSuccess?: () => void }) {
+export function useDeleteMeetingInformation(options?: { onSuccess?: () => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => meetingRecordService.softDelete(id),
+    mutationFn: (id: string) => meetingInformationService.softDelete(id),
     onSuccess: (_, id) => {
       toast.success("Đã thay đổi trạng thái cuộc họp thành công!");
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(id),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(id),
       });
       options?.onSuccess?.();
     },
@@ -164,7 +164,7 @@ export function useDeleteMeetingRecord(options?: { onSuccess?: () => void }) {
   });
 }
 
-export function useAddMeetingRecordUser(options?: { onSuccess?: () => void }) {
+export function useAddMeetingInformationUser(options?: { onSuccess?: () => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -173,17 +173,17 @@ export function useAddMeetingRecordUser(options?: { onSuccess?: () => void }) {
       data,
     }: {
       meetingInformationId: string;
-      data: AddMeetingRecordUserDto;
-    }) => meetingRecordService.addUser(meetingInformationId, data),
+      data: AddMeetingInformationUserDto;
+    }) => meetingInformationService.addUser(meetingInformationId, data),
     onSuccess: (_, variables) => {
       toast.success("Thêm người dùng vào cuộc họp thành công!");
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(variables.meetingInformationId),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_USERS(variables.meetingInformationId),
       });
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.meetingInformationId),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(variables.meetingInformationId),
       });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       options?.onSuccess?.();
     },
     onError: (error: unknown) => {
@@ -195,7 +195,7 @@ export function useAddMeetingRecordUser(options?: { onSuccess?: () => void }) {
   });
 }
 
-export function useRemoveMeetingRecordUser(options?: {
+export function useRemoveMeetingInformationUser(options?: {
   onSuccess?: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -207,16 +207,16 @@ export function useRemoveMeetingRecordUser(options?: {
     }: {
       meetingInformationId: string;
       userId: string;
-    }) => meetingRecordService.removeUser(meetingInformationId, userId),
+    }) => meetingInformationService.removeUser(meetingInformationId, userId),
     onSuccess: (_, variables) => {
       toast.success("Đã xóa người dùng khỏi cuộc họp!");
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(variables.meetingInformationId),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_USERS(variables.meetingInformationId),
       });
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(variables.meetingInformationId),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(variables.meetingInformationId),
       });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       options?.onSuccess?.();
     },
     onError: (error: unknown) => {

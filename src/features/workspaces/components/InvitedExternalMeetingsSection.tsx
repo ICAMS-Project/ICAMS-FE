@@ -5,9 +5,9 @@ import { jwtDecode } from "jwt-decode";
 import { Calendar, ArrowUpRight, Video, FolderKanban } from "lucide-react";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useAuthStore } from "@/features/auth/store";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
-import { meetingRecordService } from "@/features/meeting-records/services";
-import type { MeetingRecord } from "@/features/meeting-records/types";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
+import { meetingInformationService } from "@/features/meeting-information/services";
+import type { MeetingInformation } from "@/features/meeting-information/types";
 import { useMyWorkspaces } from "@/features/workspaces/hooks";
 import { EmptyState } from "@/shared/components/common/EmptyState";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
@@ -50,12 +50,12 @@ interface InvitedExternalMeetingsSectionProps {
 }
 
 const findUserRoleInMeeting = (
-  meeting: MeetingRecord,
+  meeting: MeetingInformation,
   userId?: string,
   userEmail?: string
 ): string | undefined => {
   const members =
-    meeting.meetingUsers || meeting.meetingRecordUsers || meeting.users || [];
+    meeting.meetingUsers || meeting.users || [];
   const matched = members.find(
     (m) =>
       (userId && String(m.userId) === String(userId)) ||
@@ -108,7 +108,7 @@ export function InvitedExternalMeetingsSection({
     return ids;
   }, [myWorkspaceIds, myWorkspaces, currentUser, storeUser, decodedClaims]);
 
-  const { data: allMeetings = [], isLoading: isLoadingMeetings } = useMeetingRecords();
+  const { data: allMeetings = [], isLoading: isLoadingMeetings } = useMeetingInformation();
 
   // Merge meetingRoles from getMe, login store user, and decoded JWT access_token
   const roleByMeetingId = useMemo(() => {
@@ -135,7 +135,7 @@ export function InvitedExternalMeetingsSection({
   }, [decodedClaims, storeUser, currentUser]);
 
   const allMeetingsById = useMemo(() => {
-    const map = new Map<string, MeetingRecord>();
+    const map = new Map<string, MeetingInformation>();
     if (Array.isArray(allMeetings)) {
       allMeetings.forEach((m) => {
         if (m?.id) map.set(String(m.id), m);
@@ -151,8 +151,8 @@ export function InvitedExternalMeetingsSection({
 
   const missingMeetingQueries = useQueries({
     queries: missingMeetingIds.map((id) => ({
-      queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(id),
-      queryFn: () => meetingRecordService.getById(id),
+      queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(id),
+      queryFn: () => meetingInformationService.getById(id),
       enabled: Boolean(id),
       retry: false,
     })),
@@ -163,7 +163,7 @@ export function InvitedExternalMeetingsSection({
       (currentUser?.id ? String(currentUser.id) : undefined) || decodedClaims?.sub;
     const userEmail = currentUser?.email?.trim().toLowerCase() || decodedClaims?.email?.toLowerCase();
 
-    const detailById = new Map<string, MeetingRecord>(allMeetingsById);
+    const detailById = new Map<string, MeetingInformation>(allMeetingsById);
     missingMeetingQueries.forEach((q) => {
       if (q.data?.id) {
         detailById.set(String(q.data.id), q.data);

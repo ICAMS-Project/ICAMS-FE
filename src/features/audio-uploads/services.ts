@@ -61,14 +61,12 @@ export const audioUploadService = {
       const targetMeetingId = String(params.meetingId).trim().toLowerCase();
       const filtered = rawList.filter((u) => {
         const uRec = u as unknown as Record<string, unknown>;
-        const mObj = (uRec.meeting || uRec.meetingRecord || uRec.meeting_record) as
+        const mObj = uRec.meeting as
           | { id?: string | number }
           | undefined;
         const uMeetingId = String(
           u.meetingId ||
             uRec.meeting_id ||
-            uRec.meetingInformationId ||
-            uRec.meeting_record_id ||
             mObj?.id ||
             ""
         )

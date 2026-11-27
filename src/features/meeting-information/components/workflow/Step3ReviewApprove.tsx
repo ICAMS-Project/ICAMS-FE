@@ -55,9 +55,9 @@ import type { UpdateMeetingMinuteDto } from "@/features/meeting-minutes/types";
 import { MeetingRevisionsCard } from "@/features/request-revisions";
 import { useAuthStore } from "@/features/auth/store";
 import {
-  useMeetingRecordDetail,
-  useMeetingRecordUsers,
-} from "@/features/meeting-records/hooks";
+  useMeetingInformationDetail,
+  useMeetingInformationUsers,
+} from "@/features/meeting-information/hooks";
 import {
   isSecretary,
   isManager,
@@ -269,7 +269,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const { tr } = useTranslation();
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
   const currentUserSystemRole = useAuthStore((s) => s.role);
-  const { data: meetingUsersData } = useMeetingRecordUsers(meetingId || "");
+  const { data: meetingUsersData } = useMeetingInformationUsers(meetingId || "");
 
   const currentUserMeetingMember = React.useMemo(() => {
     if (!currentUserId || !meetingUsersData?.meetingUsers) return null;
@@ -314,7 +314,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     return [];
   }, [meetingUsersData]);
 
-  const { data: meetingDetail } = useMeetingRecordDetail(meetingId || "");
+  const { data: meetingDetail } = useMeetingInformationDetail(meetingId || "");
   const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
   const updateTranscriptMutation = useUpdateTranscript();
   const { data: allSegments, isLoading: isLoadingAllSegments } = useAudioSegments();
@@ -387,7 +387,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       combinedMeetingMinutes.forEach((m) => {
         const mRec = m as unknown as Record<string, unknown>;
         const mAudioObj = m.audioUpload as unknown as Record<string, unknown> | undefined;
-        const mMeetingObj = (m.meeting || mRec.meetingRecord || mAudioObj?.meeting) as
+        const mMeetingObj = (m.meeting || mRec.meetingInformation || mAudioObj?.meeting) as
           | { id?: string | number }
           | undefined;
         const mMeetingId = String(
@@ -533,7 +533,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     return searchParams.get("minuteId") || searchParams.get("minute") || "";
   });
 
-  // Strictly filter minutes belonging to THIS meeting record
+  // Strictly filter minutes belonging to THIS meeting information
   const currentMeetingMinutes = React.useMemo(() => {
     if (combinedMeetingMinutes.length === 0) return [];
     const targetMeetingId = String(meetingId || "").trim().toLowerCase();
@@ -545,7 +545,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       }
       const mRec = m as unknown as Record<string, unknown>;
       const mAudioObj = m.audioUpload as unknown as Record<string, unknown> | undefined;
-      const mMeetingObj = (m.meeting || mRec.meetingRecord || mAudioObj?.meeting) as
+      const mMeetingObj = (m.meeting || mRec.meetingInformation || mAudioObj?.meeting) as
         | { id?: string | number }
         | undefined;
 
@@ -637,7 +637,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const currentMinute = detailMinute || defaultMinute;
   const activeMinuteId = initialMinuteId || (currentMinute?.id ? String(currentMinute.id) : "");
 
-  // Resolve the active audioUploadId for this meeting record
+  // Resolve the active audioUploadId for this meeting information
   const effectiveAudioUploadId = React.useMemo(() => {
     if (audioUploadId && String(audioUploadId).trim()) {
       return String(audioUploadId).trim();
@@ -701,7 +701,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         refetchMyMinutes(),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION }),
       ]);
 
       const isQueued = Boolean((result as Record<string, unknown> | null)?.isBackgroundQueued);
@@ -731,7 +731,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
           refetchMyMinutes(),
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES }),
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_MINUTES_MY }),
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION }),
         ]);
         toast.info(
           tr(

@@ -120,7 +120,7 @@ export default function AdminRequestsPage() {
         if (!query) return true;
 
         const content = formatRequestContent(item.content).toLowerCase();
-        const meetingTitle = (item.meetingRecord?.title || "").toLowerCase();
+        const meetingTitle = (item.meetingInformation?.title || "").toLowerCase();
         const sender = getUserDisplay(item.sender || item.secretary);
         const reviewer = getUserDisplay(item.reviewer || item.manager);
 
@@ -338,9 +338,9 @@ export default function AdminRequestsPage() {
                         <p className="font-semibold text-foreground line-clamp-2">
                           {cleanContent || tr("Yêu cầu xét duyệt", "Approval request")}
                         </p>
-                        {item.meetingRecord?.title && (
+                        {item.meetingInformation?.title && (
                           <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-semibold">
-                            {item.meetingRecord.title}
+                            {item.meetingInformation.title}
                           </span>
                         )}
                       </td>

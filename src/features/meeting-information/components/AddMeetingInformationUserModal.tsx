@@ -25,32 +25,32 @@ import {
 } from "lucide-react";
 import { QUERY_KEYS } from "@/shared/constants";
 import {
-  addMeetingRecordUserSchema,
-  type AddMeetingRecordUserFormData,
+  addMeetingInformationUserSchema,
+  type AddMeetingInformationUserFormData,
 } from "../schema";
 import {
-  useRemoveMeetingRecordUser,
-  useMeetingRecordUsers,
+  useRemoveMeetingInformationUser,
+  useMeetingInformationUsers,
 } from "../hooks";
-import { meetingRecordService } from "../services";
+import { meetingInformationService } from "../services";
 import { useUsers } from "@/features/users/hooks";
 import { useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { useTranslation } from "@/shared/i18n";
 import { getMeetingRoleDisplayName } from "@/shared/utils/role";
 import type { WorkspaceUser } from "@/features/workspaces/types";
-import type { MeetingRecordUser, MeetingRole } from "../types";
+import type { MeetingInformationUser, MeetingRole } from "../types";
 
-interface AddMeetingRecordUserModalProps {
+interface AddMeetingInformationUserModalProps {
   meetingInformationId: string;
   meetingTitle?: string;
   workspaceId?: string;
   workspaceUsers?: WorkspaceUser[];
-  existingUsers?: MeetingRecordUser[];
+  existingUsers?: MeetingInformationUser[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function AddMeetingRecordUserModal({
+export function AddMeetingInformationUserModal({
   meetingInformationId,
   meetingTitle,
   workspaceId,
@@ -58,12 +58,12 @@ export function AddMeetingRecordUserModal({
   existingUsers = [],
   open,
   onOpenChange,
-}: AddMeetingRecordUserModalProps) {
+}: AddMeetingInformationUserModalProps) {
   const { tr } = useTranslation();
   const queryClient = useQueryClient();
-  // Fetch real-time meeting users from GET /meeting-records/{id}/users
+  // Fetch real-time meeting users from GET /meeting-information/{id}/users
   const { data: meetingUsersData, isLoading: isLoadingMeetingUsers } =
-    useMeetingRecordUsers(open && meetingInformationId ? meetingInformationId : undefined);
+    useMeetingInformationUsers(open && meetingInformationId ? meetingInformationId : undefined);
 
   const currentMeetingUsers = useMemo(() => {
     if (meetingUsersData?.meetingUsers && Array.isArray(meetingUsersData.meetingUsers)) {
@@ -111,8 +111,8 @@ export function AddMeetingRecordUserModal({
     clearErrors,
     watch,
     formState: { errors },
-  } = useForm<AddMeetingRecordUserFormData>({
-    resolver: zodResolver(addMeetingRecordUserSchema),
+  } = useForm<AddMeetingInformationUserFormData>({
+    resolver: zodResolver(addMeetingInformationUserSchema),
     defaultValues: {
       userId: "",
       meetingRole: "Participant",
@@ -217,7 +217,7 @@ export function AddMeetingRecordUserModal({
     isLoadingUsers ||
     (isLoadingWorkspace && (!workspaceUsers || workspaceUsers.length === 0));
 
-  const removeMutation = useRemoveMeetingRecordUser();
+  const removeMutation = useRemoveMeetingInformationUser();
 
   const toggleUserSelection = (userId: string) => {
     if (isBatchSubmitting || existingUserIds.has(userId)) return;
@@ -269,14 +269,14 @@ export function AddMeetingRecordUserModal({
 
       if (existingUserIds.has(targetUserId)) {
         try {
-          await meetingRecordService.removeUser(meetingInformationId, targetUserId);
+          await meetingInformationService.removeUser(meetingInformationId, targetUserId);
         } catch {
           // Ignore if already removed
         }
       }
 
       try {
-        await meetingRecordService.addUser(meetingInformationId, {
+        await meetingInformationService.addUser(meetingInformationId, {
           userId: targetUserId,
           meetingRole: selectedRole as MeetingRole,
         });
@@ -291,12 +291,12 @@ export function AddMeetingRecordUserModal({
 
     await Promise.all([
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_USERS(meetingInformationId),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_USERS(meetingInformationId),
       }),
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(meetingInformationId),
+        queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(meetingInformationId),
       }),
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION }),
     ]);
 
     setIsBatchSubmitting(false);

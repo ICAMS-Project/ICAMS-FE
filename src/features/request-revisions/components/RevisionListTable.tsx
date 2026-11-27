@@ -55,7 +55,7 @@ export function RevisionListTable({
       if (!q) return true;
 
       const contentMatch = (rev.content || "").toLowerCase().includes(q);
-      const meetingTitle = (rev.meetingRecord as { title?: string } | undefined)?.title || "";
+      const meetingTitle = (rev.meetingInformation as { title?: string } | undefined)?.title || "";
       const meetingMatch = meetingTitle.toLowerCase().includes(q);
       const mgr = (rev.reviewer || rev.manager) as { fullName?: string; email?: string } | undefined;
       const managerName = mgr?.fullName || mgr?.email || "";
@@ -177,7 +177,7 @@ export function RevisionListTable({
               ) : (
                 paginatedRevisions.map((rev) => {
                   const meetingTitle =
-                    (rev.meetingRecord as { title?: string } | undefined)?.title ||
+                    (rev.meetingInformation as { title?: string } | undefined)?.title ||
                     (rev.meetingInformationId
                       ? `${tr("Cuộc họp ID:", "Meeting ID:")} ${String(rev.meetingInformationId).slice(0, 8)}...`
                       : tr("Cuộc họp", "Meeting"));

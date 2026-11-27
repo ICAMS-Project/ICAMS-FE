@@ -7,23 +7,23 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { useDeleteMeetingRecord } from "../hooks";
+import { useDeleteMeetingInformation } from "../hooks";
 import { useTranslation } from "@/shared/i18n";
-import type { MeetingRecord } from "../types";
+import type { MeetingInformation } from "../types";
 
-interface DeleteMeetingRecordModalProps {
-  meeting: MeetingRecord | null;
+interface DeleteMeetingInformationModalProps {
+  meeting: MeetingInformation | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function DeleteMeetingRecordModal({
+export function DeleteMeetingInformationModal({
   meeting,
   open,
   onOpenChange,
-}: DeleteMeetingRecordModalProps) {
+}: DeleteMeetingInformationModalProps) {
   const { tr } = useTranslation();
-  const deleteMutation = useDeleteMeetingRecord({
+  const deleteMutation = useDeleteMeetingInformation({
     onSuccess: () => {
       onOpenChange(false);
     },

@@ -135,7 +135,7 @@ export const isManager = (role: RoleInput): boolean => {
  * Kiểm tra xem người dùng có quyền upload/khởi chạy xử lý bản ghi cuộc họp hay không
  * Quy tắc: Chỉ vai trò Secretary trong cuộc họp mới có quyền upload audio cuộc họp
  */
-export const canUploadMeetingRecord = (
+export const canUploadMeetingInformation = (
   meetingRole: RoleInput,
   userSystemRole?: RoleInput
 ): boolean => {

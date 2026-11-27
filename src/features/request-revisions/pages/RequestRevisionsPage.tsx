@@ -15,7 +15,7 @@ import {
   CreateRevisionModal,
 } from "../components";
 import { useRequestRevisions } from "../hooks";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { useMyWorkspaces } from "@/features/workspaces/hooks";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useAuthStore } from "@/features/auth/store";
@@ -66,7 +66,7 @@ export default function RequestRevisionsPage() {
     meetingInformationId: meetingFilter,
   });
 
-  const { data: allMeetings = [] } = useMeetingRecords();
+  const { data: allMeetings = [] } = useMeetingInformation();
   const { data: myWorkspaces = [] } = useMyWorkspaces();
 
   const managedWorkspaceIds = useMemo(() => {
@@ -171,7 +171,6 @@ export default function RequestRevisionsPage() {
         );
         const meetingMembers =
           targetMeeting?.meetingUsers ||
-          targetMeeting?.meetingRecordUsers ||
           targetMeeting?.users ||
           [];
         const isHostInMeeting = meetingMembers.some((member) => {
@@ -197,7 +196,7 @@ export default function RequestRevisionsPage() {
         normStatus === "rejected";
       if (isHostAcceptedOrLater) {
         const wsId =
-          rev.meetingRecord?.workspaceId ||
+          rev.meetingInformation?.workspaceId ||
           meetingWorkspaceMap.get(meetingIdStr) ||
           "";
         if (wsId && managedWorkspaceIds.has(String(wsId).trim())) {
@@ -218,7 +217,6 @@ export default function RequestRevisionsPage() {
           );
           const meetingMembers =
             targetMeeting?.meetingUsers ||
-            targetMeeting?.meetingRecordUsers ||
             targetMeeting?.users ||
             [];
           const isHostOrSecretaryInMeeting = meetingMembers.some((member) => {
@@ -414,7 +412,7 @@ export default function RequestRevisionsPage() {
         isWorkspaceManagerForRevision={(rev) => {
           if (isAdmin) return true;
           const wsId =
-            rev.meetingRecord?.workspaceId ||
+            rev.meetingInformation?.workspaceId ||
             meetingWorkspaceMap.get(String(rev.meetingInformationId || "").trim()) ||
             "";
           return Boolean(wsId && managedWorkspaceIds.has(String(wsId).trim()));

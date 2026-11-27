@@ -26,7 +26,7 @@ const meetingDescriptionSchema = z
     "Mô tả cuộc họp không được chỉ chứa khoảng trống"
   );
 
-export const createMeetingRecordSchema = z.object({
+export const createMeetingInformationSchema = z.object({
   title: meetingTitleSchema,
   scheduledStart: z
     .string()
@@ -37,9 +37,9 @@ export const createMeetingRecordSchema = z.object({
     .min(1, "Vui lòng chọn hoặc cung cấp Không gian làm việc (Workspace)"),
 });
 
-export type CreateMeetingRecordFormData = z.infer<typeof createMeetingRecordSchema>;
+export type CreateMeetingInformationFormData = z.infer<typeof createMeetingInformationSchema>;
 
-export const updateMeetingRecordSchema = z.object({
+export const updateMeetingInformationSchema = z.object({
   title: meetingTitleSchema,
   scheduledStart: z
     .string()
@@ -48,11 +48,11 @@ export const updateMeetingRecordSchema = z.object({
   workspaceId: z.string().optional(),
 });
 
-export type UpdateMeetingRecordFormData = z.infer<typeof updateMeetingRecordSchema>;
+export type UpdateMeetingInformationFormData = z.infer<typeof updateMeetingInformationSchema>;
 
-export const addMeetingRecordUserSchema = z.object({
+export const addMeetingInformationUserSchema = z.object({
   userId: z.string().min(1, "Vui lòng chọn người dùng để thêm vào cuộc họp"),
   meetingRole: z.enum(["Manager", "Participant", "Secretary"]),
 });
 
-export type AddMeetingRecordUserFormData = z.infer<typeof addMeetingRecordUserSchema>;
+export type AddMeetingInformationUserFormData = z.infer<typeof addMeetingInformationUserSchema>;

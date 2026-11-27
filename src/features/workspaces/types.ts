@@ -85,13 +85,13 @@ export interface WorkspaceTranscriptSearchItem {
   person: string;
   confidenceScore: number;
   relevanceScore: number;
-  "meeting-record-id": string;
-  "meeting-record-name": string;
+  "meeting-information-id": string;
+  "meeting-information-name": string;
   "workspaces-id": string;
   "workspaces-name": string;
   // Các trường chuẩn hóa camelCase hỗ trợ truy cập thuận tiện ở UI
   meetingInformationId?: string;
-  meetingRecordName?: string;
+  meetingInformationName?: string;
   workspaceId?: string;
   workspaceName?: string;
 }

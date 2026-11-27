@@ -14,12 +14,12 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n";
-import type { MeetingRecord } from "../types";
+import type { MeetingInformation } from "../types";
 import { getMeetingAudioInfo } from "../utils/audio";
 import { MeetingAudioPlayer } from "./MeetingAudioPlayer";
 
 interface QuickAudioPlayerModalProps {
-  meeting: MeetingRecord | null;
+  meeting: MeetingInformation | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

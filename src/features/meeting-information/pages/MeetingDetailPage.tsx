@@ -15,8 +15,8 @@ import {
 } from "../components/workflow/Step1Upload";
 import { Step2AiAnalysis } from "../components/workflow/Step2AiAnalysis";
 import { Step3ReviewApprove } from "../components/workflow/Step3ReviewApprove";
-import { AddMeetingRecordUserModal } from "../components/AddMeetingRecordUserModal";
-import { useMeetingRecordDetail, useMeetingRecordUsers } from "../hooks";
+import { AddMeetingInformationUserModal } from "../components/AddMeetingInformationUserModal";
+import { useMeetingInformationDetail, useMeetingInformationUsers } from "../hooks";
 import { useWorkspaceDetail, useMyWorkspaces } from "@/features/workspaces/hooks";
 import { audioUploadService } from "@/features/audio-uploads/services";
 import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
@@ -159,9 +159,9 @@ export default function MeetingDetailPage() {
 
   // Queries
   const { data: meetingDetail, isLoading: isLoadingMeeting } =
-    useMeetingRecordDetail(currentMeetingId);
+    useMeetingInformationDetail(currentMeetingId);
   const { data: meetingUsersData, isLoading: isLoadingMeetingUsers } =
-    useMeetingRecordUsers(currentMeetingId);
+    useMeetingInformationUsers(currentMeetingId);
   const { data: rawMyWorkspaces, isLoading: isLoadingMyWorkspaces } =
     useMyWorkspaces();
   const { data: voiceSamples } = useVoiceSamples();
@@ -450,7 +450,7 @@ export default function MeetingDetailPage() {
     return combinedMeetingMinutes.some((m) => {
       const mRec = m as unknown as Record<string, unknown>;
       const mAudioObj = m.audioUpload as unknown as Record<string, unknown> | undefined;
-      const mMeetingObj = (m.meeting || mRec.meetingRecord || mAudioObj?.meeting) as
+      const mMeetingObj = (m.meeting || mRec.meetingInformation || mAudioObj?.meeting) as
         | { id?: string | number }
         | undefined;
 
@@ -676,14 +676,14 @@ export default function MeetingDetailPage() {
             queryKey: QUERY_KEYS.AUDIO_UPLOADS,
           });
           queryClient.invalidateQueries({
-            queryKey: QUERY_KEYS.MEETING_RECORD_DETAIL(currentMeetingId),
+            queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(currentMeetingId),
           });
           queryClient.invalidateQueries({
-            queryKey: QUERY_KEYS.MEETING_RECORDS,
+            queryKey: QUERY_KEYS.MEETING_INFORMATION,
           });
           if (targetWorkspaceId) {
             queryClient.invalidateQueries({
-              queryKey: QUERY_KEYS.WORKSPACE_MEETING_RECORDS(targetWorkspaceId),
+              queryKey: QUERY_KEYS.WORKSPACE_MEETING_INFORMATION(targetWorkspaceId),
             });
           }
         },
@@ -721,7 +721,7 @@ export default function MeetingDetailPage() {
     selectedParticipantIds: [],
   });
 
-  // Sync original meeting record details & audio into form during render
+  // Sync original meeting information details & audio into form during render
   const [prevMeetingDetail, setPrevMeetingDetail] = useState(meetingDetail);
   if (meetingDetail && meetingDetail !== prevMeetingDetail) {
     setPrevMeetingDetail(meetingDetail);
@@ -921,7 +921,7 @@ export default function MeetingDetailPage() {
         isMinutesComplete={isStep3Done}
       />
 
-      {/* Loading state for initial meeting record fetch */}
+      {/* Loading state for initial meeting information fetch */}
       {isLoading && (
         <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-6 animate-spin text-primary" />
@@ -1004,7 +1004,7 @@ export default function MeetingDetailPage() {
       )}
 
       {/* Manage Members Modal */}
-      <AddMeetingRecordUserModal
+      <AddMeetingInformationUserModal
         meetingInformationId={currentMeetingId}
         meetingTitle={formData.title}
         workspaceId={targetWorkspaceId}

@@ -15,29 +15,29 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { CalendarPlus, Loader2, Search, UserPlus, Check } from "lucide-react";
 import { QUERY_KEYS } from "@/shared/constants";
 import {
-  createMeetingRecordSchema,
-  type CreateMeetingRecordFormData,
+  createMeetingInformationSchema,
+  type CreateMeetingInformationFormData,
 } from "../schema";
-import { useCreateMeetingRecord } from "../hooks";
-import { meetingRecordService } from "../services";
+import { useCreateMeetingInformation } from "../hooks";
+import { meetingInformationService } from "../services";
 import type { MeetingRole } from "../types";
 import { useUsers } from "@/features/users/hooks";
 import { useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { useTranslation } from "@/shared/i18n";
 
-interface CreateMeetingRecordModalProps {
+interface CreateMeetingInformationModalProps {
   workspaceId: string;
   workspaceName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function CreateMeetingRecordModal({
+export function CreateMeetingInformationModal({
   workspaceId,
   workspaceName,
   open,
   onOpenChange,
-}: CreateMeetingRecordModalProps) {
+}: CreateMeetingInformationModalProps) {
   const { t, tr } = useTranslation();
   const queryClient = useQueryClient();
   const [memberSearch, setMemberSearch] = useState("");
@@ -62,8 +62,8 @@ export function CreateMeetingRecordModal({
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<CreateMeetingRecordFormData>({
-    resolver: zodResolver(createMeetingRecordSchema),
+  } = useForm<CreateMeetingInformationFormData>({
+    resolver: zodResolver(createMeetingInformationSchema),
     defaultValues: {
       title: "",
       scheduledStart: getDefaultDatetime(),
@@ -156,11 +156,11 @@ export function CreateMeetingRecordModal({
     setSelectedRolesByUserId((prev) => ({ ...prev, [userId]: role }));
   };
 
-  const createMutation = useCreateMeetingRecord();
+  const createMutation = useCreateMeetingInformation();
 
   const isSubmittingAll = createMutation.isPending || isAddingMembers;
 
-  const onSubmit = async (data: CreateMeetingRecordFormData) => {
+  const onSubmit = async (data: CreateMeetingInformationFormData) => {
     const isoDate = new Date(data.scheduledStart).toISOString();
     const targetWorkspaceId = workspaceId || data.workspaceId;
 
@@ -175,7 +175,7 @@ export function CreateMeetingRecordModal({
         setIsAddingMembers(true);
         const results = await Promise.allSettled(
           selectedEntries.map(([userId, meetingRole]) =>
-            meetingRecordService.addUser(createdMeeting.id, {
+            meetingInformationService.addUser(createdMeeting.id, {
               userId,
               meetingRole,
             })
@@ -198,12 +198,12 @@ export function CreateMeetingRecordModal({
           );
         }
         queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.MEETING_RECORD_USERS(createdMeeting.id),
+          queryKey: QUERY_KEYS.MEETING_INFORMATION_USERS(createdMeeting.id),
         });
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
         if (targetWorkspaceId) {
           queryClient.invalidateQueries({
-            queryKey: QUERY_KEYS.WORKSPACE_MEETING_RECORDS(targetWorkspaceId),
+            queryKey: QUERY_KEYS.WORKSPACE_MEETING_INFORMATION(targetWorkspaceId),
           });
         }
       }
@@ -213,7 +213,7 @@ export function CreateMeetingRecordModal({
       setSelectedRolesByUserId({});
       onOpenChange(false);
     } catch {
-      // Lỗi tạo cuộc họp đã được xử lý toast trong useCreateMeetingRecord
+      // Lỗi tạo cuộc họp đã được xử lý toast trong useCreateMeetingInformation
     } finally {
       setIsAddingMembers(false);
     }

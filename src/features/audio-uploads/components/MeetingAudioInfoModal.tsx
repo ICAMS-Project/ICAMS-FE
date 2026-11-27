@@ -17,10 +17,10 @@ import {
 import { Badge } from "@/shared/components/ui/badge";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import {
-  useMeetingRecords,
-  useMeetingRecordDetail,
-} from "@/features/meeting-records/hooks/useMeetingRecords";
-import type { MeetingRecord, MeetingRecordUser } from "@/features/meeting-records/types";
+  useMeetingInformation,
+  useMeetingInformationDetail,
+} from "@/features/meeting-information/hooks/useMeetingInformation";
+import type { MeetingInformation, MeetingInformationUser } from "@/features/meeting-information/types";
 import { useWorkspaces, useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { useTranslation } from "@/shared/i18n";
 import type { AudioUpload } from "../types";
@@ -64,12 +64,12 @@ const formatFileSize = (sizeStr?: string | number | null): string => {
 };
 
 const getHostFromMeeting = (
-  meeting?: MeetingRecord | null,
+  meeting?: MeetingInformation | null,
   fallbackText = "N/A"
 ): string => {
   if (!meeting) return fallbackText;
-  const members: MeetingRecordUser[] =
-    meeting.meetingUsers || meeting.meetingRecordUsers || meeting.users || [];
+  const members: MeetingInformationUser[] =
+    meeting.meetingUsers || meeting.users || [];
 
   const hostMember = members.find((m) => {
     const role = (m.meetingRole || "").trim().toLowerCase();
@@ -88,7 +88,7 @@ const getHostFromMeeting = (
 export function MeetingAudioInfoModal({ upload, onClose }: MeetingAudioInfoModalProps) {
   const { tr, language } = useTranslation();
 
-  const { data: allMeetings = [], isLoading: isLoadingMeetings } = useMeetingRecords();
+  const { data: allMeetings = [], isLoading: isLoadingMeetings } = useMeetingInformation();
   const { data: allWorkspaces = [], isLoading: isLoadingWorkspaces } = useWorkspaces();
 
   // Tìm meeting chứa audio upload này (theo meetingId hoặc danh sách audioUploads của meeting)
@@ -105,7 +105,7 @@ export function MeetingAudioInfoModal({ upload, onClose }: MeetingAudioInfoModal
 
   const resolvedMeetingId = upload?.meetingId || matchedMeetingFromList?.id || "";
   const { data: meetingDetail, isLoading: isLoadingMeetingDetail } =
-    useMeetingRecordDetail(resolvedMeetingId);
+    useMeetingInformationDetail(resolvedMeetingId);
 
   const meeting = meetingDetail || matchedMeetingFromList;
   const resolvedWorkspaceId =

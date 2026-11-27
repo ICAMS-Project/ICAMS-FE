@@ -11,7 +11,7 @@ export type NotificationType =
   | "request_revision_updated"; // Yêu cầu chỉnh sửa biên bản được cập nhật (gửi cho Secretary)
 
 // 2. Object tham chiếu cuộc họp & người dùng
-export interface MeetingRecordRef {
+export interface MeetingInformationRef {
   id: string;
   title?: string;
   meetingDate?: string;
@@ -36,7 +36,7 @@ export interface AppNotification {
   isRead: boolean;                         // Trạng thái đã đọc hay chưa
   createdAt: string;                       // ISO 8601 Timestamp
   meetingInformationId?: string | null;         // ID cuộc họp (nếu có)
-  meetingRecord?: MeetingRecordRef | null; // Tham chiếu cuộc họp (nếu có)
+  meetingInformation?: MeetingInformationRef | null; // Tham chiếu cuộc họp (nếu có)
   user?: UserRef;                          // Người nhận
 }
 

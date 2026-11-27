@@ -78,7 +78,7 @@ export const meetingMinuteService = {
       payload["audioUploadId"] = String(audioUploadId).trim();
     }
     if (meetingInformationId) {
-      payload["meeting-record-id"] = String(meetingInformationId).trim();
+      payload["meeting-information-id"] = String(meetingInformationId).trim();
       payload["meetingInformationId"] = String(meetingInformationId).trim();
     }
 
@@ -138,7 +138,7 @@ export const meetingMinuteService = {
         payload["audioUploadId"] = String(audioUploadId).trim();
       }
       if (meetingInformationId) {
-        payload["meeting-record-id"] = String(meetingInformationId).trim();
+        payload["meeting-information-id"] = String(meetingInformationId).trim();
         payload["meetingInformationId"] = String(meetingInformationId).trim();
       }
 

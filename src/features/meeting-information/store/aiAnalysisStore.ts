@@ -123,7 +123,7 @@ export const useAiAnalysisStore = create<AiAnalysisStore>((set, get) => ({
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_UPLOADS }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS }),
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_RECORDS }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION }),
       ]).catch(() => {});
     } catch (err: unknown) {
       const errorObj = err as { name?: string; message?: string } | undefined;

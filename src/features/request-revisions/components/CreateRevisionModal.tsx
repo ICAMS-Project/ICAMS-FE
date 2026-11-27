@@ -23,10 +23,10 @@ import { Button } from "@/shared/components/ui/button";
 import { useAuthStore } from "@/features/auth/store";
 import { useCreateRequestRevision } from "../hooks";
 import {
-  useMeetingRecords,
-  useMeetingRecordUsers,
-  useMeetingRecordEmails,
-} from "@/features/meeting-records/hooks";
+  useMeetingInformation,
+  useMeetingInformationUsers,
+  useMeetingInformationEmails,
+} from "@/features/meeting-information/hooks";
 import { isSecretary, isManager } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision } from "../types";
@@ -73,16 +73,16 @@ export function CreateRevisionModal({
 
   // Queries if meeting not pre-selected
   const { data: allMeetings = [], isLoading: isLoadingMeetings } =
-    useMeetingRecords();
+    useMeetingInformation();
 
   const activeMeetingId = initialMeetingId || selectedMeetingId;
 
   // Query members of active meeting to extract managers (Chủ trì / Quản lý)
-  const { data: meetingUsersData } = useMeetingRecordUsers(
+  const { data: meetingUsersData } = useMeetingInformationUsers(
     activeMeetingId || undefined
   );
   const { data: meetingEmails = [], isLoading: isLoadingEmails } =
-    useMeetingRecordEmails(activeMeetingId || undefined);
+    useMeetingInformationEmails(activeMeetingId || undefined);
 
   const emailNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -355,7 +355,7 @@ export function CreateRevisionModal({
             )}
           </div>
 
-          {/* Participant Emails Selection (from GET /meeting-records/emails) */}
+          {/* Participant Emails Selection (from GET /meeting-information/emails) */}
           {activeMeetingId && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">

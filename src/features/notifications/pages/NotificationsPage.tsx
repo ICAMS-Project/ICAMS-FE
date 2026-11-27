@@ -92,7 +92,7 @@ export default function NotificationsPage() {
       return (
         (n.title || "").toLowerCase().includes(q) ||
         (n.message || "").toLowerCase().includes(q) ||
-        (n.meetingRecord?.title || "").toLowerCase().includes(q)
+        (n.meetingInformation?.title || "").toLowerCase().includes(q)
       );
     });
   }, [notifications, typeFilter, searchQuery]);

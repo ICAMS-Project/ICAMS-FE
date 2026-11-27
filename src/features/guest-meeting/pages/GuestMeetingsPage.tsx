@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { useTranslation } from "@/shared/i18n";
 import {
   GuestMeetingTable,
@@ -35,7 +35,7 @@ export default function GuestMeetingsPage() {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [deletingGuest, setDeletingGuest] = useState<GuestMeeting | null>(null);
 
-  const { data: meetings = [] } = useMeetingRecords();
+  const { data: meetings = [] } = useMeetingInformation();
   const { data: guestResponse, isLoading, refetch, isFetching } =
     useGuestMeetings(filters);
   const deleteMutation = useDeleteGuestMeeting({

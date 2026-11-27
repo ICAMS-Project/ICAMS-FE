@@ -1,38 +1,38 @@
 import apiClient from "@/lib/axios";
 import { API_ENDPOINTS } from "@/shared/constants";
 import type {
-  MeetingRecord,
-  MeetingRecordWithUsers,
-  MeetingRecordListResponse,
-  CreateMeetingRecordDto,
-  UpdateMeetingRecordDto,
-  AddMeetingRecordUserDto,
+  MeetingInformation,
+  MeetingInformationWithUsers,
+  MeetingInformationListResponse,
+  CreateMeetingInformationDto,
+  UpdateMeetingInformationDto,
+  AddMeetingInformationUserDto,
 } from "./types";
 
-export const meetingRecordService = {
-  // GET /meeting-records - Lấy danh sách tất cả biên bản cuộc họp (System Admin, Customer)
-  async getAll(workspaceId?: string): Promise<MeetingRecordListResponse> {
-    const response = await apiClient.get<MeetingRecordListResponse>(
+export const meetingInformationService = {
+  // GET /meeting-information - Lấy danh sách tất cả biên bản cuộc họp (System Admin, Customer)
+  async getAll(workspaceId?: string): Promise<MeetingInformationListResponse> {
+    const response = await apiClient.get<MeetingInformationListResponse>(
       API_ENDPOINTS.MEETING_INFORMATION.BASE,
       { params: workspaceId ? { workspaceId } : undefined }
     );
-    return response as unknown as MeetingRecordListResponse;
+    return response as unknown as MeetingInformationListResponse;
   },
 
-  // GET /meeting-records/{id} - Lấy chi tiết biên bản cuộc họp theo ID (System Admin, Mana, Manager, Participant, Secretary)
-  async getById(id: string): Promise<MeetingRecord> {
-    const response = await apiClient.get<MeetingRecord>(
+  // GET /meeting-information/{id} - Lấy chi tiết biên bản cuộc họp theo ID (System Admin, Mana, Manager, Participant, Secretary)
+  async getById(id: string): Promise<MeetingInformation> {
+    const response = await apiClient.get<MeetingInformation>(
       API_ENDPOINTS.MEETING_INFORMATION.BY_ID(id)
     );
-    return response as unknown as MeetingRecord;
+    return response as unknown as MeetingInformation;
   },
 
-  // GET /meeting-records/{id}/users - Lấy thông tin cuộc họp kèm toàn bộ thành viên (System Admin, Mana, Manager, Participant, Secretary)
-  async getMeetingUsers(id: string): Promise<MeetingRecordWithUsers> {
-    const response = await apiClient.get<MeetingRecordWithUsers>(
+  // GET /meeting-information/{id}/users - Lấy thông tin cuộc họp kèm toàn bộ thành viên (System Admin, Mana, Manager, Participant, Secretary)
+  async getMeetingUsers(id: string): Promise<MeetingInformationWithUsers> {
+    const response = await apiClient.get<MeetingInformationWithUsers>(
       API_ENDPOINTS.MEETING_INFORMATION.USERS(id)
     );
-    return response as unknown as MeetingRecordWithUsers;
+    return response as unknown as MeetingInformationWithUsers;
   },
 
   // GET /meeting-information/emails?meetingInformationId=... - Lấy toàn bộ danh sách email của những người có trong cuộc họp
@@ -44,20 +44,19 @@ export const meetingRecordService = {
     return Array.isArray(response) ? (response as string[]) : [];
   },
 
-  // POST /meeting-records - Tạo mới một biên bản cuộc họp (Chỉ System Admin hoặc Mana của Workspace)
-  async create(data: CreateMeetingRecordDto): Promise<MeetingRecord> {
-    const response = await apiClient.post<MeetingRecord>(
+  // POST /meeting-information - Tạo mới một biên bản cuộc họp (Chỉ System Admin hoặc Mana của Workspace)
+  async create(data: CreateMeetingInformationDto): Promise<MeetingInformation> {
+    const response = await apiClient.post<MeetingInformation>(
       API_ENDPOINTS.MEETING_INFORMATION.BASE,
       data
     );
-    const created = response as unknown as MeetingRecord;
+    const created = response as unknown as MeetingInformation;
     if (created?.id) {
       try {
         const withUsers = await this.getMeetingUsers(created.id);
         const autoAssignedUsers =
           withUsers?.meetingUsers ||
           created.meetingUsers ||
-          created.meetingRecordUsers ||
           created.users ||
           [];
         if (autoAssignedUsers.length > 0) {
@@ -74,21 +73,20 @@ export const meetingRecordService = {
     return {
       ...created,
       meetingUsers: [],
-      meetingRecordUsers: [],
       users: [],
     };
   },
 
-  // PATCH /meeting-records/{id} - Cập nhật biên bản cuộc họp theo ID (System Admin, Mana, Manager)
-  async update(id: string, data: UpdateMeetingRecordDto): Promise<MeetingRecord> {
-    const response = await apiClient.patch<MeetingRecord>(
+  // PATCH /meeting-information/{id} - Cập nhật biên bản cuộc họp theo ID (System Admin, Mana, Manager)
+  async update(id: string, data: UpdateMeetingInformationDto): Promise<MeetingInformation> {
+    const response = await apiClient.patch<MeetingInformation>(
       API_ENDPOINTS.MEETING_INFORMATION.UPDATE(id),
       data
     );
-    return response as unknown as MeetingRecord;
+    return response as unknown as MeetingInformation;
   },
 
-  // DELETE /meeting-records/{id} - Soft delete: active <-> inactive (System Admin, Mana, Manager)
+  // DELETE /meeting-information/{id} - Soft delete: active <-> inactive (System Admin, Mana, Manager)
   async softDelete(id: string): Promise<unknown> {
     const response = await apiClient.delete(
       API_ENDPOINTS.MEETING_INFORMATION.DELETE(id)
@@ -96,10 +94,10 @@ export const meetingRecordService = {
     return response;
   },
 
-  // POST /meeting-records/{id}/users - Thêm người dùng vào cuộc họp với role Manager, Participant hoặc Secretary
+  // POST /meeting-information/{id}/users - Thêm người dùng vào cuộc họp với role Manager, Participant hoặc Secretary
   async addUser(
     meetingInformationId: string,
-    data: AddMeetingRecordUserDto
+    data: AddMeetingInformationUserDto
   ): Promise<unknown> {
     const response = await apiClient.post(
       API_ENDPOINTS.MEETING_INFORMATION.ASSIGN_USER(meetingInformationId),
@@ -108,7 +106,7 @@ export const meetingRecordService = {
     return response;
   },
 
-  // DELETE /meeting-records/{id}/users/{userId} - Xóa người dùng khỏi cuộc họp
+  // DELETE /meeting-information/{id}/users/{userId} - Xóa người dùng khỏi cuộc họp
   async removeUser(
     meetingInformationId: string,
     userId: string

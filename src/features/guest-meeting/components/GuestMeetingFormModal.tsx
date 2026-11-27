@@ -19,7 +19,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import { useMeetingRecords } from "@/features/meeting-records/hooks";
+import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { useTranslation } from "@/shared/i18n";
 import {
   createGuestMeetingSchema,
@@ -50,7 +50,7 @@ export function GuestMeetingFormModal({
 }: GuestMeetingFormModalProps) {
   const { tr } = useTranslation();
   const isEditMode = Boolean(guest?.id);
-  const { data: meetings = [] } = useMeetingRecords();
+  const { data: meetings = [] } = useMeetingInformation();
   const uploadState = useGuestMeetingStore((s) => s.uploadState);
   const resetProcessing = useGuestMeetingStore((s) => s.resetProcessing);
 
@@ -205,10 +205,10 @@ export function GuestMeetingFormModal({
             </div>
           )}
 
-          {/* Meeting Record Select */}
+          {/* Meeting Information Select */}
           <div className="space-y-1.5">
             <label className="font-semibold text-foreground block">
-              {tr("Cuộc họp áp dụng", "Meeting Record")}{" "}
+              {tr("Cuộc họp áp dụng", "Meeting Information")}{" "}
               <span className="text-destructive">*</span>
             </label>
             <select

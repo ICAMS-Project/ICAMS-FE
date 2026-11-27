@@ -26,7 +26,7 @@ export function NotificationItem({
   const meta = getNotificationMeta(notification.type);
   const Icon = meta.icon;
   const timeLabel = formatNotificationTime(notification.createdAt, isEnglish);
-  const meetingTitle = notification.meetingRecord?.title;
+  const meetingTitle = notification.meetingInformation?.title;
 
   return (
     <div
