@@ -87,14 +87,12 @@ export default function ManageUserList() {
   const filteredUsers = users.filter((u) => {
     const fullName = (u.fullName || "").toLowerCase();
     const email = (u.email || "").toLowerCase();
-    const phone = (u.phoneNumber || u.phone || "").toLowerCase();
     const query = searchTerm.trim().toLowerCase();
 
     const matchSearch =
       !query ||
       fullName.includes(query) ||
-      email.includes(query) ||
-      phone.includes(query);
+      email.includes(query);
 
     const isAdmin = isSystemAdmin(u.role);
     const matchRole =
@@ -239,7 +237,7 @@ export default function ManageUserList() {
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder={tr("Tìm theo họ tên, email, số điện thoại...", "Search by name, email, phone...")}
+            placeholder={tr("Tìm theo họ tên, email...", "Search by name, email...")}
             className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-4 text-xs outline-none focus:border-primary focus:bg-background focus:ring-1 focus:ring-ring"
           />
         </div>
@@ -346,7 +344,6 @@ export default function ManageUserList() {
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground font-semibold">
                   <th className="p-4">{tr("Người dùng", "User")}</th>
-                  <th className="p-4">{tr("Số điện thoại", "Phone")}</th>
                   <th className="p-4">{tr("Vai trò (Role)", "Role")}</th>
                   <th className="p-4">{tr("Trạng thái", "Status")}</th>
                   <th className="p-4">{tr("Ngày tham gia", "Joined Date")}</th>
@@ -362,7 +359,6 @@ export default function ManageUserList() {
                   const roleDisplayName = getRoleDisplayName(u.role);
                   const statusInfo = getUserStatus(u.isActive);
                   const isLocked = statusInfo.isLocked;
-                  const phoneDisplay = u.phoneNumber || u.phone || "-";
 
                   return (
                     <tr
@@ -395,11 +391,6 @@ export default function ManageUserList() {
                             </span>
                           </div>
                         </div>
-                      </td>
-
-                      {/* Số điện thoại */}
-                      <td className="p-4 text-muted-foreground font-mono">
-                        {phoneDisplay}
                       </td>
 
                       {/* Vai trò */}

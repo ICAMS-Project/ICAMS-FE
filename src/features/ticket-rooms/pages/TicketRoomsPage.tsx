@@ -75,6 +75,7 @@ export default function TicketRoomsPage() {
           selectedRoomId={selectedRoom?.id}
           onSelectRoom={handleSelectRoom}
           onCreateClick={() => setIsCreateModalOpen(true)}
+          canCreate={!isAdmin}
           isLoading={isLoading}
           statusFilter={statusFilter}
           onStatusFilterChange={(st) => setStatusFilter(st)}
@@ -135,23 +136,27 @@ export default function TicketRoomsPage() {
                     "Select a support room or click 'New' to start a conversation with technical support."
                   )}
             </p>
-            <Button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="mt-6 gap-2 text-xs font-semibold"
-            >
-              <MessageSquareText className="size-4" />
-              {tr("Mở phòng hỗ trợ mới", "Open New Support Room")}
-            </Button>
+            {!isAdmin && (
+              <Button
+                onClick={() => setIsCreateModalOpen(true)}
+                className="mt-6 gap-2 text-xs font-semibold"
+              >
+                <MessageSquareText className="size-4" />
+                {tr("Mở phòng hỗ trợ mới", "Open New Support Room")}
+              </Button>
+            )}
           </div>
         )}
       </div>
 
       {/* Modal tạo ticket mới */}
-      <CreateTicketModal
-        open={isCreateModalOpen}
-        onOpenChange={setIsCreateModalOpen}
-        onSuccess={handleCreatedRoom}
-      />
+      {!isAdmin && (
+        <CreateTicketModal
+          open={isCreateModalOpen}
+          onOpenChange={setIsCreateModalOpen}
+          onSuccess={handleCreatedRoom}
+        />
+      )}
     </div>
   );
 }

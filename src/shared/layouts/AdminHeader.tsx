@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
+import { useSystemHealth } from "@/features/health";
 import { ChangePasswordModal } from "@/features/auth/components/ChangePasswordModal";
 import { NotificationBellDropdown } from "@/features/notifications";
 import { Button } from "@/shared/components/ui/button";
@@ -38,6 +39,46 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = meUser || storeUser;
+  const { dbQuery, rabbitMqQuery, rustFsQuery, aiQuery } = useSystemHealth({
+    refetchInterval: 30000,
+  });
+
+  const isServiceDown = (q: {
+    data?: { alive?: boolean; status?: string };
+    isLoading: boolean;
+    isError: boolean;
+  }) => !q.isLoading && (q.isError || !q.data?.alive || q.data?.status !== "ok");
+
+  const isBackendUnreachable =
+    !dbQuery.isLoading &&
+    !rabbitMqQuery.isLoading &&
+    !rustFsQuery.isLoading &&
+    !aiQuery.isLoading &&
+    dbQuery.isError &&
+    rabbitMqQuery.isError &&
+    rustFsQuery.isError &&
+    aiQuery.isError;
+
+  const hasAiWorkerIssue =
+    !aiQuery.isLoading &&
+    (isServiceDown(aiQuery) ||
+      (aiQuery.data?.workers ?? []).some(
+        (w) => !w.alive || !w.http_alive || w.status !== "online"
+      ));
+
+  const hasSystemIssue =
+    isBackendUnreachable ||
+    isServiceDown(dbQuery) ||
+    isServiceDown(rabbitMqQuery) ||
+    isServiceDown(rustFsQuery) ||
+    hasAiWorkerIssue;
+
+  const isCheckingHealth =
+    !hasSystemIssue &&
+    (dbQuery.isLoading ||
+      rabbitMqQuery.isLoading ||
+      rustFsQuery.isLoading ||
+      aiQuery.isLoading);
 
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -125,9 +166,33 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
           {/* Right: Actions & User Menu */}
           <div className="ml-auto flex items-center gap-2 sm:gap-3 shrink-0">
             {/* System Status Pill */}
-            <div className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{t("common.systemNormal")}</span>
+            <div
+              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                isBackendUnreachable || hasSystemIssue
+                  ? "border-destructive/30 bg-destructive/10 text-destructive"
+                  : isCheckingHealth
+                  ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  : "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
+              <span
+                className={`size-2 rounded-full animate-pulse ${
+                  isBackendUnreachable || hasSystemIssue
+                    ? "bg-destructive"
+                    : isCheckingHealth
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
+                }`}
+              />
+              <span>
+                {isBackendUnreachable
+                  ? tr("Mất kết nối máy chủ BE", "Backend Unreachable")
+                  : hasSystemIssue
+                  ? tr("Hệ thống có vấn đề", "System Issues")
+                  : isCheckingHealth
+                  ? tr("Đang kiểm tra hệ thống...", "Checking system...")
+                  : t("common.systemNormal")}
+              </span>
             </div>
 
             <div className="hidden md:block h-5 w-px bg-border/80 mx-0.5" />

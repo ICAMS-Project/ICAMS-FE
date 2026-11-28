@@ -34,11 +34,13 @@ export default function ManageVoiceSampleList() {
   const [selectedSampleId, setSelectedSampleId] = useState<string | number | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [usageFilter, setUsageFilter] = useState<"ALL" | "IN_USE" | "NOT_IN_USE">("ALL");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const hasActiveFilter = Boolean(searchTerm.trim()) || statusFilter !== "ALL";
+  const hasActiveFilter =
+    Boolean(searchTerm.trim()) || statusFilter !== "ALL" || usageFilter !== "ALL";
 
   // Lấy Profile từ cả hai nguồn: GET /profiles/my-profile (chứa voiceProfiles của Customer) và GET /profiles
   const {
@@ -187,6 +189,17 @@ export default function ManageVoiceSampleList() {
       );
     }
 
+    // Usage filter (In use / Not in use)
+    if (usageFilter === "IN_USE") {
+      result = result.filter(
+        (s) => Boolean(s.isDefault) && s.sampleStatus?.toLowerCase() !== "deleted"
+      );
+    } else if (usageFilter === "NOT_IN_USE") {
+      result = result.filter(
+        (s) => !s.isDefault || s.sampleStatus?.toLowerCase() === "deleted"
+      );
+    }
+
     // Search term filter (user or file name only, no email)
     if (searchTerm.trim()) {
       const term = searchTerm.trim().toLowerCase();
@@ -205,7 +218,7 @@ export default function ManageVoiceSampleList() {
     });
 
     return result;
-  }, [samples, isCustomerUser, currentUser, myProfiles, statusFilter, searchTerm, sortOrder]);
+  }, [samples, isCustomerUser, currentUser, myProfiles, statusFilter, usageFilter, searchTerm, sortOrder]);
 
   const rawMeta = isAdmin && !hasActiveFilter ? allSamples?.meta : undefined;
   const totalItems = rawMeta?.total ?? filteredSamples.length;
@@ -320,6 +333,21 @@ export default function ManageVoiceSampleList() {
             )}
           </select>
 
+          {(isAdmin || isSystemAdminUser) && (
+            <select
+              value={usageFilter}
+              onChange={(e) => {
+                setUsageFilter(e.target.value as "ALL" | "IN_USE" | "NOT_IN_USE");
+                setCurrentPage(1);
+              }}
+              className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
+            >
+              <option value="ALL">{tr("Tất cả trạng thái sử dụng", "All usage statuses")}</option>
+              <option value="IN_USE">{tr("Đang sử dụng", "In use")}</option>
+              <option value="NOT_IN_USE">{tr("Không sử dụng", "Not in use")}</option>
+            </select>
+          )}
+
           <select
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
@@ -329,13 +357,14 @@ export default function ManageVoiceSampleList() {
             <option value="oldest">{t("common.oldest")}</option>
           </select>
 
-          {(searchTerm || statusFilter !== "ALL" || sortOrder !== "newest") && (
+          {(searchTerm || statusFilter !== "ALL" || usageFilter !== "ALL" || sortOrder !== "newest") && (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => {
                 setSearchTerm("");
                 setStatusFilter("ALL");
+                setUsageFilter("ALL");
                 setSortOrder("newest");
                 setCurrentPage(1);
               }}
@@ -369,7 +398,7 @@ export default function ManageVoiceSampleList() {
         </div>
       ) : filteredSamples.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card p-12 text-center shadow-sm">
-          {searchTerm.trim() || statusFilter !== "ALL" ? (
+          {searchTerm.trim() || statusFilter !== "ALL" || usageFilter !== "ALL" ? (
             <p className="text-sm text-muted-foreground">{t("common.noResultsFound")}</p>
           ) : (
             <div className="mx-auto max-w-md space-y-3">
@@ -398,6 +427,7 @@ export default function ManageVoiceSampleList() {
             <VoiceSampleTable
               samples={paginatedSamples}
               onRowClick={(id) => setSelectedSampleId(id)}
+              isAdminView={isAdmin || isSystemAdminUser}
             />
           </div>
 

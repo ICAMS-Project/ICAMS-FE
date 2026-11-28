@@ -13,6 +13,7 @@ interface TicketRoomListProps {
   selectedRoomId?: string;
   onSelectRoom: (room: TicketRoom) => void;
   onCreateClick: () => void;
+  canCreate?: boolean;
   isLoading?: boolean;
   statusFilter?: string;
   onStatusFilterChange?: (status?: string) => void;
@@ -30,6 +31,7 @@ export function TicketRoomList({
   selectedRoomId,
   onSelectRoom,
   onCreateClick,
+  canCreate = true,
   isLoading = false,
   statusFilter,
   onStatusFilterChange,
@@ -65,14 +67,16 @@ export function TicketRoomList({
               </p>
             </div>
           </div>
-          <Button
-            size="sm"
-            onClick={onCreateClick}
-            className="h-8 gap-1.5 text-xs font-semibold"
-          >
-            <Plus className="size-3.5" />
-            {tr("Tạo mới", "New")}
-          </Button>
+          {canCreate && (
+            <Button
+              size="sm"
+              onClick={onCreateClick}
+              className="h-8 gap-1.5 text-xs font-semibold"
+            >
+              <Plus className="size-3.5" />
+              {tr("Tạo mới", "New")}
+            </Button>
+          )}
         </div>
 
         {/* Search */}

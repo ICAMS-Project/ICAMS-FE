@@ -116,6 +116,7 @@ export const isManager = (role: RoleInput): boolean => {
 
   const normalized = raw.toLowerCase().replace(/[\s_-]+/g, "");
   return (
+    normalized === "mana" ||
     normalized === "manager" ||
     normalized === "host" ||
     normalized === "chutri" ||

@@ -254,12 +254,36 @@ export default function AdminDashboardPage() {
     };
   });
 
+  const isBackendUnreachable =
+    !dbQuery.isLoading &&
+    !rabbitMqQuery.isLoading &&
+    !rustFsQuery.isLoading &&
+    !aiQuery.isLoading &&
+    dbQuery.isError &&
+    rabbitMqQuery.isError &&
+    rustFsQuery.isError &&
+    aiQuery.isError;
+
+  const isBackendChecking =
+    dbQuery.isLoading &&
+    rabbitMqQuery.isLoading &&
+    rustFsQuery.isLoading &&
+    aiQuery.isLoading;
+
   // System Services Health (PostgreSQL, RabbitMQ, RustFS, AI Workers from live /health/* APIs)
   const systemServices = [
     {
       name: "API Gateway (FastAPI / Core)",
-      healthState: "operational" as const,
-      detail: tr("Kết nối API đồng bộ trực tiếp", "Live API synchronized"),
+      healthState: isBackendUnreachable
+        ? ("down" as const)
+        : isBackendChecking
+        ? ("checking" as const)
+        : ("operational" as const),
+      detail: isBackendUnreachable
+        ? tr("Không thể kết nối tới server BE", "Unable to connect to BE server")
+        : isBackendChecking
+        ? tr("Đang kiểm tra kết nối BE...", "Checking BE connection...")
+        : tr("Kết nối API đồng bộ trực tiếp", "Live API synchronized"),
       icon: Server,
     },
     {
@@ -381,9 +405,21 @@ export default function AdminDashboardPage() {
               {tr("Giám sát Hạ tầng & Dịch vụ Cơ sở Dữ liệu", "Infrastructure & Database Health")}
             </h2>
           </div>
-          <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-            {tr("Đồng bộ trực tiếp", "Live synced")}
+          <span
+            className={`text-xs flex items-center gap-1.5 ${
+              isBackendUnreachable
+                ? "text-destructive font-semibold"
+                : "text-muted-foreground"
+            }`}
+          >
+            <span
+              className={`size-2 rounded-full animate-pulse ${
+                isBackendUnreachable ? "bg-destructive" : "bg-emerald-500"
+              }`}
+            />
+            {isBackendUnreachable
+              ? tr("Mất kết nối máy chủ BE", "Backend disconnected")
+              : tr("Đồng bộ trực tiếp", "Live synced")}
           </span>
         </div>
 
@@ -393,7 +429,11 @@ export default function AdminDashboardPage() {
             return (
               <div
                 key={svc.name}
-                className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-muted/20 hover:bg-muted/40 transition-colors"
+                className={`flex items-center justify-between p-3.5 rounded-xl border transition-colors ${
+                  svc.healthState === "down"
+                    ? "border-destructive/40 bg-destructive/5 hover:bg-destructive/10"
+                    : "border-border bg-muted/20 hover:bg-muted/40"
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-2 rounded-lg bg-card border border-border shrink-0">

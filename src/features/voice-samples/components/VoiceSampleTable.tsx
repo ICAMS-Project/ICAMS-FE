@@ -16,11 +16,13 @@ import { useSetDefaultVoiceSample } from "../hooks/useVoiceSamples";
 interface VoiceSampleTableProps {
   samples: VoiceSample[];
   onRowClick?: (id: string | number) => void;
+  isAdminView?: boolean;
 }
 
 export function VoiceSampleTable({
   samples,
   onRowClick,
+  isAdminView = false,
 }: VoiceSampleTableProps) {
   const { t, tr } = useTranslation();
   const setDefaultMutation = useSetDefaultVoiceSample();
@@ -40,6 +42,11 @@ export function VoiceSampleTable({
             <TableHead className="text-xs font-bold text-muted-foreground">{t("common.fileName")}</TableHead>
             <TableHead className="text-xs font-bold text-muted-foreground">{t("common.duration")}</TableHead>
             <TableHead className="text-xs font-bold text-muted-foreground">{t("common.status")}</TableHead>
+            {isAdminView && (
+              <TableHead className="text-xs font-bold text-muted-foreground">
+                {tr("Trạng thái sử dụng", "Usage")}
+              </TableHead>
+            )}
             <TableHead className="text-right text-xs font-bold text-muted-foreground">{t("common.actions")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -122,29 +129,48 @@ export function VoiceSampleTable({
                     </Badge>
                   </div>
                 </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    {/* Nút Chọn 1 profile duy nhất để sử dụng (isDefault: true) qua API ở Ảnh 4 */}
+                {isAdminView && (
+                  <TableCell>
                     {isDefault && !isDeleted ? (
-                      <span className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
-                        <Check className="size-3.5 text-primary" />
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/25">
+                        <Check className="size-3.5" />
                         {tr("Đang sử dụng", "In use")}
                       </span>
-                    ) : !isDeleted ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={setDefaultMutation.isPending}
-                        className="h-8 px-3.5 text-xs font-semibold rounded-full border-border/80 hover:bg-primary hover:text-white transition-all cursor-pointer shadow-2xs"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDefaultMutation.mutate(sample.id);
-                        }}
-                        title={tr("Đặt profile này làm mẫu mặc định để AI nhận dạng giọng nói", "Set this profile as default for AI speaker identification")}
-                      >
-                        {tr("Sử dụng", "Use")}
-                      </Button>
-                    ) : null}
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted/60 px-2.5 py-1 rounded-full border border-border/60">
+                        <span className="size-1.5 rounded-full bg-muted-foreground/60" />
+                        {tr("Không sử dụng", "Not in use")}
+                      </span>
+                    )}
+                  </TableCell>
+                )}
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    {/* Customer: cho phép chọn 1 profile mặc định để sử dụng (isDefault: true); Admin: chỉ xem trạng thái */}
+                    {!isAdminView && (
+                      <>
+                        {isDefault && !isDeleted ? (
+                          <span className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
+                            <Check className="size-3.5 text-primary" />
+                            {tr("Đang sử dụng", "In use")}
+                          </span>
+                        ) : !isDeleted ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={setDefaultMutation.isPending}
+                            className="h-8 px-3.5 text-xs font-semibold rounded-full border-border/80 hover:bg-primary hover:text-white transition-all cursor-pointer shadow-2xs"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDefaultMutation.mutate(sample.id);
+                            }}
+                            title={tr("Đặt profile này làm mẫu mặc định để AI nhận dạng giọng nói", "Set this profile as default for AI speaker identification")}
+                          >
+                            {tr("Sử dụng", "Use")}
+                          </Button>
+                        ) : null}
+                      </>
+                    )}
 
                     <Button
                       variant="ghost"

@@ -1,11 +1,7 @@
 import { useState } from "react";
 import {
   Search,
-  ShieldPlus,
   RefreshCw,
-  Edit2,
-  Lock,
-  Unlock,
   Eye,
   Shield,
   ShieldCheck,
@@ -14,22 +10,15 @@ import {
   Copy,
   Check,
   KeyRound,
-  UserCheck,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { LoadingSpinner } from "@/shared/components/common/LoadingSpinner";
 import { ErrorState } from "@/shared/components/common/ErrorState";
 import { EmptyState } from "@/shared/components/common/EmptyState";
 import { toast } from "sonner";
-import { useRoles, useToggleRoleStatus } from "../hooks";
+import { useRoles } from "../hooks";
 import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
-import {
-  CreateRoleModal,
-  EditRoleModal,
-  ToggleRoleStatusModal,
-  RoleDetailModal,
-  AssignRoleModal,
-} from "../components";
+import { RoleDetailModal } from "../components";
 import type { Role } from "../types";
 import { useTranslation } from "@/shared/i18n";
 
@@ -48,23 +37,9 @@ export default function ManageRoleList() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Modals state
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [editingRole, setEditingRole] = useState<Role | null>(null);
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [togglingRole, setTogglingRole] = useState<Role | null>(null);
-  const [toggleModalOpen, setToggleModalOpen] = useState(false);
+  // Detail modal state (view-only)
   const [detailRole, setDetailRole] = useState<Role | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [assignRoleId, setAssignRoleId] = useState<string | undefined>(undefined);
-
-  const toggleStatusMutation = useToggleRoleStatus({
-    onSuccess: () => {
-      setToggleModalOpen(false);
-      setTogglingRole(null);
-    },
-  });
 
   const roles: Role[] = Array.isArray(rolesData)
     ? rolesData.filter((r): r is Role => Boolean(r && typeof r === "object"))
@@ -98,30 +73,6 @@ export default function ManageRoleList() {
     setCopiedId(id);
     toast.success(tr("Đã sao chép mã vai trò!", "Role ID copied!"));
     setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const handleOpenEdit = (role: Role) => {
-    setEditingRole(role);
-    setEditModalOpen(true);
-  };
-
-  const handleOpenToggle = (role: Role) => {
-    setTogglingRole(role);
-    setToggleModalOpen(true);
-  };
-
-  const handleConfirmToggle = () => {
-    if (!togglingRole) return;
-    toggleStatusMutation.mutate({
-      id: togglingRole.id,
-      name: togglingRole.name,
-      currentStatus: togglingRole.isActive,
-    });
-  };
-
-  const handleOpenAssign = (roleId?: string) => {
-    setAssignRoleId(roleId);
-    setAssignModalOpen(true);
   };
 
   const handleOpenDetail = (role: Role) => {
@@ -169,25 +120,6 @@ export default function ManageRoleList() {
               className={`size-3.5 ${isFetching ? "animate-spin text-primary" : "text-muted-foreground"}`}
             />
             <span className="hidden sm:inline">{tr("Làm mới", "Refresh")}</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleOpenAssign()}
-            className="text-xs h-9 shadow-sm gap-1.5 border-primary/20 hover:bg-primary/5 text-foreground"
-          >
-            <UserCheck className="size-3.5 text-primary" />
-            {tr("Gán vai trò cho người dùng", "Assign Role to User")}
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={() => setCreateModalOpen(true)}
-            className="text-xs h-9 shadow-sm gap-1.5"
-          >
-            <ShieldPlus className="size-3.5" />
-            {tr("Tạo vai trò mới", "Create New Role")}
           </Button>
         </div>
       </div>
@@ -419,7 +351,7 @@ export default function ManageRoleList() {
                         </span>
                       </td>
 
-                      {/* Thao tác */}
+                      {/* Thao tác (Chỉ xem) */}
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
@@ -430,48 +362,6 @@ export default function ManageRoleList() {
                             title={tr("Xem chi tiết", "View details")}
                           >
                             <Eye className="size-4" />
-                          </Button>
-
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenAssign(role.id)}
-                            className="size-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                            title={tr("Gán vai trò này cho người dùng", "Assign this role to user")}
-                          >
-                            <UserCheck className="size-4" />
-                          </Button>
-
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenEdit(role)}
-                            className="size-8 p-0 text-muted-foreground hover:text-foreground hover:bg-muted"
-                            title={tr("Chỉnh sửa vai trò", "Edit role")}
-                          >
-                            <Edit2 className="size-4" />
-                          </Button>
-
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenToggle(role)}
-                            className={`size-8 p-0 ${
-                              isActive
-                                ? "text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                : "text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10"
-                            }`}
-                            title={
-                              isActive
-                                ? tr("Vô hiệu hóa vai trò (Soft delete)", "Disable role")
-                                : tr("Kích hoạt lại vai trò", "Reactivate role")
-                            }
-                          >
-                            {isActive ? (
-                              <Lock className="size-4" />
-                            ) : (
-                              <Unlock className="size-4" />
-                            )}
                           </Button>
                         </div>
                       </td>
@@ -484,32 +374,7 @@ export default function ManageRoleList() {
         </div>
       )}
 
-      {/* Modals */}
-      <CreateRoleModal
-        open={createModalOpen}
-        onOpenChange={setCreateModalOpen}
-      />
-
-      <EditRoleModal
-        role={editingRole}
-        open={editModalOpen}
-        onOpenChange={(open) => {
-          setEditModalOpen(open);
-          if (!open) setEditingRole(null);
-        }}
-      />
-
-      <ToggleRoleStatusModal
-        role={togglingRole}
-        open={toggleModalOpen}
-        onOpenChange={(open) => {
-          setToggleModalOpen(open);
-          if (!open) setTogglingRole(null);
-        }}
-        onConfirm={handleConfirmToggle}
-        isPending={toggleStatusMutation.isPending}
-      />
-
+      {/* Modals (View-only) */}
       <RoleDetailModal
         role={detailRole}
         open={detailModalOpen}
@@ -517,18 +382,6 @@ export default function ManageRoleList() {
           setDetailModalOpen(open);
           if (!open) setDetailRole(null);
         }}
-        onEdit={(role) => handleOpenEdit(role)}
-        onToggleStatus={(role) => handleOpenToggle(role)}
-        onAssign={(role) => handleOpenAssign(role.id)}
-      />
-
-      <AssignRoleModal
-        open={assignModalOpen}
-        onOpenChange={(open) => {
-          setAssignModalOpen(open);
-          if (!open) setAssignRoleId(undefined);
-        }}
-        defaultRoleId={assignRoleId}
       />
     </div>
   );

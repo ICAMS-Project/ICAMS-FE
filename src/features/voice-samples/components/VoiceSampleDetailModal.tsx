@@ -201,6 +201,15 @@ export function VoiceSampleDetailModal({
                         )}
                       </span>
                     </div>
+                  ) : isAdminRestricted ? (
+                    <div className="w-full py-2.5 px-3 rounded-full bg-muted/60 border border-border text-center text-xs font-semibold text-muted-foreground flex items-center justify-center gap-1.5">
+                      <span>
+                        {tr(
+                          "Không sử dụng (Chưa được đặt làm hồ sơ mặc định)",
+                          "Not in use (Not set as default profile)"
+                        )}
+                      </span>
+                    </div>
                   ) : (
                     <Button
                       className="w-full h-10 rounded-full bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 cursor-pointer"

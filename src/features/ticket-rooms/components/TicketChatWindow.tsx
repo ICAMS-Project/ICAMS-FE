@@ -6,7 +6,6 @@ import {
   RotateCcw,
   Clock,
   Paperclip,
-  Copy,
   Check,
   ShieldCheck,
   User as UserIcon,
@@ -16,6 +15,14 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Input } from "@/shared/components/ui/input";
 import { TicketStatusBadge } from "./TicketStatusBadge";
@@ -25,7 +32,6 @@ import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin } from "@/shared/utils/role";
 import type { TicketMessageSender, TicketRoom, TicketRoomStatus } from "../types";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { useTranslation } from "@/shared/i18n";
 
 interface TicketChatWindowProps {
@@ -44,9 +50,9 @@ export function TicketChatWindow({
   const isAdmin = isSystemAdmin(user?.role || role);
 
   const [inputText, setInputText] = useState("");
-  const [copiedId, setCopiedId] = useState(false);
   const [attachStorageId, setAttachStorageId] = useState("");
   const [showAttachInput, setShowAttachInput] = useState(false);
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
 
   const roomWrapper = room as unknown as {
     ticketRoom?: typeof room & { _id?: string };
@@ -115,14 +121,6 @@ export function TicketChatWindow({
     }
   };
 
-  const handleCopyId = () => {
-    if (!roomId) return;
-    navigator.clipboard.writeText(String(roomId));
-    setCopiedId(true);
-    toast.success(tr("Đã sao chép ID ticket vào clipboard", "Ticket ID copied to clipboard"));
-    setTimeout(() => setCopiedId(false), 2000);
-  };
-
   const handleStatusChange = (newStatus: TicketRoomStatus) => {
     if (!roomId) return;
     updateStatusMutation.mutate({
@@ -152,31 +150,15 @@ export function TicketChatWindow({
             </div>
 
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-              {roomId && (
-                <span className="font-mono flex items-center gap-1">
-                  ID: {String(roomId).slice(0, 8)}...
-                  <button
-                    type="button"
-                    onClick={handleCopyId}
-                    className="hover:text-foreground inline-flex items-center"
-                    title={tr("Sao chép toàn bộ ID", "Copy full ID")}
-                  >
-                    {copiedId ? (
-                      <Check className="size-3 text-emerald-500" />
-                    ) : (
-                      <Copy className="size-3" />
-                    )}
-                  </button>
-                </span>
-              )}
-              {roomId && formattedDate && <span>•</span>}
               {formattedDate && (
-                <span className="flex items-center gap-1">
-                  <Clock className="size-3" />
-                  {formattedDate}
-                </span>
+                <>
+                  <span className="flex items-center gap-1">
+                    <Clock className="size-3" />
+                    {formattedDate}
+                  </span>
+                  <span>•</span>
+                </>
               )}
-              <span>•</span>
               {recipientMeta?.recipientMode === "workspace" ? (
                 <span className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
                   <Users className="size-3" />
@@ -204,19 +186,59 @@ export function TicketChatWindow({
 
         {/* Header Actions: Chỉ System Admin mới được thay đổi trạng thái / đóng thẻ */}
         {isAdmin && (
-          <div className="flex items-center gap-2 shrink-0">
-            <select
-              value={roomStatus}
-              onChange={(e) =>
-                handleStatusChange(e.target.value as TicketRoomStatus)
-              }
-              disabled={updateStatusMutation.isPending}
-              className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="open">{tr("Mở mới", "Open")}</option>
-              <option value="in_progress">{tr("Đang xử lý", "In Progress")}</option>
-              <option value="closed">{tr("Đã đóng", "Closed")}</option>
-            </select>
+          <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/40 p-1 gap-1 shrink-0">
+            {(
+              [
+                {
+                  value: "open" as TicketRoomStatus,
+                  label: tr("Mở mới", "Open"),
+                  icon: Clock,
+                  activeClass:
+                    "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 shadow-2xs",
+                },
+                {
+                  value: "in_progress" as TicketRoomStatus,
+                  label: tr("Đang xử lý", "In Progress"),
+                  icon: RotateCcw,
+                  activeClass:
+                    "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 shadow-2xs",
+                },
+                {
+                  value: "closed" as TicketRoomStatus,
+                  label: tr("Đã đóng", "Closed"),
+                  icon: Lock,
+                  activeClass:
+                    "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 shadow-2xs",
+                },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const isSelected = roomStatus === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={updateStatusMutation.isPending}
+                  onClick={() => {
+                    if (opt.value === roomStatus) return;
+                    if (opt.value === "closed") {
+                      setIsCloseConfirmOpen(true);
+                      return;
+                    }
+                    handleStatusChange(opt.value);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer disabled:opacity-50",
+                    isSelected
+                      ? opt.activeClass
+                      : "border-transparent text-muted-foreground hover:text-foreground hover:bg-background/60"
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -514,6 +536,50 @@ export function TicketChatWindow({
           </div>
         )}
       </div>
+
+      {/* Confirm Close Ticket Dialog */}
+      <Dialog open={isCloseConfirmOpen} onOpenChange={setIsCloseConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Lock className="size-4 text-destructive" />
+              <span>{tr("Xác nhận đóng phòng hỗ trợ", "Confirm Closing Ticket")}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed pt-1">
+              {tr(
+                "Bạn có chắc chắn muốn chuyển trạng thái phòng hỗ trợ này sang «Đã đóng»? Sau khi đóng, người dùng sẽ không thể tiếp tục nhắn tin trong phòng này.",
+                "Are you sure you want to change this support room status to «Closed»? Once closed, users will no longer be able to send messages here."
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={updateStatusMutation.isPending}
+              onClick={() => setIsCloseConfirmOpen(false)}
+              className="rounded-xl text-xs cursor-pointer"
+            >
+              {tr("Hủy", "Cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={updateStatusMutation.isPending}
+              onClick={() => {
+                handleStatusChange("closed");
+                setIsCloseConfirmOpen(false);
+              }}
+              className="rounded-xl text-xs gap-1.5 cursor-pointer"
+            >
+              <Lock className="size-3.5" />
+              <span>{tr("Xác nhận đóng", "Confirm Close")}</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

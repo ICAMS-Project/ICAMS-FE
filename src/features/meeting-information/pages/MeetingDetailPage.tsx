@@ -227,13 +227,12 @@ export default function MeetingDetailPage() {
     );
   }, [currentUserId, meetingMembers]);
 
+  const isAdminViewOnly = isSystemAdmin(currentUserSystemRole);
   const currentUserMeetingRole = currentUserMeetingMember?.meetingRole || null;
-  const isUserSecretary = isSecretary(currentUserMeetingRole);
+  const isUserSecretary = !isAdminViewOnly && isSecretary(currentUserMeetingRole);
   const isUserManager =
-    !isUserSecretary &&
-    (isManager(currentUserMeetingRole) ||
-      isSystemAdmin(currentUserSystemRole));
-  const canUpload = isUserSecretary || isSystemAdmin(currentUserSystemRole);
+    !isAdminViewOnly && !isUserSecretary && isManager(currentUserMeetingRole);
+  const canUpload = !isAdminViewOnly && isUserSecretary;
 
   // Find assigned secretary name if present
   const secretaryMember = useMemo(() => {
@@ -900,13 +899,17 @@ export default function MeetingDetailPage() {
             </span>
           )}
 
-          {isMeetingApproved && (
+          {isMeetingApproved ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
               {tr("Đã phê duyệt • Chỉ xem", "Approved • View Only")}
             </span>
-          )}
+          ) : isAdminViewOnly ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20">
+              {tr("Quản trị viên • Chỉ xem", "Admin • View Only")}
+            </span>
+          ) : null}
 
-          {!isMeetingApproved && !isParticipantReadOnly && (
+          {!isMeetingApproved && !isParticipantReadOnly && !isAdminViewOnly && (
             <Button
               variant="outline"
               size="sm"
@@ -947,11 +950,11 @@ export default function MeetingDetailPage() {
           availableParticipants={participants}
           onStartAnalysis={startAnalysis}
           canUpload={effectiveCanUpload}
-          isReadOnly={isMeetingApproved}
+          isReadOnly={isMeetingApproved || isAdminViewOnly}
           userMeetingRole={currentUserMeetingRole}
           secretaryName={secretaryName}
           onOpenManageUsers={() => {
-            if (!isMeetingApproved) setIsManageUsersOpen(true);
+            if (!isMeetingApproved && !isAdminViewOnly) setIsManageUsersOpen(true);
           }}
           isUploading={isUploadingAudio}
           uploadProgress={uploadProgress}
@@ -973,7 +976,7 @@ export default function MeetingDetailPage() {
           audioUploadId={activeAudioUploadId}
           onBackToStep1={() => setCurrentStep(1)}
           isInitialComplete={isStep2Done}
-          isReadOnly={isMeetingApproved || isParticipantReadOnly}
+          isReadOnly={isMeetingApproved || isParticipantReadOnly || isAdminViewOnly}
           autoStart={false}
           onAnalysisComplete={() => {
             setIsAiComplete(true);
@@ -1007,8 +1010,8 @@ export default function MeetingDetailPage() {
           userMeetingRole={currentUserMeetingRole}
           isSecretary={isUserSecretary}
           isManager={isUserManager}
-          isWorkspaceManager={isUserWorkspaceManager}
-          isReadOnly={isMeetingApproved || isParticipantReadOnly}
+          isWorkspaceManager={!isAdminViewOnly && isUserWorkspaceManager}
+          isReadOnly={isMeetingApproved || isParticipantReadOnly || isAdminViewOnly}
         />
       )}
 
