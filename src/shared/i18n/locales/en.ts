@@ -144,7 +144,7 @@ export const en: Translations = {
     emptyFile: "Audio file is empty, please select another file",
     fileTooLarge: "File size exceeds the maximum limit (Max 50MB)",
     audioUnsupported: "Browser does not support audio data validation",
-    invalidDuration: "Audio duration must be between {min} and {max} seconds (current: {current}s)",
+    invalidDuration: "Audio duration must be at least {min} seconds (current: {current}s)",
     noAudioData: "File contains no audio data",
     silentAudio: "Audio file is silent or has no sound. Please select a file with clear audio.",
     excessiveClipping: "Audio file has excessive clipping or distortion. Please record at a suitable microphone distance.",

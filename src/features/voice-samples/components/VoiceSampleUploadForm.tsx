@@ -54,7 +54,6 @@ const getAvatarBg = (name: string) => {
 };
 
 const MIN_AUDIO_DURATION = 10;
-const MAX_AUDIO_DURATION = 20;
 const MIN_AUDIO_PEAK = 0.005;
 const MIN_SNR_DB = 8;
 const HIGH_NOISE_FLOOR_RMS = 0.04;
@@ -388,12 +387,11 @@ export function VoiceSampleUploadForm({
       }
 
       const duration = audioBuffer.duration;
-      if (!Number.isFinite(duration) || duration < MIN_AUDIO_DURATION || duration > MAX_AUDIO_DURATION) {
+      if (!Number.isFinite(duration) || duration < MIN_AUDIO_DURATION) {
         setFileError({
           key: "voiceProfiles.invalidDuration",
           params: {
             min: MIN_AUDIO_DURATION,
-            max: MAX_AUDIO_DURATION,
             current: Number.isFinite(duration) ? duration.toFixed(1) : "0",
           },
         });
@@ -667,7 +665,7 @@ export function VoiceSampleUploadForm({
                 {tr("Kéo & thả file mẫu giọng nói tại đây", "Drag & drop your voice sample file here")}
               </h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                {t("voiceProfiles.audioFormatHint")} {tr("(Yêu cầu thời lượng từ 10s – 20s và có âm thanh)", "(Required duration: 10s – 20s with audio)")}
+                {t("voiceProfiles.audioFormatHint")}
               </p>
 
               <div className="flex items-center gap-2.5 mt-5">
@@ -751,13 +749,9 @@ export function VoiceSampleUploadForm({
                       <Badge variant="outline" className="text-amber-600 border-amber-300 text-[10px] font-bold">
                         {t("voiceProfiles.tooShort")} ({recordingDuration}/10s)
                       </Badge>
-                    ) : recordingDuration <= 20 ? (
-                      <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold">
-                        {t("voiceProfiles.optimalDuration")} ({recordingDuration}s / 10–20s)
-                      </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-destructive border-destructive/40 text-[10px] font-bold">
-                        {t("voiceProfiles.tooLong")} ({recordingDuration}/20s)
+                      <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold">
+                        {t("voiceProfiles.optimalDuration")} ({recordingDuration}s)
                       </Badge>
                     )}
                   </div>

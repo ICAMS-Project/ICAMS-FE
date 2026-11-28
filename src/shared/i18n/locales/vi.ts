@@ -144,7 +144,7 @@ export const vi: Translations = {
     emptyFile: "File âm thanh rỗng, vui lòng chọn file khác",
     fileTooLarge: "Dung lượng file vượt quá giới hạn cho phép (Tối đa 50MB)",
     audioUnsupported: "Trình duyệt không hỗ trợ kiểm tra dữ liệu âm thanh",
-    invalidDuration: "Thời lượng âm thanh phải từ {min} đến {max} giây (file hiện tại: {current}s)",
+    invalidDuration: "Thời lượng âm thanh phải tối thiểu {min} giây (file hiện tại: {current}s)",
     noAudioData: "File không chứa dữ liệu âm thanh",
     silentAudio: "File âm thanh bị im lặng hoặc không có tiếng nói. Vui lòng chọn file có âm thanh rõ ràng.",
     excessiveClipping: "File âm thanh bị rè hoặc vỡ tiếng quá nhiều. Vui lòng thu âm ở khoảng cách phù hợp hơn.",
