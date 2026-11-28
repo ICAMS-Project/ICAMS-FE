@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   User,
   Mail,
@@ -36,7 +36,8 @@ import type { MeetingMinute } from "@/features/meeting-minutes/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n";
-import { getRoleDisplayName } from "@/shared/utils/role";
+import { getRoleDisplayName, isSecretary } from "@/shared/utils/role";
+import { hasSeenRoleTour } from "@/shared/components/common/meetingRoleTourUtils";
 
 type MeetingStatusFilter = "all" | "active" | "inactive";
 
@@ -117,6 +118,7 @@ const getMinuteMeetingLink = (minute: MeetingMinute): string => {
 
 export default function DashboardPage() {
   const { tr, isEnglish } = useTranslation();
+  const navigate = useNavigate();
   const {
     data: meUser,
     isLoading: isLoadingMe,
@@ -139,6 +141,45 @@ export default function DashboardPage() {
     refetch: refetchMeetings,
     isFetching: isFetchingMeetings,
   } = useMeetingInformation();
+
+  // Nếu lần đầu user được phân quyền làm Secretary -> tự động chuyển vào cuộc họp trong workspace đó để bắt đầu hướng dẫn
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!uid || isLoadingMeetings || !Array.isArray(allMeetings) || allMeetings.length === 0) {
+      return;
+    }
+    if (hasSeenRoleTour(uid, "secretary")) return;
+    const sessionKey = `icams_sec_redirect_${uid}`;
+    try {
+      if (sessionStorage.getItem(sessionKey)) return;
+    } catch {
+      return;
+    }
+
+    const secretaryMeeting = allMeetings.find((m) => {
+      const members =
+        (m as MeetingInformation & { users?: MeetingInformationUser[] }).meetingUsers ||
+        (m as MeetingInformation & { users?: MeetingInformationUser[] }).users ||
+        [];
+      return members.some(
+        (member) =>
+          String(member.userId || member.user?.id) === String(uid) &&
+          isSecretary(member.meetingRole)
+      );
+    });
+
+    if (secretaryMeeting?.id && secretaryMeeting?.workspaceId) {
+      try {
+        sessionStorage.setItem(sessionKey, "1");
+      } catch {
+        // ignore
+      }
+      navigate(
+        `/workspaces/${secretaryMeeting.workspaceId}/meetings/${secretaryMeeting.id}`,
+        { replace: true }
+      );
+    }
+  }, [currentUser?.id, isLoadingMeetings, allMeetings, navigate]);
 
   const {
     data: myMinutes = [],

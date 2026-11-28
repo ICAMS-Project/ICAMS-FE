@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import {
-  HelpCircle,
   User,
   LogOut,
   Settings,
@@ -34,11 +33,10 @@ import { useTranslation } from "@/shared/i18n";
 import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 
 interface HeaderProps {
-  onOpenGuide?: () => void;
   onToggleMobileSidebar?: () => void;
 }
 
-const Header = ({ onOpenGuide, onToggleMobileSidebar }: HeaderProps) => {
+const Header = ({ onToggleMobileSidebar }: HeaderProps) => {
   const { t, tr, isEnglish } = useTranslation();
   const logoutMutation = useLogoutMutation();
   const { data: meUser } = useGetMeQuery();
@@ -141,18 +139,6 @@ const Header = ({ onOpenGuide, onToggleMobileSidebar }: HeaderProps) => {
           </div>
 
           <NotificationBellDropdown />
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onOpenGuide}
-            title={tr("Hướng dẫn sử dụng", "User Guide")}
-            aria-label={tr("Hướng dẫn sử dụng", "User Guide")}
-            className="size-9 rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
-          >
-            <HelpCircle className="size-5" />
-          </Button>
 
           <div className="h-5 w-px bg-border mx-1 hidden sm:block" />
 

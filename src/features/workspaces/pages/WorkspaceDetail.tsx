@@ -14,7 +14,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { useWorkspaceDetail, useMyWorkspaces } from "../hooks";
 import { useAuthStore } from "@/features/auth/store";
-import { isSystemAdmin, isCustomer } from "@/shared/utils/role";
+import { isSystemAdmin, isCustomer, isManager } from "@/shared/utils/role";
 import {
   useWorkspaceMeetingInformation,
   CreateMeetingInformationModal,
@@ -66,6 +66,16 @@ export default function WorkspaceDetail() {
 
     return false;
   }, [isAdmin, id, currentUserId, myWorkspaces, workspace]);
+
+  // Chỉ Workspace role là Manager mới được tạo mới thông tin cuộc họp
+  const canCreateMeeting = useMemo(() => {
+    if (!workspace || !currentUserId) return false;
+    const wsUsers = workspace.workspaceUsers || [];
+    const currentMember = wsUsers.find(
+      (u) => String(u.userId) === currentUserId
+    );
+    return Boolean(currentMember && isManager(currentMember.role));
+  }, [workspace, currentUserId]);
 
   const {
     data: meetingInformation = [],
@@ -208,14 +218,16 @@ export default function WorkspaceDetail() {
             </Button>
           )}
 
-          <Button
-            size="sm"
-            onClick={() => setIsCreateMeetingOpen(true)}
-            className="text-xs h-9 rounded-xl shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
-          >
-            <Plus className="mr-1.5 size-3.5" />
-            {t("workspaceDetail.createMeeting")}
-          </Button>
+          {canCreateMeeting && (
+            <Button
+              size="sm"
+              onClick={() => setIsCreateMeetingOpen(true)}
+              className="text-xs h-9 rounded-xl shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+            >
+              <Plus className="mr-1.5 size-3.5" />
+              {t("workspaceDetail.createMeeting")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -309,14 +321,16 @@ export default function WorkspaceDetail() {
                   ? t("workspaceDetail.noMatchingMeetingsDesc")
                   : t("workspaceDetail.noMeetingsDesc")}
               </p>
-              <Button
-                size="sm"
-                onClick={() => setIsCreateMeetingOpen(true)}
-                className="mt-4 text-xs h-9 rounded-xl shadow-xs"
-              >
-                <Plus className="mr-1.5 size-3.5" />
-                {t("workspaceDetail.createFirstMeeting")}
-              </Button>
+              {canCreateMeeting && (
+                <Button
+                  size="sm"
+                  onClick={() => setIsCreateMeetingOpen(true)}
+                  className="mt-4 text-xs h-9 rounded-xl shadow-xs"
+                >
+                  <Plus className="mr-1.5 size-3.5" />
+                  {t("workspaceDetail.createFirstMeeting")}
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -350,12 +364,14 @@ export default function WorkspaceDetail() {
       )}
 
       {/* Modals */}
-      <CreateMeetingInformationModal
-        workspaceId={workspace.id}
-        workspaceName={workspace.name}
-        open={isCreateMeetingOpen}
-        onOpenChange={setIsCreateMeetingOpen}
-      />
+      {canCreateMeeting && (
+        <CreateMeetingInformationModal
+          workspaceId={workspace.id}
+          workspaceName={workspace.name}
+          open={isCreateMeetingOpen}
+          onOpenChange={setIsCreateMeetingOpen}
+        />
+      )}
 
       <EditWorkspaceModal
         workspace={workspace}

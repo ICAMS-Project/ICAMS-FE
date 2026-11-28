@@ -255,6 +255,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
             {!isReadOnly && (
               <Button
                 type="button"
+                data-tour-id="step2-generate-minutes-btn"
                 onClick={handleGenerateMinutesInStep2}
                 disabled={isSummarizing}
                 className="w-full h-11 sm:h-12 bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
@@ -623,6 +624,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           {!hasStarted && !isReadOnly ? (
             <Button
               type="button"
+              data-tour-id="step2-start-ai-btn"
               onClick={() => runAiAnalysis()}
               disabled={isAnalyzing || hasStarted}
               className="w-full sm:w-auto min-w-[240px] h-11 sm:h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all"

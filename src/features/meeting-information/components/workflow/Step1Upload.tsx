@@ -891,6 +891,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
 
             {/* Upload Dropzone */}
             <div
+              data-tour-id="step1-upload-area"
               onDragOver={(e) => {
                 if (!canUpload) return;
                 e.preventDefault();
@@ -1057,7 +1058,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
         )}
 
         {/* Member Voice Selection */}
-        <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-4">
+        <div
+          data-tour-id="step1-participants-panel"
+          className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-4"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -1106,6 +1110,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   type="button"
                   variant="outline"
                   size="sm"
+                  data-tour-id="step1-add-guest-btn"
                   onClick={() => {
                     setEditingGuest(null);
                     setIsGuestModalOpen(true);
@@ -1586,7 +1591,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
       </div>
 
       {/* ================= RIGHT COLUMN (MEETING INFO FORM) ================= */}
-      <div className="lg:col-span-5">
+      <div className="lg:col-span-5" data-tour-id="step1-meeting-info-fields">
         <div className="bg-card border border-border/80 rounded-3xl p-6 shadow-xs space-y-5">
           <h3 className="text-base font-bold text-foreground">
             {tr("Thông Tin Cuộc Họp", "Meeting Information")}
@@ -2069,6 +2074,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                   type="button"
                   variant="outline"
                   size="sm"
+                  data-tour-id="step1-add-guest-btn"
                   onClick={() => {
                     setShowDuplicateVoiceModal(false);
                     if (

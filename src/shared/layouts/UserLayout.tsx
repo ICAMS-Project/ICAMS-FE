@@ -7,14 +7,12 @@ import { useAuthStore } from "@/features/auth/store";
 import { useGetMeQuery } from "@/features/auth/hooks";
 import { isSystemAdmin } from "@/shared/utils/role";
 import { WorkspaceBackground } from "@/shared/components/common/WorkspaceBackground";
-import { CustomerOnboardingGuide } from "@/shared/components/common/CustomerOnboardingGuide";
 
 export function UserLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { access_token, role, user } = useAuthStore();
   const { data: meUser, isLoading } = useGetMeQuery();
-  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const currentUser = meUser || user;
@@ -80,7 +78,6 @@ export function UserLayout() {
       {/* Main Content Wrapper */}
       <div className="flex flex-1 flex-col w-full min-w-0 h-full overflow-hidden">
         <Header
-          onOpenGuide={() => setIsGuideOpen(true)}
           onToggleMobileSidebar={() => setMobileSidebarOpen(true)}
         />
         
@@ -91,11 +88,6 @@ export function UserLayout() {
           </div>
         </main>
       </div>
-
-      <CustomerOnboardingGuide
-        open={isGuideOpen}
-        onOpenChange={setIsGuideOpen}
-      />
     </div>
   );
 }

@@ -1819,7 +1819,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   return (
     <div className="space-y-6">
       {/* ================= TABS BAR (MATCHING IMAGE 4) ================= */}
-      <div className="border-b border-border/80 flex items-center gap-2 overflow-x-auto">
+      <div
+        data-tour-id="step3-tabs-bar"
+        className="border-b border-border/80 flex items-center gap-2 overflow-x-auto"
+      >
         {(
           [
             { key: "minutes", label: tr("Biên Bản Họp", "Meeting Minutes") },

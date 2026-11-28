@@ -15,6 +15,7 @@ import {
 } from "../components/workflow/Step1Upload";
 import { Step2AiAnalysis } from "../components/workflow/Step2AiAnalysis";
 import { Step3ReviewApprove } from "../components/workflow/Step3ReviewApprove";
+import { MeetingRoleTour } from "@/shared/components/common/MeetingRoleTour";
 import { AddMeetingInformationUserModal } from "../components/AddMeetingInformationUserModal";
 import { useMeetingInformationDetail, useMeetingInformationUsers } from "../hooks";
 import { useWorkspaceDetail, useMyWorkspaces } from "@/features/workspaces/hooks";
@@ -870,21 +871,29 @@ export default function MeetingDetailPage() {
 
         <div className="flex items-center gap-2 flex-wrap">
           {currentUserMeetingRole ? (
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border ${
-                isUserSecretary
-                  ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
-                  : isManager(currentUserMeetingRole)
-                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
-                  : "bg-muted text-muted-foreground border-border"
-              }`}
-            >
-              <span>
-                {tr("Vai trò:", "Role:")}{" "}
-                {getMeetingRoleDisplayName(currentUserMeetingRole, isEnglish)}
+            <>
+              <span
+                data-tour-id="meeting-role-badge"
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border ${
+                  isUserSecretary
+                    ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                    : isManager(currentUserMeetingRole)
+                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                    : "bg-muted text-muted-foreground border-border"
+                }`}
+              >
+                <span>
+                  {tr("Vai trò:", "Role:")}{" "}
+                  {getMeetingRoleDisplayName(currentUserMeetingRole, isEnglish)}
+                </span>
+                {isUserSecretary && <span>{tr("(Được quyền Up)", "(Can Upload)")}</span>}
               </span>
-              {isUserSecretary && <span>{tr("(Được quyền Up)", "(Can Upload)")}</span>}
-            </span>
+              <MeetingRoleTour
+                userMeetingRole={currentUserMeetingRole}
+                currentStep={currentStep}
+                isAiCompleted={meetingUploads?.some((u) => u.processingStatus === "completed") ?? false}
+              />
+            </>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">
               {tr("Chưa tham gia cuộc họp", "Not in meeting")}
