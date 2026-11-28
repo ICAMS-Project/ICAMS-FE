@@ -75,7 +75,7 @@ export const vi: Translations = {
     aiAndAudioServices: "AI & DỊCH VỤ ÂM THANH",
     securityAndMonitoring: "BẢO MẬT & GIÁM SÁT",
     systemSettings: "Cấu hình hệ thống",
-    meetingWorkspace: "Không gian họp",
+    meetingWorkspace: "Biên bản cuộc họp AI",
     serviceStatus: "Trạng thái dịch vụ",
     globalSearchPlaceholder: "Tìm kiếm cuộc họp, bản ghi transcript...",
   },

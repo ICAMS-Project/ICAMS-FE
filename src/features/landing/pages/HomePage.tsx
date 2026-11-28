@@ -11,7 +11,6 @@ import {
   FileAudio,
   FileText,
   Mic2,
-  ShieldCheck,
   Upload,
   Users,
 } from "lucide-react";
@@ -169,15 +168,10 @@ export default function HomePage() {
                 transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
                 className="max-w-3xl"
               >
-                <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 dark:border-sky-400/25 bg-primary/10 dark:bg-sky-400/10 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary dark:text-sky-300 mb-6 backdrop-blur-sm">
-                  <span className="size-1.5 rounded-full bg-primary dark:bg-sky-400 animate-pulse" />
-                  <span>{tr("Trợ lý cuộc họp AI 3D", "ICAMS Spatial AI")}</span>
-                </div>
-
                 <div className="space-y-7">
                   <h1 className="text-5xl font-black leading-[1.18] tracking-[-0.03em] text-foreground dark:text-white sm:text-6xl sm:leading-[1.16] lg:text-7xl xl:text-[84px] xl:leading-[1.12]">
                     <span className="block">{tr("CUỘC HỌP", "SMARTER")}</span>
-                    <span className="mt-2 block bg-gradient-to-r from-primary via-indigo-500 to-purple-500 dark:from-sky-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent sm:mt-3">
+                    <span className="mt-2 block pt-1.5 leading-[1.2] bg-gradient-to-r from-primary via-indigo-500 to-purple-500 dark:from-sky-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent sm:mt-3">
                       {tr("THÔNG MINH HƠN.", "MEETINGS.")}
                     </span>
                   </h1>
@@ -403,7 +397,7 @@ export default function HomePage() {
               </Badge>
               <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-foreground dark:text-white leading-[1.12]">
                 {tr("MỌI CHI TIẾT", "EVERY DETAIL")}
-                <span className="block bg-gradient-to-r from-primary via-indigo-500 to-purple-500 dark:from-sky-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
+                <span className="block pt-1.5 leading-[1.2] bg-gradient-to-r from-primary via-indigo-500 to-purple-500 dark:from-sky-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
                   {tr("RÕ RÀNG TỨC THÌ.", "INSTANTLY CLEAR.")}
                 </span>
               </h2>
@@ -619,7 +613,7 @@ export default function HomePage() {
               <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] text-foreground dark:text-white">
                 {tr("TỪ AUDIO ĐẾN", "FROM AUDIO TO")}
                 <br />
-                <span className="bg-gradient-to-r from-primary via-indigo-500 to-purple-500 dark:from-sky-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
+                <span className="inline-block pt-1.5 leading-[1.2] bg-gradient-to-r from-primary via-indigo-500 to-purple-500 dark:from-sky-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
                   {tr("BIÊN BẢN CUỘC HỌP.", "MEETING MINUTES.")}
                 </span>
               </h2>
@@ -687,10 +681,10 @@ export default function HomePage() {
                   {tr("Quy trình hoạt động", "Workflow")}
                 </Badge>
 
-                <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] text-white">
+                <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.2] text-white">
                   {tr("ICAMS HOẠT ĐỘNG", "HOW ICAMS")}
                   <br />
-                  <span className="bg-gradient-to-r from-sky-400 to-indigo-400 bg-clip-text text-transparent">
+                  <span className="inline-block pt-1.5 leading-[1.2] bg-gradient-to-r from-sky-400 to-indigo-400 bg-clip-text text-transparent">
                     {tr("NHƯ THẾ NÀO.", "WORKS.")}
                   </span>
                 </h2>
@@ -741,59 +735,8 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 5. SECURITY (3D TILT CARDS) ================= */}
-        <section className="w-full px-6 sm:px-10 lg:px-16 py-24 bg-background dark:bg-[#070B14]">
-          <TiltCard
-            maxTiltDeg={2}
-            spotlightColor="rgba(56, 189, 248, 0.12)"
-            className="border border-border dark:border-white/10 rounded-3xl p-8 sm:p-12 lg:p-16 bg-card/85 dark:bg-[#0B1221]/85 backdrop-blur-xl shadow-lg dark:shadow-[0_20px_70px_rgba(0,0,0,0.45)]"
-          >
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-              <div>
-                <div className="size-14 rounded-2xl bg-primary/10 dark:bg-sky-500/15 border border-primary/20 dark:border-sky-400/25 flex items-center justify-center mb-6">
-                  <ShieldCheck className="size-7 text-primary dark:text-sky-400" />
-                </div>
-
-                <h2 className="text-3xl sm:text-4xl font-black tracking-tight mb-5 leading-[1.2] text-foreground dark:text-white">
-                  {tr("DỮ LIỆU CUỘC HỌP", "MEETING DATA")}
-                  <br />
-                  <span className="bg-gradient-to-r from-primary to-indigo-500 dark:from-sky-400 dark:to-indigo-400 bg-clip-text text-transparent">
-                    {tr("ĐƯỢC KIỂM SOÁT.", "UNDER CONTROL.")}
-                  </span>
-                </h2>
-
-                <p className="text-muted-foreground max-w-xl leading-relaxed">
-                  {tr(
-                    "ICAMS sử dụng xác thực, phân quyền theo vai trò và kiểm soát truy cập đối với tệp ghi âm, bản ghi hội thoại, mẫu giọng nói và biên bản cuộc họp.",
-                    "ICAMS enforces authentication, role-based permissions, and access control for audio files, transcripts, voice profiles, and meeting minutes."
-                  )}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <SecurityItem
-                  title="JWT"
-                  subtitle={tr("Xác thực", "Authentication")}
-                />
-                <SecurityItem
-                  title="RBAC"
-                  subtitle={tr("Phân quyền", "Authorization")}
-                />
-                <SecurityItem
-                  title={tr("Nhật ký", "Logs")}
-                  subtitle={tr("Theo dõi truy cập", "Audit Trail")}
-                />
-                <SecurityItem
-                  title={tr("Bảo mật", "Secure")}
-                  subtitle={tr("Dữ liệu giọng nói", "Voice Data")}
-                />
-              </div>
-            </div>
-          </TiltCard>
-        </section>
-
         {/* ================= 6. CTA (3D TILT GRADIENT BANNER) ================= */}
-        <section className="w-full px-6 sm:px-10 lg:px-16 pb-14 bg-background dark:bg-[#070B14]">
+        <section className="w-full px-6 sm:px-10 lg:px-16 pt-10 pb-14 bg-background dark:bg-[#070B14]">
           <TiltCard
             maxTiltDeg={2}
             spotlightColor="rgba(255, 255, 255, 0.18)"
@@ -881,25 +824,6 @@ function AnalysisItem({ value, label }: { value: string; label: string }) {
       </p>
       <p className="text-[8px] text-muted-foreground uppercase tracking-wider">
         {label}
-      </p>
-    </div>
-  );
-}
-
-function SecurityItem({
-  title,
-  subtitle,
-}: {
-  title: string;
-  subtitle: string;
-}) {
-  return (
-    <div className="border border-border dark:border-white/10 bg-background dark:bg-white/[0.03] rounded-2xl p-5">
-      <p className="text-lg font-black text-foreground dark:text-white">
-        {title}
-      </p>
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground mt-1">
-        {subtitle}
       </p>
     </div>
   );

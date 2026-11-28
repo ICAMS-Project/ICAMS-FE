@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ICAMS — Intelligence Conversation Analyze &amp; Minutes System (Demo 01:35)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: rgba(255, 255, 255, 0.92);
+      --border: rgba(15, 23, 42, 0.09);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --indigo: #4f46e5;
+      --cyan: #0284c7;
+      --emerald: #059669;
+      --red: #dc2626;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Bright Aurora + Crisp Grid Background */
+    .bg-aurora {
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(37, 99, 235, 0.14), transparent 45%),
+        radial-gradient(circle at 82% 22%, rgba(14, 165, 233, 0.14), transparent 42%),
+        radial-gradient(circle at 60% 85%, rgba(16, 185, 129, 0.12), transparent 45%),
+        linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .stage {
+      flex: 1;
+      position: relative;
+      z-index: 1;
+      padding: 36px 64px 115px;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 36px 64px 115px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.985) translateY(10px);
+      transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .scene.active {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 20px;
+      height: 3px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--cyan));
+      display: inline-block;
+    }
+
+    h1 {
+      font-size: clamp(28px, 3.8vw, 48px);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.12;
+      margin-bottom: 24px;
+      color: #0f172a;
+    }
+    h1 .grad {
+      background: linear-gradient(135deg, #2563eb 0%, #0284c7 50%, #059669 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subhead {
+      font-size: 17px;
+      color: var(--muted);
+      max-width: 680px;
+      line-height: 1.6;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+    }
+    .tag.red { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .tag.green { background: #d1fae5; color: #047857; border: 1px solid #a7f3d0; }
+    .tag.blue { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .tag.amber { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+
+    /* SCENE 1: Bright Meeting Circle */
+    .s1-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 48px;
+      align-items: center;
+    }
+    .ring-wrap {
+      position: relative;
+      width: 360px;
+      height: 360px;
+      margin: 0 auto;
+    }
+    .ring-orbit {
+      position: absolute;
+      inset: 34px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(37, 99, 235, 0.25);
+      animation: spinSlow 24s linear infinite;
+    }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+    .ring-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 158px;
+      height: 158px;
+      border-radius: 50%;
+      border: 2px solid rgba(37, 99, 235, 0.25);
+      background: linear-gradient(145deg, #ffffff, #eff6ff);
+      box-shadow: 0 18px 40px rgba(37, 99, 235, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      z-index: 3;
+    }
+    .ring-center .big { font-size: 32px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .ring-center .small { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .wave-bars {
+      display: flex;
+      gap: 3px;
+      margin-top: 8px;
+      height: 16px;
+      align-items: center;
+    }
+    .wave-bars span {
+      width: 3.5px;
+      background: linear-gradient(180deg, var(--accent), var(--cyan));
+      border-radius: 99px;
+      animation: wave 0.75s ease-in-out infinite alternate;
+    }
+    .wave-bars span:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bars span:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bars span:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bars span:nth-child(5) { animation-delay: 0.2s; }
+    @keyframes wave {
+      from { height: 4px; opacity: 0.45; }
+      to { height: 16px; opacity: 1; }
+    }
+    .node {
+      position: absolute;
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      z-index: 4;
+      transition: all 0.25s ease;
+    }
+    .node span { font-size: 10px; font-weight: 600; color: var(--muted); }
+    .node.speaking {
+      border-color: var(--accent);
+      background: #eff6ff;
+      color: var(--accent);
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.16), 0 12px 24px rgba(37, 99, 235, 0.2);
+      transform: scale(1.12);
+    }
+    .live-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .feed-line {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* SCENE 2: Problem Cards */
+    .problem-stack {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      max-width: 940px;
+    }
+    .p-card {
+      background: #ffffff;
+      border: 1px solid #fecaca;
+      border-left: 4px solid var(--red);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 10px 26px rgba(220, 38, 38, 0.07);
+    }
+    .p-card strong { font-size: 15px; color: #991b1b; }
+    .p-card p { font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+
+    /* SCENE 3: Solution Hero */
+    .hero-center {
+      text-align: center;
+      align-items: center;
+    }
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
+    }
+    .hero-center h1 { font-size: clamp(32px, 4.4vw, 56px); max-width: 960px; }
+    .hero-center .subhead { margin: 0 auto; text-align: center; }
+
+    /* SCENE 4: 4-Step Pipeline */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      min-height: 210px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+      transition: all 0.35s ease;
+    }
+    .step-card.lit {
+      border-color: var(--accent);
+      background: #ffffff;
+      box-shadow: 0 16px 36px rgba(37, 99, 235, 0.16);
+      transform: translateY(-5px);
+    }
+    .step-num { font-family: ui-monospace, monospace; font-size: 12px; color: var(--accent); font-weight: 800; }
+    .step-title { font-size: 19px; font-weight: 800; margin: 10px 0 8px; color: var(--text); }
+    .step-desc { font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+
+    /* SCENE 5: Bright App Shell */
+    .app-shell {
+      position: relative;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
+    }
+    .app-bar {
+      height: 48px;
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      font-size: 13px;
+    }
+    .app-body {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 18px;
+      padding: 20px;
+      background: #f8fafc;
+    }
+    .panel {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .panel h4 { font-size: 11px; color: var(--muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+    .kd-card {
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 13.5px;
+      line-height: 1.5;
+      transition: all 0.35s ease;
+    }
+    .kd-card.clicked {
+      border-color: var(--accent);
+      background: #eff6ff;
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.14);
+    }
+    .tr-row {
+      padding: 11px 13px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+      transition: all 0.35s ease;
+    }
+    .tr-row.hl {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16);
+    }
+    .cursor-dot {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid var(--accent);
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.5);
+      pointer-events: none;
+      transition: left 0.7s cubic-bezier(0.22,1,0.36,1), top 0.7s cubic-bezier(0.22,1,0.36,1);
+      z-index: 10;
+    }
+
+    /* SCENE 6: Admin Health & Metrics */
+    .workers-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .worker-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      transition: all 0.3s ease;
+    }
+    .worker-card.online {
+      border-color: #6ee7b7;
+      box-shadow: 0 8px 20px rgba(5, 150, 105, 0.1);
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      border-top: 1px solid var(--border);
+      padding-top: 22px;
+    }
+    .metric-val { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); }
+    .metric-lbl { font-size: 13.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+
+    /* High-contrast Subtitle Pill */
+    .subtitle-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 66px;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(840px, 92vw);
+      text-align: center;
+    }
+    .subtitle-pill {
+      display: inline-block;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      padding: 10px 22px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.4;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+    }
+
+    /* Bright Controls Bar */
+    .controls {
+      height: 54px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 24px;
+      z-index: 30;
+    }
+    button.ctrl, select.ctrl {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.ctrl:hover, select.ctrl:hover { border-color: var(--accent); background: #eff6ff; }
+    .progress-track {
+      flex: 1;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--emerald));
+    }
+    .time-label {
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      min-width: 92px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-aurora"></div>
+
+  <div class="stage">
+    <!-- SCENE 1: 0s - 15s -->
+    <section class="scene active" data-start="0" data-end="15">
+      <div class="eyebrow">BỐI CẢNH · MULTI-SPEAKER MEETING</div>
+      <h1>6 participants. 60 minutes. <span class="grad">One raw audio file.</span></h1>
+      <div class="s1-grid">
+        <div class="ring-wrap">
+          <div class="ring-orbit"></div>
+          <div class="ring-center">
+            <div class="big" id="s1Counter">0 min</div>
+            <div class="small">Incoming Audio</div>
+            <div class="wave-bars"><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+          <div class="node" data-n="0" style="left:150px;top:4px;">MH<span>Host</span></div>
+          <div class="node" data-n="1" style="left:282px;top:80px;">KL<span>Sec</span></div>
+          <div class="node" data-n="2" style="left:282px;top:220px;">SD<span>Dev</span></div>
+          <div class="node" data-n="3" style="left:150px;top:296px;">TH<span>Lead</span></div>
+          <div class="node" data-n="4" style="left:18px;top:220px;">QA<span>Test</span></div>
+          <div class="node" data-n="5" style="left:18px;top:80px;">G1<span>Guest</span></div>
+        </div>
+        <div class="live-feed">
+          <div class="feed-line reveal" data-at="2"><span>🎙️ Minh Hoàng: "Chốt deadline bản build trước thứ 6..."</span><span class="tag blue">04:12</span></div>
+          <div class="feed-line reveal" data-at="5"><span>🎙️ Khánh Ly: "Đã kiểm tra xong luồng phân quyền Workspace."</span><span class="tag blue">18:40</span></div>
+          <div class="feed-line reveal" data-at="8"><span>🎙️ Tấn Huỳnh: "Bật giám sát 5 AI Workers trên Admin."</span><span class="tag blue">37:15</span></div>
+          <div class="feed-line reveal" data-at="11"><span>🎙️ Sơn Đỗ: "Action item: cập nhật env-config.js khi deploy."</span><span class="tag amber">52:08</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 2: 15s - 28s -->
+    <section class="scene" data-start="15" data-end="28">
+      <div class="eyebrow">VẤN ĐỀ · WHY MANUAL &amp; PLAIN STT FAIL</div>
+      <h1>Manual notes miss decisions.<br><span style="color:var(--red);">Plain STT loses who spoke.</span></h1>
+      <div class="problem-stack">
+        <div class="p-card reveal" data-at="16">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Speaker_02: "Chốt deadline thứ 6"</strong>
+            <span class="tag red">Who is Speaker_02?</span>
+          </div>
+          <p>STT thông thường chỉ trả về nhãn ẩn danh, không gắn đúng tên thành viên cuộc họp.</p>
+        </div>
+        <div class="p-card reveal" data-at="19">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Missing Action Items</strong>
+            <span class="tag red">Lost Ownership</span>
+          </div>
+          <p>Ghi chép thủ công dễ bỏ sót đầu việc hoặc không nhớ ai đã chốt quyết định.</p>
+        </div>
+        <div class="p-card reveal" data-at="22">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>2–3 Hours Manual Recap</strong>
+            <span class="tag red">Slow Turnaround</span>
+          </div>
+          <p>Thư ký phải tua đi tua lại file ghi âm dài 60 phút để đối chiếu từng đoạn.</p>
+        </div>
+        <div class="p-card reveal" data-at="25">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>No Traceability</strong>
+            <span class="tag red">Unverified Minutes</span>
+          </div>
+          <p>Biên bản tách rời khỏi audio gốc, khó kiểm chứng khi cần rà soát lại.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 3: 28s - 38s -->
+    <section class="scene hero-center" data-start="28" data-end="38">
+      <div class="hero-pill reveal" data-at="29">ICAMS · INTELLIGENCE CONVERSATION ANALYZE &amp; MINUTES SYSTEM</div>
+      <h1 class="reveal" data-at="30">Voice Biometrics + <span class="grad">AI Minutes.</span><br>Built for Real Teams.</h1>
+      <p class="subhead reveal" data-at="32">
+        Từ file ghi âm thô đến biên bản được thẩm định chỉ trong một luồng khép kín — nhận diện đúng từng người nói và truy vết tới từng giây audio.
+      </p>
+    </section>
+
+    <!-- SCENE 4: 38s - 56s -->
+    <section class="scene" data-start="38" data-end="56">
+      <div class="eyebrow">CƠ CHẾ 4 BƯỚC · HOW IT WORKS</div>
+      <h1>Four steps. <span class="grad">End-to-end automated.</span></h1>
+      <div class="grid-4">
+        <div class="step-card reveal" data-at="39" data-lit="39-43">
+          <div>
+            <div class="step-num">01 / ENROLL</div>
+            <div class="step-title">Voice Profile</div>
+            <div class="step-desc">Thu mẫu giọng &ge; 10s, trình duyệt tự kiểm tra PCM, im lặng, clipping &amp; SNR.</div>
+          </div>
+          <span class="tag green">Client Audio Gate</span>
+        </div>
+        <div class="step-card reveal" data-at="43" data-lit="43-47">
+          <div>
+            <div class="step-num">02 / SETUP</div>
+            <div class="step-title">Upload &amp; Roles</div>
+            <div class="step-desc">Tải bản ghi âm, gán Host, Secretary, Participant &amp; khách mời.</div>
+          </div>
+          <span class="tag blue">Workspace</span>
+        </div>
+        <div class="step-card reveal" data-at="47" data-lit="47-51">
+          <div>
+            <div class="step-num">03 / ANALYZE</div>
+            <div class="step-title">AI Pipeline</div>
+            <div class="step-desc">Pyannote + SpeechBrain + Whisper STT + LLM Minutes chạy song song.</div>
+          </div>
+          <span class="tag blue">5 AI Workers</span>
+        </div>
+        <div class="step-card reveal" data-at="51" data-lit="51-56">
+          <div>
+            <div class="step-num">04 / APPROVE</div>
+            <div class="step-title">Review &amp; PDF</div>
+            <div class="step-desc">Kiểm chứng transcript, sửa người nói tại chỗ, phê duyệt &amp; gửi PDF.</div>
+          </div>
+          <span class="tag green">Verified Output</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 5: 56s - 76s -->
+    <section class="scene" data-start="56" data-end="76">
+      <div class="eyebrow">LIVE EXPERIENCE · STEP 3 TRACEABILITY</div>
+      <h1>Click any decision. <span class="grad">Jump straight to the voice proof.</span></h1>
+      <div class="app-shell">
+        <div class="cursor-dot" id="demoCursor" style="left:82%;top:72%;"></div>
+        <div class="app-bar">
+          <span><strong>ICAMS</strong> &rsaquo; Sprint Review #14 &rsaquo; <span id="tabLabel" style="color:var(--accent);font-weight:700;">Biên bản (Minutes)</span></span>
+          <span class="tag blue" id="approveBadge">Ready for Review</span>
+        </div>
+        <div class="app-body">
+          <div class="panel">
+            <h4>Key Decisions &amp; Action Items</h4>
+            <div class="kd-card" id="kdCard">
+              <strong>[KD-02]</strong> Chốt triển khai Docker <code>env-config.js</code> cho staging trước thứ 6.
+              <div style="margin-top:8px;font-size:12px;color:var(--accent);font-weight:600;">&rarr; Nhấn để đối chiếu transcript gốc [00:18:42]</div>
+            </div>
+          </div>
+          <div class="panel">
+            <h4>Audio &amp; Transcript Segments</h4>
+            <div class="tr-row">
+              <strong>Khánh Ly</strong> <span style="color:var(--muted);">[00:18:30]</span>: Bản build production đã pass hết chưa?
+            </div>
+            <div class="tr-row" id="hlRow">
+              <strong>Minh Hoàng (Host)</strong> <span style="color:var(--amber);font-weight:700;">[00:18:42]</span>: Đã pass, mình chốt triển khai Docker <code>env-config.js</code> trước thứ 6 nhé.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 6: 76s - 95s -->
+    <section class="scene" data-start="76" data-end="95">
+      <div class="eyebrow">VẬN HÀNH · ADMIN OBSERVABILITY &amp; OUTRO</div>
+      <h1>Full infrastructure visibility. <span class="grad">Ready to deploy.</span></h1>
+      <div class="workers-grid">
+        <div class="worker-card reveal" data-at="77"><span>API Gateway (FastAPI)</span><span class="tag green">Operational</span></div>
+        <div class="worker-card reveal" data-at="78"><span>PostgreSQL · RabbitMQ · RustFS</span><span class="tag green">Healthy</span></div>
+        <div class="worker-card reveal" data-at="79"><span>Pyannote &amp; SpeechBrain</span><span class="tag green">Online</span></div>
+        <div class="worker-card reveal" data-at="80"><span>STT Whisper &amp; LLM Engine</span><span class="tag green">Online</span></div>
+        <div class="worker-card reveal" data-at="81"><span>Transcript Embedding</span><span class="tag green">Online</span></div>
+        <div class="worker-card reveal" data-at="82"><span>Realtime Audit Logs &amp; S3 Backup</span><span class="tag blue">2s Cursor</span></div>
+      </div>
+      <div class="metrics-grid">
+        <div class="reveal" data-at="84"><div class="metric-val">5 Workers</div><div class="metric-lbl">Giám sát trực tiếp kèm cảnh báo mất kết nối BE</div></div>
+        <div class="reveal" data-at="86"><div class="metric-val">3 Steps</div><div class="metric-lbl">Upload &rarr; AI Analysis &rarr; Review &amp; PDF Export</div></div>
+        <div class="reveal" data-at="88"><div class="metric-val">Docker</div><div class="metric-lbl">Đóng gói 2-stage với runtime env-config.js</div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="subtitle-wrap">
+    <div class="subtitle-pill" id="subtitle">Picture a 60-minute project meeting with 6 participants.</div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="playBtn">Pause</button>
+    <button class="ctrl" id="restartBtn">Restart</button>
+    <button class="ctrl" id="voiceBtn">Voice (Adam-style VI): OFF</button>
+    <select class="ctrl" id="voiceSelect" title="Chọn giọng đọc Tiếng Việt có sẵn trên máy"></select>
+    <div class="progress-track" id="track"><div class="progress-fill" id="fill"></div></div>
+    <div class="time-label" id="timeLabel">00:00 / 01:35</div>
+  </div>
+
+  <script>
+    const DURATION = 95;
+    const FULL_NAME = "Intelligence Conversation Analyze and Minutes System";
+    const cues = [
+      { start: 0, en: "Picture a 60-minute project meeting with 6 participants.", vi: "Thử hình dung một cuộc họp dự án kéo dài 60 phút với 6 người tham gia." },
+      { start: 6, en: "Decisions, blockers, and action items fly by non-stop.", vi: "Hàng loạt quyết định và đầu việc được trao đổi liên tục." },
+      { start: 15, en: "Manual notes miss details. Plain STT doesn't know who spoke.", vi: "Ghi chép thủ công dễ bỏ sót, còn chuyển văn bản thường không biết ai đang nói." },
+      { start: 22, en: "Teams waste hours re-listening to recordings just to verify minutes.", vi: "Nhóm phải mất hàng giờ nghe lại ghi âm chỉ để kiểm chứng biên bản." },
+      { start: 28, en: `Meet ${FULL_NAME}.`, vi: `Đó là lý do bọn mình xây dựng ${FULL_NAME}.` },
+      { start: 38, en: "Step 1: Enroll a voice profile (>=10s) with browser SNR quality check.", vi: "Bước 1: đăng ký mẫu giọng từ 10 giây với bộ kiểm tra nhiễu ngay trên trình duyệt." },
+      { start: 43, en: "Step 2 & 3: Upload audio, assign roles, and run 5 AI workers.", vi: "Bước 2 và 3: tải ghi âm, gán vai trò và chạy 5 AI worker song song." },
+      { start: 51, en: "Step 4: Review, edit speakers inline, approve and export PDF.", vi: "Bước 4: thẩm định, sửa nhãn người nói tại chỗ và xuất PDF." },
+      { start: 56, en: "Click any Key Decision to jump straight to its highlighted transcript.", vi: "Nhấn vào một quyết định, hệ thống nhảy thẳng tới đoạn transcript tô sáng." },
+      { start: 66, en: "Verify the exact audio timestamp and approve in one click.", vi: "Kiểm chứng đúng giọng nói theo timestamp và phê duyệt ngay lập tức." },
+      { start: 76, en: "Admin monitors DB, RabbitMQ, RustFS, and all 5 AI workers live.", vi: "Quản trị viên theo dõi trực tiếp toàn bộ hạ tầng và 5 AI worker." },
+      { start: 85, en: `${FULL_NAME} — Faster, verifiable meeting minutes. Thanks for watching.`, vi: `${FULL_NAME} giúp tạo biên bản nhanh, minh bạch và sẵn sàng triển khai. Cảm ơn bạn đã theo dõi.` }
+    ];
+
+    let t = 0;
+    let playing = true;
+    let voiceOn = false;
+    let lastCue = -1;
+    let availableVoices = [];
+
+    const scenes = [...document.querySelectorAll(".scene")];
+    const reveals = [...document.querySelectorAll(".reveal")];
+    const stepCards = [...document.querySelectorAll(".step-card")];
+    const nodes = [...document.querySelectorAll(".node")];
+    const workerCards = [...document.querySelectorAll(".worker-card")];
+
+    const subEl = document.getElementById("subtitle");
+    const fillEl = document.getElementById("fill");
+    const timeEl = document.getElementById("timeLabel");
+    const playBtn = document.getElementById("playBtn");
+    const voiceBtn = document.getElementById("voiceBtn");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const s1Counter = document.getElementById("s1Counter");
+    const demoCursor = document.getElementById("demoCursor");
+    const kdCard = document.getElementById("kdCard");
+    const hlRow = document.getElementById("hlRow");
+    const tabLabel = document.getElementById("tabLabel");
+    const approveBadge = document.getElementById("approveBadge");
+
+    const fmt = (s) => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const all = window.speechSynthesis.getVoices();
+      const vi = all.filter((v) => v.lang.toLowerCase().startsWith("vi"));
+      availableVoices = vi.length ? vi : all;
+      voiceSelect.innerHTML = "";
+      availableVoices.forEach((v, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = v.name.replace(/Microsoft |Google /g, "");
+        voiceSelect.appendChild(opt);
+      });
+      // Prefer deep male Vietnamese voice (NamMinh / Nam / An / Male) to emulate Adam narrator
+      const maleIdx = availableVoices.findIndex((v) =>
+        /namminh|nam\b|\ban\b|male/i.test(v.name)
+      );
+      if (maleIdx >= 0) voiceSelect.value = String(maleIdx);
+    }
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function speak(text) {
+      if (!voiceOn || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const selected = availableVoices[Number(voiceSelect.value)];
+      if (selected) u.voice = selected;
+      u.lang = "vi-VN";
+      // Lower pitch slightly + steady cadence for warm Adam-style narrator tone
+      u.pitch = 0.88;
+      u.rate = 1.04;
+      window.speechSynthesis.speak(u);
+    }
+
+    function render() {
+      scenes.forEach((s) => {
+        s.classList.toggle("active", t >= Number(s.dataset.start) && t < Number(s.dataset.end));
+      });
+
+      reveals.forEach((el) => {
+        el.classList.toggle("in", t >= Number(el.dataset.at));
+      });
+
+      if (t < 15) {
+        s1Counter.textContent = `${Math.min(60, Math.floor((t / 13) * 60))} min`;
+        const activeNode = Math.floor(t / 2.2) % nodes.length;
+        nodes.forEach((n, i) => n.classList.toggle("speaking", i === activeNode));
+      }
+
+      stepCards.forEach((c) => {
+        const [a, b] = c.dataset.lit.split("-").map(Number);
+        c.classList.toggle("lit", t >= a && t < b);
+      });
+
+      if (t >= 56 && t < 76) {
+        if (t < 60) {
+          demoCursor.style.left = "28%"; demoCursor.style.top = "52%";
+          kdCard.classList.remove("clicked");
+          hlRow.classList.remove("hl");
+          tabLabel.textContent = "Biên bản (Minutes)";
+          approveBadge.textContent = "Ready for Review";
+          approveBadge.className = "tag blue";
+        } else if (t < 66) {
+          demoCursor.style.left = "22%"; demoCursor.style.top = "48%";
+          kdCard.classList.add("clicked");
+          hlRow.classList.add("hl");
+          tabLabel.textContent = "Âm thanh & Nội dung (Synced)";
+        } else {
+          demoCursor.style.left = "88%"; demoCursor.style.top = "12%";
+          kdCard.classList.add("clicked");
+          hlRow.classList.add("hl");
+          approveBadge.textContent = "Approved · PDF Ready";
+          approveBadge.className = "tag green";
+        }
+      }
+
+      workerCards.forEach((w) => {
+        w.classList.toggle("online", t >= Number(w.dataset.at));
+      });
+
+      let idx = 0;
+      for (let i = cues.length - 1; i >= 0; i--) {
+        if (t >= cues[i].start) { idx = i; break; }
+      }
+      subEl.textContent = cues[idx].en;
+      if (idx !== lastCue) {
+        lastCue = idx;
+        speak(cues[idx].vi);
+      }
+
+      fillEl.style.width = `${(t / DURATION) * 100}%`;
+      timeEl.textContent = `${fmt(t)} / ${fmt(DURATION)}`;
+    }
+
+    setInterval(() => {
+      if (!playing) return;
+      t += 0.2;
+      if (t >= DURATION) {
+        t = DURATION;
+        playing = false;
+        playBtn.textContent = "Play";
+      }
+      render();
+    }, 200);
+
+    playBtn.onclick = () => {
+      if (t >= DURATION) t = 0;
+      playing = !playing;
+      playBtn.textContent = playing ? "Pause" : "Play";
+      if (!playing && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+
+    document.getElementById("restartBtn").onclick = () => {
+      t = 0;
+      lastCue = -1;
+      playing = true;
+      playBtn.textContent = "Pause";
+      render();
+    };
+
+    voiceBtn.onclick = () => {
+      voiceOn = !voiceOn;
+      voiceBtn.textContent = voiceOn ? "Voice (Adam-style VI): ON" : "Voice (Adam-style VI): OFF";
+      if (!voiceOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      else { lastCue = -1; render(); }
+    };
+
+    voiceSelect.onchange = () => {
+      if (voiceOn) { lastCue = -1; render(); }
+    };
+
+    document.getElementById("track").onclick = (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      t = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) * DURATION;
+      lastCue = -1;
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>

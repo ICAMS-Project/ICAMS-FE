@@ -116,7 +116,7 @@ export function PublicHeader() {
                 text-muted-foreground
               "
             >
-              {tr("Không gian họp", "Meeting Workspace")}
+              {tr("Biên bản cuộc họp AI", "AI Meeting Minutes")}
             </p>
           </div>
         </Link>

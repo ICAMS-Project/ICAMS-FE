@@ -75,7 +75,7 @@ export const en: Translations = {
     aiAndAudioServices: "AI & AUDIO SERVICES",
     securityAndMonitoring: "SECURITY & MONITORING",
     systemSettings: "System Settings",
-    meetingWorkspace: "Meeting Workspace",
+    meetingWorkspace: "AI Meeting Minutes",
     serviceStatus: "Service Status",
     globalSearchPlaceholder: "Search meetings, transcripts...",
   },
