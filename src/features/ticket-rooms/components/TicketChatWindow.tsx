@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import {
   Send,
-  UserCheck,
   CheckCircle2,
   Lock,
   RotateCcw,
@@ -20,7 +19,6 @@ import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Input } from "@/shared/components/ui/input";
 import { TicketStatusBadge } from "./TicketStatusBadge";
-import { AssignAdminModal } from "./AssignAdminModal";
 import { useTicketRoomChat, useUpdateTicketRoomStatus } from "../hooks";
 import { getTicketRecipientMeta } from "../utils";
 import { useAuthStore } from "@/features/auth/store";
@@ -47,7 +45,6 @@ export function TicketChatWindow({
 
   const [inputText, setInputText] = useState("");
   const [copiedId, setCopiedId] = useState(false);
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [attachStorageId, setAttachStorageId] = useState("");
   const [showAttachInput, setShowAttachInput] = useState(false);
 
@@ -205,31 +202,9 @@ export function TicketChatWindow({
           </div>
         </div>
 
-        {/* Header Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Chọn / đổi người nhận (System Admin hoặc Thành viên cùng Workspace) */}
-          {!isClosed && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsAssignModalOpen(true)}
-              className="h-8 text-xs gap-1.5"
-            >
-              <UserCheck className="size-3.5 text-primary" />
-              <span>
-                {recipientMeta?.recipientMode === "workspace"
-                  ? `${tr("Người nhận", "Recipient")}: ${recipientMeta.recipientName || tr("Thành viên", "Member")}`
-                  : targetRoom?.assignedAdmin
-                  ? `${tr("Phụ trách", "Assignee")}: ${(targetRoom.assignedAdmin as { fullName?: string }).fullName || "Admin"}`
-                  : isAdmin
-                  ? tr("Phân công xử lý", "Assign Handler")
-                  : tr("Đổi người nhận", "Change Recipient")}
-              </span>
-            </Button>
-          )}
-
-          {/* Status Changer Actions */}
-          {isAdmin ? (
+        {/* Header Actions: Chỉ System Admin mới được thay đổi trạng thái / đóng thẻ */}
+        {isAdmin && (
+          <div className="flex items-center gap-2 shrink-0">
             <select
               value={roomStatus}
               onChange={(e) =>
@@ -242,22 +217,8 @@ export function TicketChatWindow({
               <option value="in_progress">{tr("Đang xử lý", "In Progress")}</option>
               <option value="closed">{tr("Đã đóng", "Closed")}</option>
             </select>
-          ) : (
-            // Customer: chỉ có quyền đóng ticket khi chưa đóng
-            !isClosed && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleStatusChange("closed")}
-                disabled={updateStatusMutation.isPending}
-                className="h-8 text-xs gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10"
-              >
-                <Lock className="size-3.5" />
-                {tr("Đóng ticket", "Close Ticket")}
-              </Button>
-            )
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* 2. Initial Message / Context Banner */}
@@ -553,15 +514,6 @@ export function TicketChatWindow({
           </div>
         )}
       </div>
-
-      {/* Assign Modal for Admin */}
-      <AssignAdminModal
-        open={isAssignModalOpen}
-        onOpenChange={setIsAssignModalOpen}
-        ticketRoomId={roomId}
-        currentAdminId={targetRoom?.assignedAdminId}
-        onSuccess={onRefreshRoom}
-      />
     </div>
   );
 }

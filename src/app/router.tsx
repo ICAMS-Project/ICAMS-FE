@@ -171,6 +171,7 @@ export const router = createBrowserRouter([
       { path: "users", element: <AdminUsersPage /> },
       { path: "roles", element: <AdminRolesPage /> },
       { path: "logs", element: <AdminLogsPage /> },
+      { path: "backups", element: <Navigate to="/admin/settings" replace /> },
       { path: "settings", element: <AdminSettingsPage /> },
       {
         path: "notifications",

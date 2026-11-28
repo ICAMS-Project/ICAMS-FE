@@ -143,6 +143,18 @@ export const API_ENDPOINTS = {
         DB: "/health/db",
         RABBITMQ: "/health/rabbitmq",
         RUSTFS: "/health/rustfs",
+        AI: "/health/ai",
+    },
+    SYSTEM_SETTINGS: {
+        LIST: "/system-settings",
+        UPDATE: "/system-settings",
+        RESET: "/system-settings/reset",
+    },
+    BACKUPS: {
+        LIST: "/backups",
+        DOWNLOAD: "/backups/download",
+        STATUS: "/backups/status",
+        RUN: "/backups/run",
     },
 };
 
@@ -224,4 +236,8 @@ export const QUERY_KEYS = {
     HEALTH_DB: ["health", "db"],
     HEALTH_RABBITMQ: ["health", "rabbitmq"],
     HEALTH_RUSTFS: ["health", "rustfs"],
+    HEALTH_AI: ["health", "ai"],
+    SYSTEM_SETTINGS: ["system-settings"],
+    BACKUPS: ["backups"],
+    BACKUPS_STATUS: ["backups", "status"],
 };

@@ -5,7 +5,7 @@ export interface BaseHealthResponse {
   status: HealthStatus;
   alive: boolean;
   latencyMs: number;
-  message: string;
+  message?: string;
   checkedAt: string;
 }
 
@@ -45,4 +45,49 @@ export interface RustFsHealthResponse extends BaseHealthResponse {
   port: number;
   bucketsCount: number;
   buckets: RustFsBucket[];
+}
+
+export interface AiHealthQueryParams {
+  probe?: boolean;
+  strict?: boolean;
+}
+
+export interface AiGatewayInfo {
+  name: string;
+  uptime_ms: number;
+  pm2_connected: boolean;
+  bus_connected: boolean;
+  sse_clients: number;
+  ws_clients: number;
+}
+
+export interface AiWorkerSummary {
+  total_workers: number;
+  alive_workers: number;
+  down_workers: number;
+}
+
+export interface AiWorkerItem {
+  id: number;
+  name: string;
+  status: string;
+  pid: number;
+  restarts: number;
+  uptime_ms: number;
+  cpu: number;
+  memory_mb: number;
+  alive: boolean;
+  http_alive: boolean;
+  http_status: number;
+  latency_ms: number;
+}
+
+export interface AiHealthResponse extends BaseHealthResponse {
+  service: "ai-workers" | string;
+  gatewayUrl: string;
+  httpStatus: number;
+  gateway: AiGatewayInfo;
+  summary: AiWorkerSummary;
+  workers: AiWorkerItem[];
+  checked_at?: string;
 }

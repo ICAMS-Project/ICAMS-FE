@@ -40,8 +40,10 @@ import {
 import {
   useAudioSegments,
   useAudioSegmentsByUpload,
+  useUpdateAudioSegment,
 } from "@/features/audio-segments/hooks/useAudioSegments";
 import type { AudioSegment } from "@/features/audio-segments/types";
+import { useMeetingGuests } from "@/features/guest-meeting";
 import type { ParticipantItem } from "./Step1Upload";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
 import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
@@ -79,12 +81,19 @@ export interface ActionItem {
   assigneeName: string;
   dueDate: string;
   completed: boolean;
+  transcriptIds?: string[];
+}
+
+export interface KeyDecisionMeta {
+  id?: string;
+  transcriptIds: string[];
 }
 
 export interface MeetingMinutesData {
   executiveSummary: string;
   keyDiscussions: string[];
   keyDecisions: string[];
+  keyDecisionMeta?: KeyDecisionMeta[];
   actionItems: ActionItem[];
   isApproved: boolean;
   approvedBy?: string;
@@ -178,7 +187,31 @@ const parseMinuteData = (
   }
 
   const m = currentMinute as Record<string, unknown>;
-  const decisions = splitPoints(m.keyDecisions ?? m.key_decisions);
+  const rawKeyDecisions = m.keyDecisions ?? m.key_decisions;
+  const decisions = splitPoints(rawKeyDecisions);
+  const keyDecisionMeta: KeyDecisionMeta[] = Array.isArray(rawKeyDecisions)
+    ? rawKeyDecisions
+        .filter((kd) => {
+          const text = extractPointText(kd);
+          return text.length > 0 && text.toLowerCase() !== "chưa xác định";
+        })
+        .map((kd) => {
+          if (kd && typeof kd === "object") {
+            const obj = kd as Record<string, unknown>;
+            const rawTranscripts = Array.isArray(obj.transcripts) ? obj.transcripts : [];
+            const transcriptIds = rawTranscripts
+              .map((t) =>
+                t && typeof t === "object" ? String((t as Record<string, unknown>).id || "") : ""
+              )
+              .filter(Boolean);
+            return {
+              id: obj.id ? String(obj.id) : undefined,
+              transcriptIds,
+            };
+          }
+          return { transcriptIds: [] };
+        })
+    : [];
   const discussions = splitPoints(m.conclusions ?? m.keyDiscussions ?? m.key_discussions);
 
   const rawActionItems = (m.actionItems || m.action_items || []) as unknown[];
@@ -192,6 +225,12 @@ const parseMinuteData = (
       })
       .map((itemUnknown: unknown, idx: number) => {
         const item = (itemUnknown && typeof itemUnknown === "object" ? itemUnknown : {}) as Record<string, unknown>;
+        const rawTranscripts = Array.isArray(item.transcripts) ? item.transcripts : [];
+        const transcriptIds = rawTranscripts
+          .map((t) =>
+            t && typeof t === "object" ? String((t as Record<string, unknown>).id || "") : ""
+          )
+          .filter(Boolean);
         return {
           id: String(item.id || `act-${idx}`),
           task: String(item.description || item.task || ""),
@@ -200,6 +239,7 @@ const parseMinuteData = (
             ? new Date(String(item.deadline)).toLocaleDateString("vi-VN")
             : String(item.dueDate || _tr("Chưa xác định", "TBD")),
           completed: item.status === "completed" || Boolean(item.completed),
+          transcriptIds,
         };
       });
   }
@@ -226,6 +266,7 @@ const parseMinuteData = (
       _tr("Chưa có nội dung tóm tắt cho biên bản cuộc họp này.", "No executive summary available for these meeting minutes yet."),
     keyDiscussions: discussions,
     keyDecisions: decisions,
+    keyDecisionMeta,
     actionItems: mappedActions,
     isApproved,
     approvedBy,
@@ -270,6 +311,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
   const currentUserSystemRole = useAuthStore((s) => s.role);
   const { data: meetingUsersData } = useMeetingInformationUsers(meetingId || "");
+  const { data: meetingGuests } = useMeetingGuests(meetingId);
 
   const currentUserMeetingMember = React.useMemo(() => {
     if (!currentUserId || !meetingUsersData?.meetingUsers) return null;
@@ -317,6 +359,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const { data: meetingDetail } = useMeetingInformationDetail(meetingId || "");
   const { data: apiTranscripts, isLoading: isLoadingTranscripts } = useTranscripts();
   const updateTranscriptMutation = useUpdateTranscript();
+  const updateAudioSegmentMutation = useUpdateAudioSegment();
   const { data: allSegments, isLoading: isLoadingAllSegments } = useAudioSegments();
   const { data: meetingUploads } = useAudioUploadsByMeeting(meetingId);
   const { data: voiceSamples } = useVoiceSamples();
@@ -843,24 +886,70 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   }
   const [editingUtteranceId, setEditingUtteranceId] = useState<string | null>(null);
   const [editingUtteranceText, setEditingUtteranceText] = useState<string>("");
+  const [editingUtteranceSpeaker, setEditingUtteranceSpeaker] = useState<string>("");
+  const [isCustomSpeakerMode, setIsCustomSpeakerMode] = useState<boolean>(false);
   const [localTranscriptOverrides, setLocalTranscriptOverrides] = useState<Record<string, string>>({});
+  const [localSpeakerOverrides, setLocalSpeakerOverrides] = useState<Record<string, string>>({});
+  const [highlightedTranscriptIds, setHighlightedTranscriptIds] = useState<string[]>([]);
+  const [highlightSourceLabel, setHighlightSourceLabel] = useState<string>("");
+  const utteranceRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
+  const pendingScrollHighlightRef = React.useRef<boolean>(false);
 
-  const handleStartEditUtterance = (utt: { id: string; text: string }) => {
+  const speakerOptions = React.useMemo(() => {
+    const names = new Set<string>();
+    const addName = (val?: string | null) => {
+      const cleaned = val?.trim();
+      if (
+        cleaned &&
+        cleaned.toLowerCase() !== "unknown" &&
+        !cleaned.includes("@")
+      ) {
+        names.add(cleaned);
+      }
+    };
+
+    participants.forEach((p) => addName(p.name));
+    (meetingUsersData?.meetingUsers || []).forEach((m) =>
+      addName(m.user?.fullName || m.user?.email)
+    );
+    (meetingGuests || []).forEach((g) => addName(g.name));
+
+    return Array.from(names);
+  }, [participants, meetingUsersData, meetingGuests]);
+
+  const handleStartEditUtterance = (utt: {
+    id: string;
+    text: string;
+    speaker: string;
+  }) => {
     if (minutes.isApproved || !canEditTranscript) return;
     setEditingUtteranceId(utt.id);
     setEditingUtteranceText(utt.text);
+    setEditingUtteranceSpeaker(utt.speaker);
+    setIsCustomSpeakerMode(false);
   };
 
   const handleSaveEditUtterance = async (utt: {
     id: string;
+    text: string;
+    speaker: string;
     transcriptId?: string;
     audioSegmentId?: string;
     audioUploadId?: string;
     segmentId?: string;
+    startTime?: number;
+    endTime?: number;
+    confidenceScore?: number;
   }) => {
     const trimmed = editingUtteranceText.trim();
-    if (!trimmed) {
-      toast.warning("Nội dung lời thoại không được để trống!");
+    const trimmedSpeaker = editingUtteranceSpeaker.trim();
+    if (utt.transcriptId && !trimmed) {
+      toast.warning(
+        tr(
+          "Nội dung lời thoại không được để trống!",
+          "Utterance text cannot be empty!"
+        )
+      );
       return;
     }
 
@@ -868,28 +957,87 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     const targetSegmentId = String(utt.audioSegmentId || utt.segmentId || "");
     const targetUploadId = String(utt.audioUploadId || effectiveAudioUploadId || audioUploadId || "");
 
-    try {
-      await updateTranscriptMutation.mutateAsync({
-        id: targetTranscriptId,
-        payload: {
-          transcriptText: trimmed,
-          audioSegmentId: targetSegmentId,
-          audioUploadId: targetUploadId,
-        },
-      });
-      setLocalTranscriptOverrides((prev) => ({
-        ...prev,
-        [utt.id]: trimmed,
-      }));
+    const textChanged = Boolean(utt.transcriptId) && trimmed !== utt.text;
+    const speakerChanged =
+      Boolean(targetSegmentId) &&
+      Boolean(trimmedSpeaker) &&
+      trimmedSpeaker !== utt.speaker;
+
+    if (!textChanged && !speakerChanged) {
       setEditingUtteranceId(null);
       setEditingUtteranceText("");
-      toast.success("Cập nhật nội dung transcript thành công!");
+      setEditingUtteranceSpeaker("");
+      setIsCustomSpeakerMode(false);
+      return;
+    }
+
+    try {
+      if (textChanged) {
+        await updateTranscriptMutation.mutateAsync({
+          id: targetTranscriptId,
+          payload: {
+            transcriptText: trimmed,
+            audioSegmentId: targetSegmentId,
+            audioUploadId: targetUploadId,
+          },
+        });
+        setLocalTranscriptOverrides((prev) => ({
+          ...prev,
+          [utt.id]: trimmed,
+        }));
+      }
+
+      if (speakerChanged) {
+        await updateAudioSegmentMutation.mutateAsync({
+          id: targetSegmentId,
+          payload: {
+            person: trimmedSpeaker,
+            startTime: utt.startTime ?? 0,
+            endTime: utt.endTime ?? 0,
+            confidenceScore: utt.confidenceScore ?? 0,
+            audioUploadId: targetUploadId,
+          },
+        });
+        if (targetUploadId) {
+          queryClient.invalidateQueries({
+            queryKey: ["audio-segments", "by-upload", targetUploadId],
+          });
+        }
+        setLocalSpeakerOverrides((prev) => ({
+          ...prev,
+          [utt.id]: trimmedSpeaker,
+        }));
+      }
+
+      setEditingUtteranceId(null);
+      setEditingUtteranceText("");
+      setEditingUtteranceSpeaker("");
+      setIsCustomSpeakerMode(false);
+      toast.success(
+        textChanged && speakerChanged
+          ? tr(
+              "Cập nhật lời thoại và người nói thành công!",
+              "Updated transcript and speaker label!"
+            )
+          : speakerChanged
+          ? tr(
+              "Cập nhật nhãn người nói thành công!",
+              "Updated speaker label successfully!"
+            )
+          : tr(
+              "Cập nhật nội dung transcript thành công!",
+              "Updated transcript text successfully!"
+            )
+      );
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
-      console.error("Lỗi cập nhật transcript:", err);
+      console.error("Lỗi cập nhật transcript / speaker:", err);
       toast.error(
         error?.response?.data?.message ||
-          "Không thể cập nhật nội dung transcript. Vui lòng thử lại!"
+          tr(
+            "Không thể cập nhật nội dung. Vui lòng thử lại!",
+            "Could not update utterance. Please try again!"
+          )
       );
     }
   };
@@ -943,15 +1091,17 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       summary: nextSummary,
       conclusions: nextDiscussions.join("\n"),
       keyDecisions: nextDecisions
-        .map((d) => d.trim())
-        .filter(Boolean)
-        .map((content) => ({ content, transcriptIds: [] })),
+        .map((d, idx) => ({
+          content: d.trim(),
+          transcriptIds: minutes.keyDecisionMeta?.[idx]?.transcriptIds || [],
+        }))
+        .filter((item) => item.content.length > 0),
       actionItems: (nextActions || []).map((act) => ({
         description: act.task,
         personResponsible: act.assigneeName?.trim() || undefined,
         deadline: parseActionDeadlineToIso(act.dueDate),
         status: act.completed ? "completed" : "pending",
-        transcriptIds: [],
+        transcriptIds: act.transcriptIds || [],
       })),
       status: nextStatus,
       participants:
@@ -1292,9 +1442,26 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         const segmentUrl = seg?.url || (seg?.segmentStorageObject as { url?: string } | undefined)?.url || undefined;
 
         const uttId = String(t.id || idx);
+        const overriddenSpeaker = localSpeakerOverrides[uttId];
+        const finalSpeaker =
+          overriddenSpeaker !== undefined ? overriddenSpeaker : speakerName;
+        const finalIsUnknown =
+          overriddenSpeaker !== undefined
+            ? overriddenSpeaker.trim().toLowerCase() === "unknown"
+            : isUnknown;
+        const rawConfidenceScore =
+          seg?.confidenceScore !== undefined &&
+          seg?.confidenceScore !== null &&
+          !isNaN(Number(seg.confidenceScore))
+            ? Number(seg.confidenceScore)
+            : 0;
+
+        const rawExtra = t as unknown as Record<string, unknown>;
         return {
           id: uttId,
           transcriptId: t.id ? String(t.id) : undefined,
+          keyDecisionId: rawExtra.keyDecisionId ? String(rawExtra.keyDecisionId) : undefined,
+          actionItemId: rawExtra.actionItemId ? String(rawExtra.actionItemId) : undefined,
           audioSegmentId: t.audioSegmentId
             ? String(t.audioSegmentId)
             : seg?.id
@@ -1305,9 +1472,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             : effectiveAudioUploadId
             ? String(effectiveAudioUploadId)
             : undefined,
-          speaker: speakerName,
-          isUnknown,
+          speaker: finalSpeaker,
+          isUnknown: finalIsUnknown,
           confidencePercent,
+          confidenceScore: rawConfidenceScore,
           timeline: timelineStr,
           startTime,
           endTime,
@@ -1507,6 +1675,64 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       u.speaker.toLowerCase().includes(transcriptSearch.toLowerCase()) ||
       (u.segmentId && u.segmentId.toLowerCase().includes(transcriptSearch.toLowerCase()))
   );
+
+  const handleJumpToLinkedTranscripts = (options: {
+    transcriptIds?: string[];
+    keyDecisionId?: string;
+    actionItemId?: string;
+    label: string;
+  }) => {
+    const idSet = new Set<string>(options.transcriptIds || []);
+    activeUtterances.forEach((u) => {
+      if (
+        (options.keyDecisionId && u.keyDecisionId === options.keyDecisionId) ||
+        (options.actionItemId && u.actionItemId === options.actionItemId)
+      ) {
+        if (u.transcriptId) idSet.add(u.transcriptId);
+        idSet.add(u.id);
+      }
+    });
+
+    const matchedIds = Array.from(idSet);
+    if (matchedIds.length === 0) {
+      toast.info(
+        tr(
+          "Mục này chưa có đoạn transcript liên kết.",
+          "No linked transcript segments for this item."
+        )
+      );
+      return;
+    }
+
+    setHighlightedTranscriptIds(matchedIds);
+    setHighlightSourceLabel(options.label);
+    setTranscriptSearch("");
+    pendingScrollHighlightRef.current = true;
+    setActiveTab("audio_transcript");
+  };
+
+  React.useEffect(() => {
+    if (
+      activeTab === "audio_transcript" &&
+      pendingScrollHighlightRef.current &&
+      highlightedTranscriptIds.length > 0
+    ) {
+      const firstMatch = filteredUtterances.find(
+        (u) =>
+          highlightedTranscriptIds.includes(u.id) ||
+          (u.transcriptId ? highlightedTranscriptIds.includes(u.transcriptId) : false)
+      );
+      if (firstMatch) {
+        const el = utteranceRefs.current[firstMatch.id];
+        if (el) {
+          pendingScrollHighlightRef.current = false;
+          setTimeout(() => {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 100);
+        }
+      }
+    }
+  }, [activeTab, highlightedTranscriptIds, filteredUtterances]);
 
   const [selectedPdfMinuteId, setSelectedPdfMinuteId] = useState<string>("");
   const sendPdfEmailMutation = useSendMeetingPdfEmail();
@@ -1982,14 +2208,38 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     {tr("Chưa xác định quyết định chính thức nào trong cuộc họp này.", "No official decisions identified in this meeting yet.")}
                   </p>
                 ) : (
-                  minutes.keyDecisions.map((decision, index) => (
-                    <div key={index} className="flex items-start gap-2">
-                      <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0 stroke-[2.5]" />
-                      <p className="text-xs text-foreground leading-relaxed flex-1">
-                        {decision}
-                      </p>
-                    </div>
-                  ))
+                  minutes.keyDecisions.map((decision, index) => {
+                    const meta = minutes.keyDecisionMeta?.[index];
+                    const linkedCount = meta?.transcriptIds?.length || 0;
+                    return (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() =>
+                          handleJumpToLinkedTranscripts({
+                            transcriptIds: meta?.transcriptIds,
+                            keyDecisionId: meta?.id,
+                            label: decision,
+                          })
+                        }
+                        className="w-full text-left flex items-start gap-2 rounded-xl px-2 py-1.5 -mx-2 hover:bg-amber-500/10 transition-colors cursor-pointer group"
+                        title={tr(
+                          "Nhấn để xem các đoạn transcript liên quan",
+                          "Click to jump to related transcript segments"
+                        )}
+                      >
+                        <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0 stroke-[2.5]" />
+                        <p className="text-xs text-foreground leading-relaxed flex-1 group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
+                          {decision}
+                        </p>
+                        {linkedCount > 0 && (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                            {linkedCount} transcript
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -2195,38 +2445,59 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      minutes.actionItems.map((item) => (
-                        <tr
-                          key={item.id}
-                          className="hover:bg-muted/20 transition-colors"
-                        >
-                          <td className="py-3 px-3 text-center">
-                            <input
-                              type="checkbox"
-                              checked={item.completed}
-                              disabled
-                              className="size-4 rounded text-blue-600 accent-blue-600 opacity-80"
-                            />
-                          </td>
-                          <td className="py-3 px-3">
-                            <span
-                              className={`text-xs text-foreground ${
-                                item.completed
-                                  ? "line-through text-muted-foreground"
-                                  : ""
-                              }`}
-                            >
-                              {item.task}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 font-medium text-foreground whitespace-nowrap">
-                            {item.assigneeName}
-                          </td>
-                          <td className="py-3 px-3 font-mono text-muted-foreground whitespace-nowrap">
-                            {item.dueDate}
-                          </td>
-                        </tr>
-                      ))
+                      minutes.actionItems.map((item) => {
+                        const linkedCount = item.transcriptIds?.length || 0;
+                        return (
+                          <tr
+                            key={item.id}
+                            onClick={() =>
+                              handleJumpToLinkedTranscripts({
+                                transcriptIds: item.transcriptIds,
+                                actionItemId: item.id,
+                                label: item.task,
+                              })
+                            }
+                            title={tr(
+                              "Nhấn để xem các đoạn transcript liên quan",
+                              "Click to jump to related transcript segments"
+                            )}
+                            className="hover:bg-amber-500/10 transition-colors cursor-pointer group"
+                          >
+                            <td className="py-3 px-3 text-center">
+                              <input
+                                type="checkbox"
+                                checked={item.completed}
+                                disabled
+                                className="size-4 rounded text-blue-600 accent-blue-600 opacity-80"
+                              />
+                            </td>
+                            <td className="py-3 px-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`text-xs text-foreground group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors ${
+                                    item.completed
+                                      ? "line-through text-muted-foreground"
+                                      : ""
+                                  }`}
+                                >
+                                  {item.task}
+                                </span>
+                                {linkedCount > 0 && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                    {linkedCount} transcript
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 font-medium text-foreground whitespace-nowrap">
+                              {item.assigneeName}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-muted-foreground whitespace-nowrap">
+                              {item.dueDate}
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -2538,6 +2809,30 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               </div>
             </div>
 
+            {highlightedTranscriptIds.length > 0 && (
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-500/15 border border-amber-400/70 text-xs">
+                <div className="min-w-0 flex-1">
+                  <span className="font-semibold text-amber-900 dark:text-amber-200">
+                    {tr("Các đoạn transcript liên quan:", "Related transcript segments:")}{" "}
+                  </span>
+                  <span className="text-amber-800 dark:text-amber-300 truncate">
+                    {highlightSourceLabel}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightedTranscriptIds([]);
+                    setHighlightSourceLabel("");
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 transition-colors cursor-pointer"
+                >
+                  <X className="size-3" />
+                  <span>{tr("Bỏ đánh dấu", "Clear")}</span>
+                </button>
+              </div>
+            )}
+
             <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
               {(isLoadingTranscripts || isLoadingAllSegments) && activeUtterances.length === 0 ? (
                 <div className="py-8 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
@@ -2552,13 +2847,21 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 filteredUtterances.map((utt) => {
                   const isPlayingThis = playingSnippet?.id === utt.id;
                   const isEditingThis = editingUtteranceId === utt.id;
+                  const isHighlightedBySource =
+                    highlightedTranscriptIds.includes(utt.id) ||
+                    (utt.transcriptId ? highlightedTranscriptIds.includes(utt.transcriptId) : false);
 
                   return (
                     <div
                       key={utt.id}
+                      ref={(el) => {
+                        utteranceRefs.current[utt.id] = el;
+                      }}
                       className={`group p-3.5 rounded-2xl border transition-all space-y-1.5 ${
                         isPlayingThis || isEditingThis
                           ? "bg-blue-50/60 dark:bg-blue-950/40 border-blue-500 shadow-xs ring-1 ring-blue-500/30"
+                          : isHighlightedBySource
+                          ? "bg-amber-100/90 dark:bg-amber-500/20 border-amber-400 dark:border-amber-400/70 shadow-sm ring-2 ring-amber-400/50"
                           : "bg-muted/10 border-border/70 hover:bg-muted/20"
                       }`}
                     >
@@ -2573,6 +2876,11 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           >
                             <HighlightedUtteranceText text={utt.speaker} keyword={transcriptSearch} />
                           </span>
+                          {isHighlightedBySource && (
+                            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-semibold bg-amber-400/30 text-amber-900 dark:text-amber-200 border border-amber-500/40 shrink-0">
+                              {tr("Liên quan", "Linked")}
+                            </span>
+                          )}
                           {utt.confidencePercent && (
                             <span
                               className={`px-1.5 py-0.5 rounded-md text-[9px] font-semibold border shrink-0 ${
@@ -2593,7 +2901,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {canEditTranscript && !minutes.isApproved && !isEditingThis && utt.transcriptId && (
+                          {canEditTranscript &&
+                            !minutes.isApproved &&
+                            !isEditingThis &&
+                            (utt.transcriptId || utt.audioSegmentId || utt.segmentId) && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -2601,7 +2912,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                 handleStartEditUtterance(utt);
                               }}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 transition-colors cursor-pointer"
-                              title={tr("Chỉnh sửa nội dung lời thoại này", "Edit this transcript utterance")}
+                              title={tr("Chỉnh sửa người nói và nội dung lời thoại", "Edit speaker label and utterance text")}
                             >
                               <Pencil className="size-3" />
                               <span>{tr("Sửa", "Edit")}</span>
@@ -2643,6 +2954,63 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
 
                       {isEditingThis ? (
                         <div className="pt-1 space-y-2 animate-in fade-in">
+                          {(utt.audioSegmentId || utt.segmentId) && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[11px] font-medium text-muted-foreground shrink-0">
+                                {tr("Người nói:", "Speaker:")}
+                              </span>
+                              {!isCustomSpeakerMode ? (
+                                <select
+                                  value={
+                                    speakerOptions.includes(editingUtteranceSpeaker) ||
+                                    editingUtteranceSpeaker === utt.speaker
+                                      ? editingUtteranceSpeaker
+                                      : "__custom__"
+                                  }
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val === "__custom__") {
+                                      setIsCustomSpeakerMode(true);
+                                    } else {
+                                      setEditingUtteranceSpeaker(val);
+                                    }
+                                  }}
+                                  className="h-7 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                                >
+                                  {!speakerOptions.includes(utt.speaker) && utt.speaker && (
+                                    <option value={utt.speaker}>{utt.speaker}</option>
+                                  )}
+                                  {speakerOptions.map((name) => (
+                                    <option key={name} value={name}>
+                                      {name}
+                                    </option>
+                                  ))}
+                                  <option value="__custom__">
+                                    {tr("+ Nhập tên khác...", "+ Enter custom name...")}
+                                  </option>
+                                </select>
+                              ) : (
+                                <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">
+                                  <input
+                                    type="text"
+                                    value={editingUtteranceSpeaker}
+                                    onChange={(e) => setEditingUtteranceSpeaker(e.target.value)}
+                                    placeholder={tr("Nhập tên người nói...", "Enter speaker name...")}
+                                    className="h-7 flex-1 rounded-lg border border-blue-400 bg-background px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setIsCustomSpeakerMode(false)}
+                                    className="h-7 px-2 text-[11px] text-muted-foreground hover:bg-muted rounded-lg cursor-pointer"
+                                  >
+                                    {tr("Chọn danh sách", "List")}
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <textarea
                             rows={2}
                             value={editingUtteranceText}
@@ -2656,6 +3024,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               if (e.key === "Escape") {
                                 setEditingUtteranceId(null);
                                 setEditingUtteranceText("");
+                                setEditingUtteranceSpeaker("");
+                                setIsCustomSpeakerMode(false);
                               }
                             }}
                             placeholder={tr("Nhập nội dung lời thoại...", "Enter utterance text...")}
@@ -2666,10 +3036,15 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              disabled={updateTranscriptMutation.isPending}
+                              disabled={
+                                updateTranscriptMutation.isPending ||
+                                updateAudioSegmentMutation.isPending
+                              }
                               onClick={() => {
                                 setEditingUtteranceId(null);
                                 setEditingUtteranceText("");
+                                setEditingUtteranceSpeaker("");
+                                setIsCustomSpeakerMode(false);
                               }}
                               className="h-7 px-2.5 text-xs text-muted-foreground hover:bg-muted rounded-lg gap-1 cursor-pointer"
                             >
@@ -2681,12 +3056,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                               size="sm"
                               disabled={
                                 updateTranscriptMutation.isPending ||
-                                !editingUtteranceText.trim()
+                                updateAudioSegmentMutation.isPending ||
+                                (Boolean(utt.transcriptId) && !editingUtteranceText.trim())
                               }
                               onClick={() => handleSaveEditUtterance(utt)}
                               className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg gap-1 cursor-pointer"
                             >
-                              {updateTranscriptMutation.isPending ? (
+                              {updateTranscriptMutation.isPending ||
+                              updateAudioSegmentMutation.isPending ? (
                                 <Loader2 className="size-3 animate-spin" />
                               ) : (
                                 <Check className="size-3" />

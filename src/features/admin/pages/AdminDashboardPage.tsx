@@ -72,6 +72,7 @@ export default function AdminDashboardPage() {
     dbQuery,
     rabbitMqQuery,
     rustFsQuery,
+    aiQuery,
     isFetching: fetchingHealth,
     refetchAll: refetchHealth,
   } = useSystemHealth();
@@ -130,14 +131,6 @@ export default function AdminDashboardPage() {
     () => users.filter((u) => u.isActive !== "active").length,
     [users]
   );
-  const adminUsersCount = useMemo(
-    () => users.filter((u) => isSystemAdmin(u.role)).length,
-    [users]
-  );
-  const customerUsersCount = useMemo(
-    () => users.length - adminUsersCount,
-    [users, adminUsersCount]
-  );
 
   const activeWorkspacesCount = useMemo(
     () => workspaces.filter((w) => w.isActive === "active").length,
@@ -155,22 +148,6 @@ export default function AdminDashboardPage() {
         (s) => s.sampleStatus?.trim().toLowerCase() !== "deleted"
       ),
     [allVoiceSamples]
-  );
-
-  const completedAudioCount = useMemo(
-    () =>
-      audioUploads.filter((a) => a.processingStatus === "completed").length,
-    [audioUploads]
-  );
-
-  const pendingAudioCount = useMemo(
-    () =>
-      audioUploads.filter(
-        (a) =>
-          a.processingStatus === "processing" ||
-          a.processingStatus === "pending"
-      ).length,
-    [audioUploads]
   );
 
   // Top 5 Recent Users sorted by createdAt desc (NO User ID displayed)
@@ -247,7 +224,37 @@ export default function AdminDashboardPage() {
     return "down";
   };
 
-  // System Services Health (PostgreSQL, RabbitMQ, RustFS from live /health/* APIs)
+  const workerDisplayNames: Record<string, { label: string; icon: typeof Cpu }> = {
+    "wk-payannote": { label: "Pyannote Diarization (wk-payannote)", icon: Mic },
+    "wk-speechbrain": { label: "SpeechBrain Voiceprint (wk-speechbrain)", icon: Mic },
+    "wk-stt": { label: "STT Whisper Pipeline (wk-stt)", icon: Cpu },
+    "wk-llm": { label: "LLM Minutes Engine (wk-llm)", icon: Cpu },
+    "wk-tran-embedding": { label: "Transcript Embedding (wk-tran-embedding)", icon: Cpu },
+  };
+
+  const aiWorkerServices = (aiQuery.data?.workers || []).map((worker) => {
+    const meta = workerDisplayNames[worker.name] || {
+      label: worker.name,
+      icon: Cpu,
+    };
+    const isOnline =
+      !aiQuery.isError &&
+      worker.alive &&
+      worker.http_alive &&
+      worker.status === "online";
+    return {
+      name: meta.label,
+      healthState: aiQuery.isLoading
+        ? ("checking" as const)
+        : isOnline
+        ? ("operational" as const)
+        : ("down" as const),
+      detail: `${worker.status} • ${worker.latency_ms}ms • ${worker.memory_mb} MB`,
+      icon: meta.icon,
+    };
+  });
+
+  // System Services Health (PostgreSQL, RabbitMQ, RustFS, AI Workers from live /health/* APIs)
   const systemServices = [
     {
       name: "API Gateway (FastAPI / Core)",
@@ -273,26 +280,18 @@ export default function AdminDashboardPage() {
       detail: undefined as string | undefined,
       icon: HardDrive,
     },
-    {
-      name: "STT Whisper Pipeline",
-      healthState: "operational" as const,
-      detail: `${completedAudioCount} ${tr("bản ghi hoàn tất", "recordings completed")}${
-        pendingAudioCount > 0 ? ` • ${pendingAudioCount} ${tr("đang xử lý", "processing")}` : ""
-      }`,
-      icon: Cpu,
-    },
-    {
-      name: "Speaker Diarization Engine",
-      healthState: "operational" as const,
-      detail: `${validVoiceSamples.length} ${tr("mẫu giọng nói sẵn sàng đối soát", "voice profiles ready for matching")}`,
-      icon: Mic,
-    },
-    {
-      name: "RBAC & Phân quyền Hệ thống",
-      healthState: "operational" as const,
-      detail: `${adminUsersCount} ${tr("Quản trị viên", "Admin")} • ${customerUsersCount} ${tr("Khách hàng", "Customer")}`,
-      icon: ShieldCheck,
-    },
+    ...(aiWorkerServices.length > 0
+      ? aiWorkerServices
+      : [
+          {
+            name: "AI Workers & Gateway",
+            healthState: getHealthState(aiQuery),
+            detail: aiQuery.isLoading
+              ? tr("Đang kiểm tra các AI model...", "Checking AI models...")
+              : tr("Không lấy được trạng thái AI workers", "Unable to fetch AI workers"),
+            icon: Cpu,
+          },
+        ]),
   ];
 
   return (

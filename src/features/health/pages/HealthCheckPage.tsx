@@ -1,4 +1,4 @@
-import { Database, Server, HardDrive, RefreshCw } from "lucide-react";
+import { Database, Server, HardDrive, RefreshCw, Cpu } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { useTranslation } from "@/shared/i18n";
@@ -7,12 +7,13 @@ import { HealthServiceCard } from "../components";
 
 export default function HealthCheckPage() {
   const { tr } = useTranslation();
-  const { dbQuery, rabbitMqQuery, rustFsQuery, isFetching, refetchAll } =
+  const { dbQuery, rabbitMqQuery, rustFsQuery, aiQuery, isFetching, refetchAll } =
     useSystemHealth();
 
   const db = dbQuery.data;
   const rabbitMq = rabbitMqQuery.data;
   const rustFs = rustFsQuery.data;
+  const ai = aiQuery.data;
 
   return (
     <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6">
@@ -42,7 +43,7 @@ export default function HealthCheckPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* PostgreSQL */}
         <HealthServiceCard
           title="PostgreSQL"
@@ -135,6 +136,41 @@ export default function HealthCheckPage() {
                     className="text-[10px] font-mono px-2 py-0.5"
                   >
                     {bucket.name}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+        </HealthServiceCard>
+
+        {/* AI Workers & Gateway */}
+        <HealthServiceCard
+          title="AI Workers & Gateway"
+          subtitle={
+            ai
+              ? `${ai.gateway?.name || "wk-log-gateway"} • ${ai.summary?.alive_workers ?? 0}/${ai.summary?.total_workers ?? 0} workers`
+              : "GET /health/ai"
+          }
+          icon={<Cpu className="size-5" />}
+          data={ai}
+          isLoading={aiQuery.isLoading}
+          isFetching={aiQuery.isFetching}
+          isError={aiQuery.isError}
+          onRefresh={() => void aiQuery.refetch()}
+        >
+          {ai?.workers && ai.workers.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[10px] text-muted-foreground uppercase font-semibold">
+                AI Workers ({ai.summary?.alive_workers ?? 0}/{ai.summary?.total_workers ?? ai.workers.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                {ai.workers.map((worker) => (
+                  <Badge
+                    key={worker.id}
+                    variant={worker.alive ? "secondary" : "destructive"}
+                    className="text-[10px] font-mono px-2 py-0.5"
+                  >
+                    {worker.name} ({worker.latency_ms}ms)
                   </Badge>
                 ))}
               </div>

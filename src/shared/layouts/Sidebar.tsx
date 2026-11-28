@@ -14,10 +14,6 @@ import { cn } from "@/lib/utils";
 import { useLogoutMutation } from "@/features/auth/hooks/useAuthMutation";
 import { useGetMeQuery } from "@/features/auth/hooks";
 import { useAuthStore } from "@/features/auth/store";
-import { useRequestRevisions } from "@/features/request-revisions/hooks";
-import { getUserPendingRevisionCount } from "@/features/request-revisions/utils/revisionBadge";
-import { useMyWorkspaces } from "@/features/workspaces/hooks";
-import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { isCustomer } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 
@@ -34,26 +30,12 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
   const currentUser = meUser || storeUser;
   const userRole = currentUser?.role || storeRole;
   const isCustomerUser = isCustomer(userRole);
-  const { data: revisions = [] } = useRequestRevisions();
-  const { data: myWorkspaces = [] } = useMyWorkspaces();
-  const { data: allMeetings = [] } = useMeetingInformation();
-  const pendingRevisionsCount = getUserPendingRevisionCount(
-    revisions,
-    currentUser,
-    Array.isArray(myWorkspaces) ? myWorkspaces : [],
-    Array.isArray(allMeetings) ? allMeetings : []
-  );
 
   const navigation = [
     { name: t("nav.dashboard"), href: "/dashboard", icon: LayoutDashboard },
     { name: t("nav.workspaces"), href: "/workspaces", icon: FolderOpen },
     { name: tr("Thông tin cuộc họp được mời", "Invited Meeting Information"), href: "/invited-meetings", icon: Video },
-    {
-      name: t("nav.revisions"),
-      href: "/revisions",
-      icon: FileEdit,
-      badge: pendingRevisionsCount > 0 ? String(pendingRevisionsCount) : undefined,
-    },
+    { name: t("nav.revisions"), href: "/revisions", icon: FileEdit },
     { name: t("nav.voiceProfiles"), href: "/voice-samples", icon: Mic },
     ...(!isCustomerUser ? [{ name: t("nav.history"), href: "/history", icon: History }] : []),
     { name: t("nav.tickets"), href: "/tickets", icon: Headphones },
@@ -113,11 +95,6 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
                 )}
               />
               <span className="flex-1 truncate">{item.name}</span>
-              {"badge" in item && item.badge && (
-                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold bg-primary text-primary-foreground">
-                  {item.badge}
-                </span>
-              )}
             </Link>
               );
             })}

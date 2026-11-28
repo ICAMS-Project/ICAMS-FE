@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/shared/constants";
 import { healthService } from "../services";
+import type { AiHealthQueryParams } from "../types";
 
 interface HealthQueryOptions {
   enabled?: boolean;
@@ -37,26 +38,47 @@ export function useRustFsHealth(options?: HealthQueryOptions) {
   });
 }
 
+export function useAiHealth(options?: HealthQueryOptions & AiHealthQueryParams) {
+  const probe = options?.probe ?? true;
+  const strict = options?.strict ?? false;
+  return useQuery({
+    queryKey: [...QUERY_KEYS.HEALTH_AI, { probe, strict }],
+    queryFn: () => healthService.getAiHealth({ probe, strict }),
+    enabled: options?.enabled ?? true,
+    refetchInterval: options?.refetchInterval ?? false,
+    retry: false,
+  });
+}
+
 export function useSystemHealth(options?: HealthQueryOptions) {
   const dbQuery = useDbHealth(options);
   const rabbitMqQuery = useRabbitMqHealth(options);
   const rustFsQuery = useRustFsHealth(options);
+  const aiQuery = useAiHealth(options);
 
   const isLoading =
-    dbQuery.isLoading || rabbitMqQuery.isLoading || rustFsQuery.isLoading;
+    dbQuery.isLoading ||
+    rabbitMqQuery.isLoading ||
+    rustFsQuery.isLoading ||
+    aiQuery.isLoading;
   const isFetching =
-    dbQuery.isFetching || rabbitMqQuery.isFetching || rustFsQuery.isFetching;
+    dbQuery.isFetching ||
+    rabbitMqQuery.isFetching ||
+    rustFsQuery.isFetching ||
+    aiQuery.isFetching;
 
   const refetchAll = () => {
     void dbQuery.refetch();
     void rabbitMqQuery.refetch();
     void rustFsQuery.refetch();
+    void aiQuery.refetch();
   };
 
   return {
     dbQuery,
     rabbitMqQuery,
     rustFsQuery,
+    aiQuery,
     isLoading,
     isFetching,
     refetchAll,

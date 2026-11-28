@@ -15,8 +15,6 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogoutMutation, useGetMeQuery } from "@/features/auth/hooks";
-import { useRequestRevisions } from "@/features/request-revisions/hooks";
-import { getAdminPendingRevisionCount } from "@/features/request-revisions/utils/revisionBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { useTranslation } from "@/shared/i18n";
 
@@ -43,8 +41,6 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
   const currentUser = meUser || storeUser;
-  const { data: revisions = [] } = useRequestRevisions();
-  const pendingRequestsCount = getAdminPendingRevisionCount(revisions, currentUser);
 
   const adminNavSections: NavSection[] = [
     {
@@ -56,7 +52,6 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
           name: tr("Yêu cầu xét duyệt", "Requests"),
           href: "/admin/revisions",
           icon: Inbox,
-          badge: pendingRequestsCount > 0 ? String(pendingRequestsCount) : undefined,
         },
         { name: t("nav.users"), href: "/admin/users", icon: Users },
         { name: t("nav.roles"), href: "/admin/roles", icon: ShieldCheck },
