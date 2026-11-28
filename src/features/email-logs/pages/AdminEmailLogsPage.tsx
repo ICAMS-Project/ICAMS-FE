@@ -8,7 +8,6 @@ import {
   Eye,
   Loader2,
   Mail,
-  Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -142,17 +141,6 @@ export default function AdminEmailLogsPage() {
               }`}
             />
             <span>{tr("Làm mới", "Refresh")}</span>
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingLog(null);
-              setFormOpen(true);
-            }}
-            className="h-9 text-xs gap-1.5 shadow-sm"
-          >
-            <Plus className="size-3.5" />
-            <span>{tr("Tạo log mới", "New Log")}</span>
           </Button>
         </div>
       </div>
