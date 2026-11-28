@@ -11,6 +11,7 @@ import {
   Headphones,
   Play,
   MicOff,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
@@ -169,7 +170,7 @@ export function MeetingInformationTable({
 }: MeetingInformationTableProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t, isEnglish } = useTranslation();
+  const { t, tr, isEnglish } = useTranslation();
   const dateLocale = isEnglish ? "en-GB" : "vi-VN";
   const isAdminPath = location.pathname.startsWith("/admin");
 
@@ -224,6 +225,7 @@ export function MeetingInformationTable({
                   : "";
 
                 const isActive = m.status === "active";
+                const canOpenMeeting = isActive || isWorkspaceManager || isAdminPath;
                 const targetWsId = workspaceId || m.workspaceId;
                 const detailUrl = targetWsId
                   ? isAdminPath
@@ -238,8 +240,20 @@ export function MeetingInformationTable({
                 return (
                   <tr
                     key={m.id}
-                    onClick={() => navigate(detailUrl)}
-                    className="hover:bg-muted/30 transition-colors group cursor-pointer"
+                    onClick={canOpenMeeting ? () => navigate(detailUrl) : undefined}
+                    title={
+                      !canOpenMeeting
+                        ? tr(
+                            "Cuộc họp đang tạm ngưng — chỉ Quản lý Workspace mới có thể xem",
+                            "Meeting is paused — only Workspace Manager can view"
+                          )
+                        : undefined
+                    }
+                    className={
+                      canOpenMeeting
+                        ? "hover:bg-muted/30 transition-colors group cursor-pointer"
+                        : "bg-muted/15 opacity-65 cursor-not-allowed select-none"
+                    }
                   >
                     {/* Cuộc họp (Title & Description) */}
                     <td className="py-4 px-4 max-w-xs sm:max-w-md">
@@ -248,9 +262,19 @@ export function MeetingInformationTable({
                           <Calendar className="size-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-bold text-sm text-foreground truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                          <p
+                            className={`font-bold text-sm text-foreground truncate flex items-center gap-1.5 ${
+                              canOpenMeeting
+                                ? "group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
+                                : ""
+                            }`}
+                          >
                             <span>{m.title}</span>
-                            <ArrowRight className="size-3 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-blue-600" />
+                            {canOpenMeeting ? (
+                              <ArrowRight className="size-3 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-blue-600" />
+                            ) : (
+                              <Lock className="size-3.5 text-muted-foreground shrink-0" />
+                            )}
                           </p>
                           <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
                             {m.description || t("meetingTable.noDescription")}
@@ -298,9 +322,19 @@ export function MeetingInformationTable({
                       {audioInfo.hasAudio ? (
                         <button
                           type="button"
-                          onClick={() => setSelectedMeetingForAudio(m)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 transition-all group/btn cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
-                          title={t("meetingTable.listenAgainTitle")}
+                          disabled={!canOpenMeeting}
+                          onClick={() => {
+                            if (canOpenMeeting) setSelectedMeetingForAudio(m);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 transition-all group/btn cursor-pointer shadow-2xs hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                          title={
+                            !canOpenMeeting
+                              ? tr(
+                                  "Cuộc họp đang tạm ngưng — chỉ Quản lý Workspace mới có thể xem",
+                                  "Meeting is paused — only Workspace Manager can view"
+                                )
+                              : t("meetingTable.listenAgainTitle")
+                          }
                         >
                           <span className="size-4.5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 group-hover/btn:scale-110 shadow-xs">
                             <Play className="size-2.5 ml-0.5" />
@@ -342,7 +376,7 @@ export function MeetingInformationTable({
                     >
                       <div className="flex items-center justify-end gap-1">
                         {/* Quick Listen Button if Audio is Available */}
-                        {audioInfo.hasAudio && (
+                        {audioInfo.hasAudio && canOpenMeeting && (
                           <Button
                             variant="ghost"
                             size="icon"

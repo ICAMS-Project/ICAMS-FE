@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { jwtDecode } from "jwt-decode";
-import { Calendar, ArrowUpRight, Video, FolderKanban } from "lucide-react";
+import { Calendar, ArrowUpRight, Video, FolderKanban, Lock } from "lucide-react";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useAuthStore } from "@/features/auth/store";
 import { useMeetingInformation } from "@/features/meeting-information/hooks";
@@ -280,23 +280,23 @@ export function InvitedExternalMeetingsSection({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {externalMeetings.map((meeting) => {
           const isActive = (meeting.status || "").toLowerCase() === "active";
-          return (
-            <Link
-              key={meeting.id}
-              to={`/meetings/${meeting.id}`}
-              className="group rounded-2xl border border-border/80 bg-card p-4 shadow-xs hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between gap-3"
-            >
+          const cardContent = (
+            <>
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                       <Video className="size-4" />
                     </div>
-                    <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors truncate">
+                    <h3 className={`text-sm font-bold text-foreground truncate ${isActive ? "group-hover:text-primary transition-colors" : ""}`}>
                       {meeting.title}
                     </h3>
                   </div>
-                  <ArrowUpRight className="size-4 text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+                  {isActive ? (
+                    <ArrowUpRight className="size-4 text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+                  ) : (
+                    <Lock className="size-4 text-muted-foreground shrink-0" />
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -320,7 +320,7 @@ export function InvitedExternalMeetingsSection({
                       />
                       {isActive
                         ? tr("Đang hoạt động", "Active")
-                        : tr("Đã kết thúc", "Ended")}
+                        : tr("Tạm ngưng", "Paused")}
                     </span>
                   )}
                 </div>
@@ -342,7 +342,28 @@ export function InvitedExternalMeetingsSection({
                   </span>
                 )}
               </div>
+            </>
+          );
+
+          return isActive ? (
+            <Link
+              key={meeting.id}
+              to={`/meetings/${meeting.id}`}
+              className="group rounded-2xl border border-border/80 bg-card p-4 shadow-xs hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between gap-3"
+            >
+              {cardContent}
             </Link>
+          ) : (
+            <div
+              key={meeting.id}
+              title={tr(
+                "Cuộc họp đang tạm ngưng — chỉ Quản lý Workspace mới có thể xem",
+                "Meeting is paused — only Workspace Manager can view"
+              )}
+              className="rounded-2xl border border-border/80 bg-card/60 p-4 opacity-65 cursor-not-allowed select-none flex flex-col justify-between gap-3"
+            >
+              {cardContent}
+            </div>
           );
         })}
       </div>

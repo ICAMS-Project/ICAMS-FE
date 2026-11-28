@@ -20,6 +20,7 @@ import AdminDashboardPage from "@/features/admin/pages/AdminDashboardPage";
 import AdminUsersPage from "@/features/admin/pages/AdminUsersPage";
 import AdminRolesPage from "@/features/admin/pages/AdminRolesPage";
 import AdminLogsPage from "@/features/admin/pages/AdminLogsPage";
+import { AdminEmailLogsPage } from "@/features/email-logs";
 import AdminSettingsPage from "@/features/admin/pages/AdminSettingsPage";
 import AdminRequestsPage from "@/features/admin/pages/AdminRequestsPage";
 import ManageWorkspaceList from "@/features/workspaces/pages/ManageWorkspaceList";
@@ -171,6 +172,7 @@ export const router = createBrowserRouter([
       { path: "users", element: <AdminUsersPage /> },
       { path: "roles", element: <AdminRolesPage /> },
       { path: "logs", element: <AdminLogsPage /> },
+      { path: "email-logs", element: <AdminEmailLogsPage /> },
       { path: "backups", element: <Navigate to="/admin/settings" replace /> },
       { path: "settings", element: <AdminSettingsPage /> },
       {

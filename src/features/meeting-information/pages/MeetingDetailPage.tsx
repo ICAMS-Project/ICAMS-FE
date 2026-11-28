@@ -817,20 +817,32 @@ export default function MeetingDetailPage() {
     );
   }
 
-  if (!meetingDetail || !canAccessMeeting) {
+  const isMeetingPaused = Boolean(
+    meetingDetail && (meetingDetail.status || "").toLowerCase() !== "active"
+  );
+  const isBlockedByPausedStatus = isMeetingPaused && !isUserWorkspaceManager;
+
+  if (!meetingDetail || !canAccessMeeting || isBlockedByPausedStatus) {
     return (
       <div className="p-8 max-w-2xl mx-auto text-center space-y-4">
         <div className="size-12 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
           <ShieldAlert className="size-6" />
         </div>
         <h2 className="text-base font-bold text-foreground">
-          {tr("Không có quyền truy cập cuộc họp", "Meeting Access Denied")}
+          {isBlockedByPausedStatus
+            ? tr("Cuộc họp đang tạm ngưng", "Meeting is Paused")
+            : tr("Không có quyền truy cập cuộc họp", "Meeting Access Denied")}
         </h2>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          {tr(
-            "Bạn không được mời tham gia cuộc họp này hoặc cuộc họp không tồn tại.",
-            "You were not invited to this meeting or it does not exist."
-          )}
+          {isBlockedByPausedStatus
+            ? tr(
+                "Chỉ Quản lý Workspace mới có quyền truy cập cuộc họp đang ở trạng thái tạm ngưng.",
+                "Only Workspace Managers can view a meeting that is currently paused."
+              )
+            : tr(
+                "Bạn không được mời tham gia cuộc họp này hoặc cuộc họp không tồn tại.",
+                "You were not invited to this meeting or it does not exist."
+              )}
         </p>
         <Link to={isAdminPath ? "/admin/workspaces" : "/workspaces"}>
           <Button variant="outline" size="sm">

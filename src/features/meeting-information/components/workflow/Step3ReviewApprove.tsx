@@ -250,7 +250,7 @@ const parseMinuteData = (
     typeof m.approvedBy === "string" && m.approvedBy
       ? m.approvedBy
       : isApproved
-      ? _tr("Người chủ trì", "Host")
+      ? _tr("Quản lý", "Manager")
       : undefined;
   const approvedAt = m.approvedAt
     ? new Date(String(m.approvedAt)).toLocaleString("vi-VN")
@@ -329,6 +329,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const isParticipantOnly = Boolean(
     effectiveRole && !isUserSecretary && !isUserManager
   );
+  const isEmailBlockedForParticipant = isParticipantOnly && !isWorkspaceManager;
   const canEditMinutes =
     !isReadOnly &&
     !isParticipantOnly &&
@@ -1125,25 +1126,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
       console.error("Lỗi lưu biên bản:", err);
       toast.error("Không thể lưu biên bản xuống hệ thống!");
       return false;
-    }
-  };
-
-  // Approval Handlers: Only Manager / Admin can approve
-  const handleApprove = async () => {
-    try {
-      const ok = await saveMinuteToBackend(undefined, "approved");
-      if (ok) {
-        setMinutes((prev) => ({
-          ...prev,
-          isApproved: true,
-          approvedBy: tr("Người chủ trì", "Host"),
-          approvedAt: new Date().toLocaleString("vi-VN"),
-        }));
-        toast.success("Phê duyệt biên bản cuộc họp thành công!");
-      }
-    } catch (err) {
-      console.error("Lỗi phê duyệt:", err);
-      toast.error("Không thể phê duyệt biên bản cuộc họp!");
     }
   };
 
@@ -2568,16 +2550,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                           )}
                     </p>
                   </div>
-
-                  {isUserManager && (
-                    <Button
-                      type="button"
-                      onClick={handleApprove}
-                      className="w-full h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer"
-                    >
-                      {tr("Phê duyệt", "Approve")}
-                    </Button>
-                  )}
                 </div>
               )}
 
@@ -2608,11 +2580,18 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={!minutes.isApproved || !meetingId || sendPdfEmailMutation.isPending}
+                  disabled={
+                    !minutes.isApproved ||
+                    !meetingId ||
+                    sendPdfEmailMutation.isPending ||
+                    isEmailBlockedForParticipant
+                  }
                   onClick={() => meetingId && sendPdfEmailMutation.mutate(meetingId)}
                   title={
                     !minutes.isApproved
                       ? tr("Cần phê duyệt chính thức trước khi gửi email", "Official approval required before sending email")
+                      : isEmailBlockedForParticipant
+                      ? tr("Thành viên (Participant) không có quyền gửi email biên bản", "Participants cannot send minutes emails")
                       : undefined
                   }
                   className="w-full h-10 text-xs font-semibold rounded-xl gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -2644,7 +2623,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       setMinutes((prev) => ({
                         ...prev,
                         isApproved: true,
-                        approvedBy: tr("Người chủ trì", "Host"),
+                        approvedBy: tr("Quản lý", "Manager"),
                         approvedAt: new Date().toLocaleString("vi-VN"),
                       }));
                       await saveMinuteToBackend(undefined, "approved");

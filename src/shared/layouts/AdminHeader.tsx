@@ -117,6 +117,7 @@ export function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
     if (path.startsWith("/admin/voice-models")) return t("voiceProfiles.title");
     if (path.startsWith("/admin/audio-pipeline")) return t("nav.audioPipeline");
     if (path.startsWith("/admin/logs")) return t("nav.logs");
+    if (path.startsWith("/admin/email-logs")) return tr("Nhật ký Email", "Email Logs");
     if (path.startsWith("/admin/settings")) return t("nav.systemSettings");
     if (path.startsWith("/admin/notifications")) return tr("Thông báo", "Notifications");
     return t("nav.adminConsole");

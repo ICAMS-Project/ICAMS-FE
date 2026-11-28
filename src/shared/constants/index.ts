@@ -159,6 +159,10 @@ export const API_ENDPOINTS = {
     AUDIT_LOGS: {
         LIST: "/audit-logs",
     },
+    EMAIL_LOGS: {
+        BASE: "/email-logs",
+        BY_ID: (id: string | number) => `/email-logs/${id}`,
+    },
 };
 
 export const QUERY_KEYS = {
@@ -244,4 +248,11 @@ export const QUERY_KEYS = {
     BACKUPS: ["backups"],
     BACKUPS_STATUS: ["backups", "status"],
     AUDIT_LOGS: ["audit-logs"],
+    EMAIL_LOGS: ["email-logs"],
+    EMAIL_LOGS_LIST: (params?: {
+        meetingMinutesId?: string;
+        page?: number;
+        limit?: number;
+    }) => ["email-logs", "list", params || {}],
+    EMAIL_LOG_DETAIL: (id: string | number) => ["email-log", id],
 };

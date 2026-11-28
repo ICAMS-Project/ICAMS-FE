@@ -11,6 +11,7 @@ import {
   Cpu,
   Headphones,
   Inbox,
+  Mail,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store";
@@ -69,6 +70,7 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
       title: t("nav.securityAndMonitoring"),
       items: [
         { name: t("nav.logs"), href: "/admin/logs", icon: Activity, badge: t("common.live") },
+        { name: tr("Nhật ký Email", "Email Logs"), href: "/admin/email-logs", icon: Mail },
         { name: t("nav.systemSettings"), href: "/admin/settings", icon: Settings },
       ],
     },
