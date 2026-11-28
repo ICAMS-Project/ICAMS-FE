@@ -156,6 +156,9 @@ export const API_ENDPOINTS = {
         STATUS: "/backups/status",
         RUN: "/backups/run",
     },
+    AUDIT_LOGS: {
+        LIST: "/audit-logs",
+    },
 };
 
 export const QUERY_KEYS = {
@@ -240,4 +243,5 @@ export const QUERY_KEYS = {
     SYSTEM_SETTINGS: ["system-settings"],
     BACKUPS: ["backups"],
     BACKUPS_STATUS: ["backups", "status"],
+    AUDIT_LOGS: ["audit-logs"],
 };

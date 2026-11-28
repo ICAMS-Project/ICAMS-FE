@@ -74,7 +74,7 @@ export default function WorkspaceDetail() {
     const currentMember = wsUsers.find(
       (u) => String(u.userId) === currentUserId
     );
-    return Boolean(currentMember && isManager(currentMember.role));
+    return Boolean(currentMember && isManager(currentMember.workspaceRole));
   }, [workspace, currentUserId]);
 
   const {

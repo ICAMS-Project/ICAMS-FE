@@ -15,7 +15,7 @@ export const auditLogService = {
     if (params?.method) cleanParams.method = params.method;
 
     const response = await apiClient.get<AuditLogsResponse>(
-      API_ENDPOINTS.AUDIT_LOGS.LIST,
+      API_ENDPOINTS.AUDIT_LOGS?.LIST || "/audit-logs",
       { params: cleanParams }
     );
     return response as unknown as AuditLogsResponse;
