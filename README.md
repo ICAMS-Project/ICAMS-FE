@@ -65,35 +65,77 @@ docker-compose.yml        Cấu hình chạy container
 nginx.conf                Cấu hình Nginx phục vụ SPA
 ```
 
+## Công nghệ &amp; Yêu cầu hệ thống (Tech Stack &amp; Requirements)
+
+### Công nghệ phần mềm sử dụng
+| Nhóm | Công nghệ / Phiên bản |
+| :--- | :--- |
+| **Core** | React `19.2.x`, TypeScript `~6.0.x`, Vite `8.x` |
+| **Routing &amp; Server State** | React Router DOM `v7`, TanStack Query `v5` |
+| **Client State &amp; Form** | Zustand `v5`, React Hook Form `v7`, Zod `v4` |
+| **UI &amp; Styling** | Tailwind CSS `v4`, Radix UI / shadcn, Lucide Icons, Framer Motion, Sonner, Next Themes |
+| **Networking &amp; Export** | Axios (JWT + Refresh Token Queue), Socket.IO Client, jsPDF, html2canvas |
+| **Lint &amp; Runtime** | ESLint `10`, TypeScript ESLint, Node.js `20+` (khuyến nghị `22 LTS`), Docker, Nginx |
+
+### Yêu cầu phần cứng &amp; môi trường tối thiểu
+- **Máy phát triển / Build Frontend**: CPU `2+ cores`, RAM tối thiểu `4 GB` (khuyến nghị `8 GB+` khi chạy `npm run build` hoặc `docker compose up --build`), dung lượng trống `>= 2 GB`.
+- **Phần mềm cần cài đặt**: `Node.js >= 20` (hoặc `Node 22`), `npm >= 10`, `Git`; nếu triển khai container cần thêm `Docker` và `Docker Compose`.
+- **Thiết bị người dùng cuối**: Trình duyệt hiện đại (Chrome, Edge, Firefox) hỗ trợ Web Audio API và **Microphone** (để ghi âm trực tiếp hồ sơ giọng nói `>= 10s`).
+- **Backend phụ thuộc**: Cần có **ICAMS Backend API** đang chạy (mặc định cổng `7894`, cùng PostgreSQL, RabbitMQ, RustFS S3 và các AI Workers ở phía server).
+
 ## Chạy ở môi trường local (Run it locally)
 
-Yêu cầu: **Node.js 20+**, **npm**.
-
 ```bash
-# 1. Cài đặt dependencies
+# Bước 1: Cài đặt thư viện
 npm install
 
-# 2. Cấu hình biến môi trường (.env hoặc public/env-config.js)
-# VITE_API_URL=http://localhost:7894/
+# Bước 2: Cấu hình biến môi trường
+# Tạo hoặc chỉnh sửa file .env ở thư mục gốc:
+#   VITE_API_URL=http://localhost:7894/
+#   VITE_PORT=5173
+# (Hoặc chỉnh trực tiếp public/env-config.js khi test runtime config)
 
-# 3. Chạy môi trường development (Vite HMR tại http://localhost:5173)
+# Bước 3: Chạy chế độ phát triển (Vite HMR tại http://localhost:5173)
 npm run dev
 
-# 4. Kiểm tra lint & build production
+# Bước 4: Kiểm tra chất lượng code & build thử production
 npm run lint
 npm run build
 npm run preview
 ```
 
-## Triển khai với Docker (Deploy)
+## Triển khai &amp; Deploy (Deployment)
 
-Dự án sử dụng `dockerfile` 2 giai đoạn (`node:22-alpine` build `dist/`, sau đó chạy bằng `serve` ở cổng `5173`) kèm entrypoint tự động ghi `dist/env-config.js` từ biến môi trường `VITE_API_URL` khi container khởi động:
+### Cách 1: Triển khai nhanh bằng Docker Compose (Khuyến nghị)
+Dự án sử dụng `dockerfile` 2 giai đoạn (`node:22-alpine` build `dist/` rồi phục vụ bằng `serve` ở cổng `5173`). Khi container khởi động, `entrypoint.sh` tự động ghi `VITE_API_URL` vào `/app/dist/env-config.js` nên **có thể đổi URL Backend mà không cần build lại image**.
 
 ```bash
+# Chỉnh VITE_API_URL trong docker-compose.yml (mặc định http://192.168.20.195:7894/)
 docker compose up -d --build
+
+# Xem log container
+docker logs -f icam_frontend
 ```
 
-Có thể truyền trực tiếp `VITE_API_URL` qua `docker run -e` hoặc Portainer mà không cần build lại image.
+### Cách 2: Docker Run / Portainer (truyền biến môi trường runtime)
+```bash
+docker build -f dockerfile -t icams-meeting-fe:latest .
+docker run -d \
+  --name icam_frontend \
+  --restart always \
+  -p 5173:5173 \
+  -e VITE_API_URL=https://api.your-domain.com/ \
+  icams-meeting-fe:latest
+```
+
+### Cách 3: Deploy file tĩnh với Nginx
+```bash
+# 1. Build thư mục dist/
+npm run build
+
+# 2. Copy toàn bộ dist/ lên /usr/share/nginx/html/ và sử dụng cấu hình nginx.conf đi kèm
+#    (đã cấu hình sẵn try_files cho React Router SPA, nén Gzip, cache assets 1 năm và no-cache index.html)
+```
 
 ## Lưu ý kỹ thuật quan trọng (Things worth knowing)
 

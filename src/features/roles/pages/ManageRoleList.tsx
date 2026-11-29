@@ -286,7 +286,7 @@ export default function ManageRoleList() {
                             )}
                           </div>
                           <div>
-                            <div className="flex items-center gap-1.5 font-bold text-foreground capitalize group-hover/item:text-primary transition-colors">
+                            <div className="flex items-center gap-1.5 font-bold text-foreground group-hover/item:text-primary transition-colors">
                               <span>{getRoleDisplayName(role.name)}</span>
                               {isSystemAdminRole && (
                                 <span className="rounded bg-primary/10 px-1.5 py-0.2 text-[9px] font-bold text-primary border border-primary/20">

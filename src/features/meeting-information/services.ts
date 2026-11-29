@@ -16,7 +16,11 @@ export const meetingInformationService = {
       API_ENDPOINTS.MEETING_INFORMATION.BASE,
       { params: workspaceId ? { workspaceId } : undefined }
     );
-    return response as unknown as MeetingInformationListResponse;
+    if (Array.isArray(response)) {
+      return response;
+    }
+    const wrapped = response as unknown as { data?: MeetingInformationListResponse };
+    return Array.isArray(wrapped?.data) ? wrapped.data : [];
   },
 
   // GET /meeting-information/{id} - Lấy chi tiết biên bản cuộc họp theo ID (System Admin, Mana, Manager, Participant, Secretary)

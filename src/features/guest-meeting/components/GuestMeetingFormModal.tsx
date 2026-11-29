@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   UserPlus,
   Edit,
@@ -19,7 +19,10 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import { useMeetingInformation } from "@/features/meeting-information/hooks";
+import {
+  useMeetingInformation,
+  useMeetingInformationUsers,
+} from "@/features/meeting-information/hooks";
 import { useTranslation } from "@/shared/i18n";
 import {
   createGuestMeetingSchema,
@@ -27,6 +30,7 @@ import {
 } from "../schema";
 import {
   useCreateGuestMeeting,
+  useMeetingGuests,
   useUpdateGuestMeeting,
 } from "../hooks";
 import { getGuestAudioUrl } from "../services";
@@ -63,6 +67,32 @@ export function GuestMeetingFormModal({
   const [file, setFile] = useState<File | null>(null);
   const [useSse, setUseSse] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const { data: meetingUsersData } = useMeetingInformationUsers(
+    open ? meetingInformationId : ""
+  );
+  const { data: existingGuests = [] } = useMeetingGuests(
+    open ? meetingInformationId : ""
+  );
+
+  const existingMeetingEmails = useMemo(() => {
+    const set = new Set<string>();
+    (meetingUsersData?.meetingUsers || []).forEach((m) => {
+      const em = (m.user?.email || "").trim().toLowerCase();
+      if (em) set.add(em);
+    });
+    (existingGuests || []).forEach((g) => {
+      if (isEditMode && guest && String(g.id) === String(guest.id)) return;
+      const em = (g.email || "").trim().toLowerCase();
+      if (em) set.add(em);
+    });
+    return set;
+  }, [meetingUsersData, existingGuests, isEditMode, guest]);
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const isDuplicateEmail = Boolean(
+    normalizedEmail && existingMeetingEmails.has(normalizedEmail)
+  );
 
   const [prevSyncKey, setPrevSyncKey] = useState("");
   const syncKey = open
@@ -110,6 +140,16 @@ export function GuestMeetingFormModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    if (isDuplicateEmail) {
+      setErrorMsg(
+        tr(
+          "Email này đã được thêm vào cuộc họp, không thể thêm lại.",
+          "This email has already been added to the meeting and cannot be added again."
+        )
+      );
+      return;
+    }
 
     if (isEditMode && guest) {
       const parsed = updateGuestMeetingSchema.safeParse({
@@ -251,11 +291,26 @@ export function GuestMeetingFormModal({
               <Input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errorMsg) setErrorMsg(null);
+                }}
                 placeholder="guest@example.com"
                 disabled={isSubmitting}
-                className="h-9 text-xs rounded-xl"
+                className={`h-9 text-xs rounded-xl ${
+                  isDuplicateEmail
+                    ? "border-destructive focus-visible:ring-destructive/30"
+                    : ""
+                }`}
               />
+              {isDuplicateEmail && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {tr(
+                    "Email này đã có trong cuộc họp, không thể thêm lại.",
+                    "This email is already in the meeting."
+                  )}
+                </p>
+              )}
             </div>
           </div>
 
@@ -401,7 +456,7 @@ export function GuestMeetingFormModal({
             <Button
               type="submit"
               size="sm"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isDuplicateEmail}
               className="h-9 text-xs rounded-xl gap-1.5"
             >
               {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}

@@ -158,6 +158,34 @@ export function InvitedExternalMeetingsSection({
     })),
   });
 
+  // For external meetings returned by GET /meeting-information without meetingUsers/role claim,
+  // fetch /meeting-information/{id}/users to resolve the user's exact meetingRole.
+  const externalIdsNeedingRole = useMemo(() => {
+    const userId =
+      (currentUser?.id ? String(currentUser.id) : undefined) || decodedClaims?.sub;
+    const userEmail = currentUser?.email?.trim().toLowerCase() || decodedClaims?.email?.toLowerCase();
+    const ids: string[] = [];
+    allMeetingsById.forEach((meeting, id) => {
+      const wsId = meeting.workspaceId ? String(meeting.workspaceId) : "";
+      if (wsId && resolvedWorkspaceIds.has(wsId)) return;
+      const roleFromMembers = findUserRoleInMeeting(meeting, userId, userEmail);
+      const roleFromClaim = roleByMeetingId.get(id)?.meetingRole;
+      if (!roleFromMembers && !roleFromClaim) {
+        ids.push(id);
+      }
+    });
+    return ids;
+  }, [allMeetingsById, resolvedWorkspaceIds, roleByMeetingId, currentUser, decodedClaims]);
+
+  const externalRoleQueries = useQueries({
+    queries: externalIdsNeedingRole.map((id) => ({
+      queryKey: QUERY_KEYS.MEETING_INFORMATION_USERS(id),
+      queryFn: () => meetingInformationService.getMeetingUsers(id),
+      enabled: Boolean(id),
+      retry: false,
+    })),
+  });
+
   const externalMeetings = useMemo<ExternalMeetingItem[]>(() => {
     const userId =
       (currentUser?.id ? String(currentUser.id) : undefined) || decodedClaims?.sub;
@@ -170,6 +198,20 @@ export function InvitedExternalMeetingsSection({
       }
     });
 
+    const roleFromUsersQueryById = new Map<string, string>();
+    externalRoleQueries.forEach((q, idx) => {
+      const mId = externalIdsNeedingRole[idx];
+      const members = q.data?.meetingUsers || [];
+      const matched = members.find(
+        (m) =>
+          (userId && String(m.userId) === String(userId)) ||
+          (userEmail && m.user?.email?.toLowerCase() === userEmail)
+      );
+      if (mId && matched?.meetingRole) {
+        roleFromUsersQueryById.set(mId, matched.meetingRole);
+      }
+    });
+
     const resultMap = new Map<string, ExternalMeetingItem>();
 
     // 1. Check meetings from allMeetings / fetched details
@@ -179,7 +221,8 @@ export function InvitedExternalMeetingsSection({
 
       const roleFromMembers = findUserRoleInMeeting(meeting, userId, userEmail);
       const roleFromClaim = roleByMeetingId.get(id)?.meetingRole;
-      const resolvedRole = roleFromMembers || roleFromClaim;
+      const resolvedRole =
+        roleFromMembers || roleFromClaim || roleFromUsersQueryById.get(id);
       if (!resolvedRole) return;
 
       resultMap.set(id, {
@@ -218,6 +261,8 @@ export function InvitedExternalMeetingsSection({
   }, [
     allMeetingsById,
     missingMeetingQueries,
+    externalRoleQueries,
+    externalIdsNeedingRole,
     currentUser,
     decodedClaims,
     resolvedWorkspaceIds,

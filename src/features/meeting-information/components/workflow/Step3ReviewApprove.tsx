@@ -2018,7 +2018,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  {tr("1. TÓM TẮT NỘI DUNG CHÍNH (EXECUTIVE SUMMARY)", "1. EXECUTIVE SUMMARY")}
+                  {tr("1. TÓM TẮT NỘI DUNG CHÍNH", "1. EXECUTIVE SUMMARY")}
                 </h4>
               </div>
               {isEditingMinutes && draftMinutes ? (
@@ -2043,7 +2043,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  {tr("2. KẾT LUẬN CUỘC HỌP (CONCLUSIONS)", "2. CONCLUSIONS")}
+                  {tr("2. KẾT LUẬN CUỘC HỌP", "2. CONCLUSIONS")}
                 </h4>
                 {isEditingMinutes && draftMinutes && (
                   <button
@@ -2121,7 +2121,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  {tr("3. CÁC QUYẾT ĐỊNH ĐÃ THÔNG QUA (KEY DECISIONS)", "3. KEY DECISIONS")}
+                  {tr("3. CÁC QUYẾT ĐỊNH ĐÃ THÔNG QUA", "3. KEY DECISIONS")}
                 </h4>
                 {isEditingMinutes && draftMinutes && (
                   <button
@@ -2233,7 +2233,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
-                  {tr("4. KẾ HOẠCH HÀNH ĐỘNG & NHIỆM VỤ (ACTION ITEMS)", "4. ACTION ITEMS")}
+                  {tr("4. KẾ HOẠCH HÀNH ĐỘNG & NHIỆM VỤ", "4. ACTION ITEMS")}
                 </h4>
                 {isEditingMinutes && draftMinutes && (
                   <button

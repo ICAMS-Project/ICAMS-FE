@@ -67,6 +67,19 @@ export const getRoleDisplayName = (role: RoleInput, isEnglish?: boolean): string
   if (!name || isCustomer(role) || name.toLowerCase() === "user") {
     return en ? "Customer" : "Khách hàng";
   }
+  const normalized = name.toLowerCase().replace(/[\s_-]+/g, "");
+  if (normalized === "host" || normalized.includes("chutri") || normalized.includes("chủtrì")) {
+    return en ? "Host" : "Người chủ trì";
+  }
+  if (normalized === "secretary" || normalized.includes("thuky") || normalized.includes("thưký")) {
+    return en ? "Secretary" : "Thư ký";
+  }
+  if (normalized === "manager" || normalized === "mana" || normalized.includes("quanly") || normalized.includes("quảnlý")) {
+    return en ? "Manager" : "Quản lý";
+  }
+  if (normalized === "participant" || normalized === "member") {
+    return en ? "Participant" : "Thành viên";
+  }
   return name;
 };
 
