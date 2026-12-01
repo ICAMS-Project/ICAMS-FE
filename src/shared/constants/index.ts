@@ -75,6 +75,7 @@ export const API_ENDPOINTS = {
     },
     MEETING_INFORMATION: {
         BASE: "/meeting-information",
+        MY_MEETING: "/meeting-information/my-meeting",
         BY_ID: (id: string | number) => `/meeting-information/${id}`,
         UPDATE: (id: string | number) => `/meeting-information/${id}`,
         DELETE: (id: string | number) => `/meeting-information/${id}`,
@@ -188,6 +189,7 @@ export const QUERY_KEYS = {
     MEETING_MINUTES_BY_UPLOAD: (uploadId: string | number) => ["meeting-minutes", "upload", uploadId],
     MEETING_MINUTE_DETAIL: (id: string | number) => ["meeting-minute", id],
     MEETING_INFORMATION: ["meeting-information"],
+    MEETING_INFORMATION_MY: ["meeting-information", "my-meeting"],
     MEETING_INFORMATION_DETAIL: (id: string | number) => ["meeting-information", id],
     MEETING_INFORMATION_USERS: (id: string | number) => ["meeting-information", id, "users"],
     MEETING_INFORMATION_EMAILS: (meetingInformationId: string | number) => ["meeting-information", meetingInformationId, "emails"],

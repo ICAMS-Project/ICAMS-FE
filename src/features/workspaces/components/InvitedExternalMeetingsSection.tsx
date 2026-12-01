@@ -1,8 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { jwtDecode } from "jwt-decode";
-import { Calendar, ArrowUpRight, Video, FolderKanban, Lock } from "lucide-react";
+import {
+  Calendar,
+  ArrowUpRight,
+  Video,
+  FolderKanban,
+  Lock,
+  Search,
+  X,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useAuthStore } from "@/features/auth/store";
 import { useMeetingInformation } from "@/features/meeting-information/hooks";
@@ -70,6 +81,10 @@ export function InvitedExternalMeetingsSection({
   showEmptyState = false,
 }: InvitedExternalMeetingsSectionProps) {
   const { tr, isEnglish } = useTranslation();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "active" | "paused">("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.access_token);
@@ -270,6 +285,30 @@ export function InvitedExternalMeetingsSection({
     tr,
   ]);
 
+  const filteredMeetings = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    return externalMeetings.filter((m) => {
+      const isActive = (m.status || "").toLowerCase() === "active";
+      if (statusFilter === "active" && !isActive) return false;
+      if (statusFilter === "paused" && isActive) return false;
+      if (!query) return true;
+      return (
+        m.title.toLowerCase().includes(query) ||
+        (m.workspaceName || "").toLowerCase().includes(query)
+      );
+    });
+  }, [externalMeetings, searchTerm, statusFilter]);
+
+  const totalItems = filteredMeetings.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const hasPrevPage = safeCurrentPage > 1;
+  const hasNextPage = safeCurrentPage < totalPages;
+  const paginatedMeetings = filteredMeetings.slice(
+    (safeCurrentPage - 1) * pageSize,
+    safeCurrentPage * pageSize
+  );
+
   const isLoading =
     (isLoadingMeetings || isLoadingWorkspaces) && externalMeetings.length === 0;
 
@@ -322,8 +361,98 @@ export function InvitedExternalMeetingsSection({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {externalMeetings.map((meeting) => {
+      {/* Search & Status Filter Bar */}
+      <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder={tr(
+              "Tìm theo tên cuộc họp hoặc Workspace...",
+              "Search by meeting title or workspace..."
+            )}
+            className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-8 text-xs outline-none focus:border-primary focus:bg-background"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm("");
+                setCurrentPage(1);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label={tr("Xóa tìm kiếm", "Clear search")}
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between md:justify-end gap-2.5 flex-wrap">
+          <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/40 p-1 gap-1">
+            {(
+              [
+                { value: "ALL", label: tr("Tất cả", "All"), dot: "bg-primary" },
+                { value: "active", label: tr("Đang hoạt động", "Active"), dot: "bg-emerald-500" },
+                { value: "paused", label: tr("Tạm ngưng", "Paused"), dot: "bg-muted-foreground" },
+              ] as const
+            ).map((opt) => {
+              const active = statusFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(opt.value);
+                    setCurrentPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                    active
+                      ? "bg-background text-foreground shadow-xs border border-border/80"
+                      : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+                  }`}
+                >
+                  <span className={`size-1.5 rounded-full ${opt.dot}`} />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary border border-primary/20">
+            {totalItems} {tr("cuộc họp", "meetings")}
+          </span>
+        </div>
+      </div>
+
+      {filteredMeetings.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-card p-10 text-center shadow-xs space-y-2">
+          <p className="text-sm font-medium text-muted-foreground">
+            {tr("Không tìm thấy cuộc họp phù hợp với bộ lọc.", "No meetings match your current filter.")}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-xs"
+            onClick={() => {
+              setSearchTerm("");
+              setStatusFilter("ALL");
+              setCurrentPage(1);
+            }}
+          >
+            {tr("Đặt lại bộ lọc", "Reset filters")}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {paginatedMeetings.map((meeting) => {
           const isActive = (meeting.status || "").toLowerCase() === "active";
           const cardContent = (
             <>
@@ -411,7 +540,94 @@ export function InvitedExternalMeetingsSection({
             </div>
           );
         })}
-      </div>
+          </div>
+
+          {/* Pagination */}
+          <div className="rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+            <div>
+              {tr("Đang hiển thị", "Showing")}{" "}
+              <strong className="text-foreground">
+                {totalItems > 0 ? (safeCurrentPage - 1) * pageSize + 1 : 0}–
+                {Math.min(safeCurrentPage * pageSize, totalItems)}
+              </strong>{" "}
+              {tr("trên", "of")}{" "}
+              <strong className="text-foreground">{totalItems}</strong>{" "}
+              {tr("cuộc họp", "meetings")}
+            </div>
+
+            <div className="flex items-center gap-3 flex-wrap justify-center">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-8 rounded-lg"
+                  disabled={!hasPrevPage}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  aria-label={tr("Trang trước", "Previous page")}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter(
+                    (p) =>
+                      totalPages <= 5 ||
+                      p === 1 ||
+                      p === totalPages ||
+                      Math.abs(p - safeCurrentPage) <= 1
+                  )
+                  .map((p, idx, arr) => {
+                    const prev = arr[idx - 1];
+                    const showEllipsis = prev !== undefined && p - prev > 1;
+                    return (
+                      <div key={p} className="flex items-center gap-1.5">
+                        {showEllipsis && (
+                          <span className="px-1 text-muted-foreground">…</span>
+                        )}
+                        <Button
+                          type="button"
+                          variant={p === safeCurrentPage ? "default" : "outline"}
+                          size="sm"
+                          className="h-8 min-w-8 px-2.5 rounded-lg text-xs font-semibold"
+                          onClick={() => setCurrentPage(p)}
+                        >
+                          {p}
+                        </Button>
+                      </div>
+                    );
+                  })}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-8 rounded-lg"
+                  disabled={!hasNextPage}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  aria-label={tr("Trang sau", "Next page")}
+                >
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs outline-none focus:border-primary"
+              >
+                <option value={6}>6 / {tr("trang", "page")}</option>
+                <option value={9}>9 / {tr("trang", "page")}</option>
+                <option value={12}>12 / {tr("trang", "page")}</option>
+                <option value={18}>18 / {tr("trang", "page")}</option>
+              </select>
+            </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }

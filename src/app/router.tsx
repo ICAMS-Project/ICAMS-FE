@@ -12,6 +12,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import ManageVoiceSampleList from "@/features/voice-samples/pages/ManageVoiceSampleList";
 import ManageVoiceSampleUpload from "@/features/voice-samples/pages/ManageVoiceSampleUpload";
+import { VoiceSampleTrashPage } from "@/features/voice-samples/pages/VoiceSampleTrashPage";
 import ManageAudioUploadList from "@/features/audio-uploads/pages/ManageAudioUploadList";
 import ManageAudioSegmentList from "@/features/audio-segments/pages/ManageAudioSegmentList";
 import ManageTranscriptList from "@/features/transcripts/pages/ManageTranscriptList";
@@ -27,7 +28,7 @@ import ManageWorkspaceList from "@/features/workspaces/pages/ManageWorkspaceList
 import InvitedMeetingsPage from "@/features/workspaces/pages/InvitedMeetingsPage";
 import WorkspaceDetail from "@/features/workspaces/pages/WorkspaceDetail";
 import TranscriptSearchPage from "@/features/workspaces/pages/TranscriptSearchPage";
-import { MeetingDetailPage } from "@/features/meeting-information";
+import { MeetingDetailPage, MeetingInformationTrashPage } from "@/features/meeting-information";
 import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
 import { RequestRevisionsPage } from "@/features/request-revisions";
 import { NotificationsPage } from "@/features/notifications";
@@ -111,6 +112,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <ManageVoiceSampleList /> },
           { path: "upload", element: <ManageVoiceSampleUpload /> },
+          { path: "trash", element: <VoiceSampleTrashPage /> },
         ],
       },
       {
@@ -118,7 +120,12 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <ManageVoiceSampleList /> },
           { path: "upload", element: <ManageVoiceSampleUpload /> },
+          { path: "trash", element: <VoiceSampleTrashPage /> },
         ],
+      },
+      {
+        path: "meeting-information/trash",
+        element: <MeetingInformationTrashPage />,
       },
       {
         path: "audio-uploads",

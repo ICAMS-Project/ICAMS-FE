@@ -95,7 +95,7 @@ export default function ManageVoiceSampleList() {
 
   const isPageLoading = isLoading || (isLoadingMe && !currentUser);
 
-  const filteredSamples = useMemo(() => {
+  const userOwnedSamples = useMemo(() => {
     if (!samples) return [];
 
     // Với Customer chỉ hiển thị các mẫu giọng chưa bị xóa; với Admin giữ nguyên đủ bản ghi theo trang từ server
@@ -105,82 +105,86 @@ export default function ManageVoiceSampleList() {
 
     // Đối với giao diện Customer (hoặc tài khoản không phải Admin):
     // Lọc profile thuộc về chính người dùng hiện tại
-    if (isCustomerUser) {
-      if (currentUser) {
-        const currentUserId = currentUser.id ? String(currentUser.id).trim() : "";
-        const currentUserEmail = (currentUser.email || "").trim().toLowerCase();
-        const currentUserFullName = (currentUser.fullName || "").trim().toLowerCase();
-        const myProfileIds = new Set((myProfiles || []).map((p) => String(p.id)));
+    if (isCustomerUser && currentUser) {
+      const currentUserId = currentUser.id ? String(currentUser.id).trim() : "";
+      const currentUserEmail = (currentUser.email || "").trim().toLowerCase();
+      const currentUserFullName = (currentUser.fullName || "").trim().toLowerCase();
+      const myProfileIds = new Set((myProfiles || []).map((p) => String(p.id)));
 
-        result = result.filter((s) => {
-          // Bất kỳ profile nào từ my-profile chắc chắn thuộc về currentUser
-          if (myProfileIds.has(String(s.id))) return true;
-          const sampleUserId = s.userId ? String(s.userId).trim() : "";
-          const sampleObjUserId = s.user?.id ? String(s.user.id).trim() : "";
-          const sampleSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
-          const sampleSpeakerObjId = s.speaker?.id ? String(s.speaker.id).trim() : "";
+      result = result.filter((s) => {
+        // Bất kỳ profile nào từ my-profile chắc chắn thuộc về currentUser
+        if (myProfileIds.has(String(s.id))) return true;
+        const sampleUserId = s.userId ? String(s.userId).trim() : "";
+        const sampleObjUserId = s.user?.id ? String(s.user.id).trim() : "";
+        const sampleSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
+        const sampleSpeakerObjId = s.speaker?.id ? String(s.speaker.id).trim() : "";
 
-          // So khớp ID người dùng (userId, user.id, speakerId, speaker.id)
-          if (currentUserId) {
-            if (
-              (sampleUserId && sampleUserId === currentUserId) ||
-              (sampleObjUserId && sampleObjUserId === currentUserId) ||
-              (sampleSpeakerId && sampleSpeakerId === currentUserId) ||
-              (sampleSpeakerObjId && sampleSpeakerObjId === currentUserId)
-            ) {
-              return true;
-            }
-          }
-
-          // So khớp Email người dùng
-          const sampleEmail = (s.user?.email || s.speaker?.email || "").trim().toLowerCase();
-          if (currentUserEmail && sampleEmail) {
-            if (sampleEmail === currentUserEmail) {
-              return true;
-            }
-            // Nếu mẫu giọng nói đã có email rõ ràng nhưng khác email người dùng hiện tại thì không khớp
-            return false;
-          }
-
-          // So khớp người tải lên (storageObject.uploadedBy)
-          if (s.storageObject?.uploadedBy) {
-            const uploadedBy = String(s.storageObject.uploadedBy).trim();
-            if (
-              (currentUserId && uploadedBy === currentUserId) ||
-              (currentUserEmail && uploadedBy.toLowerCase() === currentUserEmail)
-            ) {
-              return true;
-            }
-          }
-
-          // So khớp danh sách profiles của currentUser nếu có
+        // So khớp ID người dùng (userId, user.id, speakerId, speaker.id)
+        if (currentUserId) {
           if (
-            Array.isArray(currentUser.profiles) &&
-            currentUser.profiles.some((p: unknown) =>
-              typeof p === "object" && p ? String((p as { id?: unknown }).id) === String(s.id) : String(p) === String(s.id)
-            )
+            (sampleUserId && sampleUserId === currentUserId) ||
+            (sampleObjUserId && sampleObjUserId === currentUserId) ||
+            (sampleSpeakerId && sampleSpeakerId === currentUserId) ||
+            (sampleSpeakerObjId && sampleSpeakerObjId === currentUserId)
           ) {
             return true;
           }
+        }
 
-          // So khớp dự phòng theo Họ và tên chỉ khi mẫu chưa gắn với userId/email khác
-          const hasDifferentUserId =
-            Boolean(currentUserId) &&
-            Boolean(sampleUserId || sampleObjUserId) &&
-            sampleUserId !== currentUserId &&
-            sampleObjUserId !== currentUserId;
-
-          if (!hasDifferentUserId && currentUserFullName) {
-            const sampleName = (s.user?.fullName || s.speaker?.fullName || "").trim().toLowerCase();
-            if (sampleName && sampleName === currentUserFullName) {
-              return true;
-            }
+        // So khớp Email người dùng
+        const sampleEmail = (s.user?.email || s.speaker?.email || "").trim().toLowerCase();
+        if (currentUserEmail && sampleEmail) {
+          if (sampleEmail === currentUserEmail) {
+            return true;
           }
-
+          // Nếu mẫu giọng nói đã có email rõ ràng nhưng khác email người dùng hiện tại thì không khớp
           return false;
-        });
-      }
+        }
+
+        // So khớp người tải lên (storageObject.uploadedBy)
+        if (s.storageObject?.uploadedBy) {
+          const uploadedBy = String(s.storageObject.uploadedBy).trim();
+          if (
+            (currentUserId && uploadedBy === currentUserId) ||
+            (currentUserEmail && uploadedBy.toLowerCase() === currentUserEmail)
+          ) {
+            return true;
+          }
+        }
+
+        // So khớp danh sách profiles của currentUser nếu có
+        if (
+          Array.isArray(currentUser.profiles) &&
+          currentUser.profiles.some((p: unknown) =>
+            typeof p === "object" && p ? String((p as { id?: unknown }).id) === String(s.id) : String(p) === String(s.id)
+          )
+        ) {
+          return true;
+        }
+
+        // So khớp dự phòng theo Họ và tên chỉ khi mẫu chưa gắn với userId/email khác
+        const hasDifferentUserId =
+          Boolean(currentUserId) &&
+          Boolean(sampleUserId || sampleObjUserId) &&
+          sampleUserId !== currentUserId &&
+          sampleObjUserId !== currentUserId;
+
+        if (!hasDifferentUserId && currentUserFullName) {
+          const sampleName = (s.user?.fullName || s.speaker?.fullName || "").trim().toLowerCase();
+          if (sampleName && sampleName === currentUserFullName) {
+            return true;
+          }
+        }
+
+        return false;
+      });
     }
+
+    return result;
+  }, [samples, isCustomerUser, currentUser, myProfiles]);
+
+  const filteredSamples = useMemo(() => {
+    let result = [...userOwnedSamples];
 
     // Status filter
     if (statusFilter !== "ALL") {
@@ -218,7 +222,7 @@ export default function ManageVoiceSampleList() {
     });
 
     return result;
-  }, [samples, isCustomerUser, currentUser, myProfiles, statusFilter, usageFilter, searchTerm, sortOrder]);
+  }, [userOwnedSamples, statusFilter, usageFilter, searchTerm, sortOrder]);
 
   const rawMeta = isAdmin && !hasActiveFilter ? allSamples?.meta : undefined;
   const totalItems = rawMeta?.total ?? filteredSamples.length;
@@ -493,6 +497,7 @@ export default function ManageVoiceSampleList() {
           id={selectedSampleId}
           onClose={() => setSelectedSampleId(null)}
           isAdminView={isAdmin || isSystemAdminUser}
+          activeSampleCount={isCustomerUser ? userOwnedSamples.length : undefined}
         />
       )}
     </div>

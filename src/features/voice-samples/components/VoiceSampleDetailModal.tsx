@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Play, FileAudio, Clock, Calendar, Trash2, CheckCircle2, RotateCcw, Loader2 } from "lucide-react";
+import { Play, FileAudio, Clock, Calendar, Trash2, CheckCircle2, RotateCcw, Loader2, AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
@@ -26,12 +27,14 @@ interface VoiceSampleDetailModalProps {
   id: string | number | null;
   onClose: () => void;
   isAdminView?: boolean;
+  activeSampleCount?: number;
 }
 
 export function VoiceSampleDetailModal({
   id,
   onClose,
   isAdminView = false,
+  activeSampleCount,
 }: VoiceSampleDetailModalProps) {
   const { t, tr, language } = useTranslation();
   const { data: sample, isLoading, error } = useVoiceSampleDetail(id || "");
@@ -39,6 +42,8 @@ export function VoiceSampleDetailModal({
   const setDefaultMutation = useSetDefaultVoiceSample();
   const updateSampleMutation = useUpdateVoiceSample();
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
+  const [showFileNameConfirm, setShowFileNameConfirm] = useState(false);
+  const [confirmFileNameInput, setConfirmFileNameInput] = useState("");
 
   const { data: meUser } = useGetMeQuery();
   const storeUser = useAuthStore((state) => state.user);
@@ -47,12 +52,29 @@ export function VoiceSampleDetailModal({
   const userRole = currentUser?.role || storeRole;
   const isAdminRestricted =
     isAdminView || hasAdminAccess(userRole, currentUser?.roles);
+  const isLastVoiceSample =
+    !isAdminRestricted &&
+    activeSampleCount !== undefined &&
+    activeSampleCount <= 1;
+
+  const targetFileName = (
+    sample?.storageObject?.originalFileName ||
+    `${tr("Mẫu giọng", "Voice Sample")} #${sample?.id ?? ""}`
+  ).trim();
+  const isFileNameMatched =
+    targetFileName.length > 0 && confirmFileNameInput.trim() === targetFileName;
+
+  const resetDeleteFlow = () => {
+    setDeleteId(null);
+    setShowFileNameConfirm(false);
+    setConfirmFileNameInput("");
+  };
 
   const handleConfirmDelete = () => {
     if (deleteId) {
       deleteMutation.mutate(deleteId, {
         onSuccess: () => {
-          setDeleteId(null);
+          resetDeleteFlow();
           onClose();
         },
       });
@@ -281,7 +303,157 @@ export function VoiceSampleDetailModal({
         </DialogContent>
       </Dialog>
 
-      {!isAdminRestricted && (
+      {!isAdminRestricted && isLastVoiceSample ? (
+        <>
+          <Dialog
+            open={deleteId !== null && !showFileNameConfirm}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen && !deleteMutation.isPending) resetDeleteFlow();
+            }}
+          >
+            <DialogContent className="sm:max-w-md border-destructive/40">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2.5 text-base text-destructive">
+                  <div className="flex size-9 items-center justify-center rounded-xl bg-destructive/15 text-destructive border border-destructive/30 shrink-0">
+                    <AlertTriangle className="size-5" />
+                  </div>
+                  <span>
+                    {tr(
+                      "Cảnh báo: Mẫu giọng nói duy nhất!",
+                      "Warning: Your Only Voice Sample!"
+                    )}
+                  </span>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground pt-1">
+                  {tr(
+                    "Bạn chỉ còn duy nhất 1 hồ sơ giọng nói đang hoạt động trong hệ thống.",
+                    "You currently have only 1 active voice profile left in the system."
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive space-y-1.5 leading-relaxed">
+                <p className="font-bold">
+                  {tr(
+                    "Nếu xóa mẫu giọng này, bạn sẽ không còn mẫu giọng nào trong hệ thống!",
+                    "Deleting this sample will leave you with NO voice profiles in the system!"
+                  )}
+                </p>
+                <p className="text-foreground/90">
+                  {tr(
+                    "Điều này có thể gây cản trở nghiêm trọng cho quá trình AI nhận diện người nói và phân tích các cuộc họp của bạn.",
+                    "This may severely hinder AI speaker identification and meeting analysis for your meetings."
+                  )}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={deleteMutation.isPending}
+                  onClick={resetDeleteFlow}
+                >
+                  {tr("Giữ lại mẫu giọng", "Keep Voice Sample")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={deleteMutation.isPending}
+                  onClick={() => {
+                    setConfirmFileNameInput("");
+                    setShowFileNameConfirm(true);
+                  }}
+                >
+                  {tr("Tôi hiểu, vẫn xóa", "I Understand, Delete")}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          {/* Bước 2: Nhập chính xác tên file mẫu giọng để xác nhận xóa */}
+          <Dialog
+            open={deleteId !== null && showFileNameConfirm}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen && !deleteMutation.isPending) resetDeleteFlow();
+            }}
+          >
+            <DialogContent className="sm:max-w-md border-destructive/40">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2.5 text-base text-destructive">
+                  <div className="flex size-9 items-center justify-center rounded-xl bg-destructive/15 text-destructive border border-destructive/30 shrink-0">
+                    <Trash2 className="size-4" />
+                  </div>
+                  <span>
+                    {tr(
+                      "Xác nhận lần cuối: Nhập tên tệp",
+                      "Final Confirmation: Enter File Name"
+                    )}
+                  </span>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground pt-1 leading-relaxed">
+                  {tr(
+                    "Để xác nhận xóa mẫu giọng nói duy nhất này, vui lòng nhập chính xác tên tệp bên dưới:",
+                    "To confirm deleting your only voice sample, please type the exact file name below:"
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-2.5">
+                <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs font-mono font-semibold text-foreground select-all">
+                  {targetFileName}
+                </div>
+                <input
+                  type="text"
+                  value={confirmFileNameInput}
+                  disabled={deleteMutation.isPending}
+                  onChange={(e) => setConfirmFileNameInput(e.target.value)}
+                  placeholder={targetFileName}
+                  className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs font-mono outline-none focus:border-destructive focus:ring-2 focus:ring-destructive/15"
+                />
+                {confirmFileNameInput.trim().length > 0 && !isFileNameMatched && (
+                  <p className="text-[11px] font-medium text-destructive">
+                    {tr(
+                      "Tên tệp chưa khớp chính xác.",
+                      "File name does not match."
+                    )}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={deleteMutation.isPending}
+                  onClick={resetDeleteFlow}
+                >
+                  {tr("Hủy", "Cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={deleteMutation.isPending || !isFileNameMatched}
+                  onClick={handleConfirmDelete}
+                >
+                  {deleteMutation.isPending ? (
+                    <>
+                      <Loader2 className="mr-2 size-3.5 animate-spin" />
+                      {tr("Đang xóa...", "Deleting...")}
+                    </>
+                  ) : (
+                    tr("Xác nhận xóa", "Confirm Delete")
+                  )}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </>
+      ) : !isAdminRestricted ? (
         <ConfirmationModal
           isOpen={deleteId !== null}
           title={t("voiceProfiles.deleteSample")}
@@ -290,7 +462,7 @@ export function VoiceSampleDetailModal({
           onCancel={() => setDeleteId(null)}
           isPending={deleteMutation.isPending}
         />
-      )}
+      ) : null}
     </>
   );
 }

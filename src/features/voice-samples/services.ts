@@ -174,7 +174,10 @@ export const voiceSampleService = {
               ? (obj.defaultVoiceProfile as Record<string, unknown>)
               : null
           );
-          const defaultId = defaultObj?.id ? String(defaultObj.id) : null;
+          const defaultId =
+            defaultObj?.id && defaultObj.isDefault === true
+              ? String(defaultObj.id)
+              : null;
 
           const userInfo = {
             id: (obj.id || obj.userId ? String(obj.id || obj.userId) : undefined) as string | undefined,
@@ -213,7 +216,10 @@ export const voiceSampleService = {
       if (response && typeof response === "object") {
         const obj = response as unknown as Record<string, unknown>;
         if (obj.defaultVoiceProfile && typeof obj.defaultVoiceProfile === "object") {
-          return obj.defaultVoiceProfile as unknown as VoiceSample;
+          const def = obj.defaultVoiceProfile as unknown as VoiceSample;
+          return def.isDefault === true && def.sampleStatus?.toLowerCase() !== "deleted"
+            ? def
+            : null;
         }
         // Nếu phản hồi là đối tượng User nhưng defaultVoiceProfile là null, kiểm tra danh sách voiceProfiles đi kèm
         if ("defaultVoiceProfile" in obj) {
@@ -223,7 +229,7 @@ export const voiceSampleService = {
             ? (obj.profiles as VoiceSample[])
             : [];
           const active = list.filter((p) => p && p.sampleStatus?.toLowerCase() !== "deleted");
-          return active.find((p) => p.isDefault) || active[0] || null;
+          return active.find((p) => p.isDefault === true) || null;
         }
         // Chỉ trả về trực tiếp nếu thực sự là đối tượng VoiceSample (có sampleStatus, storageObjectId hoặc embedding)
         if ("sampleStatus" in obj || "storageObjectId" in obj || "embedding" in obj) {

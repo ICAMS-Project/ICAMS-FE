@@ -9,6 +9,7 @@ import {
   Headphones,
   FileEdit,
   Video,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLogoutMutation } from "@/features/auth/hooks/useAuthMutation";
@@ -40,11 +41,24 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
     ...(!isCustomerUser ? [{ name: t("nav.history"), href: "/history", icon: History }] : []),
     { name: t("nav.tickets"), href: "/tickets", icon: Headphones },
     { name: t("nav.settings"), href: "/profile", icon: Settings },
+    { name: tr("Thùng rác", "Trash"), href: "/voice-samples/trash", icon: Trash2 },
   ];
 
   const isActive = (href: string) => {
     if (href === "/dashboard") {
       return location.pathname === "/dashboard";
+    }
+    if (href === "/voice-samples") {
+      return (
+        location.pathname === "/voice-samples" ||
+        location.pathname.startsWith("/voice-samples/upload")
+      );
+    }
+    if (href === "/voice-samples/trash") {
+      return (
+        location.pathname.startsWith("/voice-samples/trash") ||
+        location.pathname.startsWith("/meeting-information/trash")
+      );
     }
     return location.pathname.startsWith(href);
   };

@@ -16,7 +16,7 @@ import { QUERY_KEYS } from "@/shared/constants";
 import { useTranslation } from "@/shared/i18n";
 import {
   WorkspaceMemberPicker,
-  type WorkspaceMemberRole,
+  type SelectedWorkspaceMember,
 } from "./WorkspaceMemberPicker";
 
 interface AssignUserModalProps {
@@ -36,9 +36,9 @@ export function AssignUserModal({
 }: AssignUserModalProps) {
   const { tr } = useTranslation();
   const queryClient = useQueryClient();
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [selectedRole, setSelectedRole] =
-    useState<WorkspaceMemberRole>("member");
+  const [selectedMembers, setSelectedMembers] = useState<
+    SelectedWorkspaceMember[]
+  >([]);
   const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{
     current: number;
@@ -47,8 +47,7 @@ export function AssignUserModal({
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && !isBatchSubmitting) {
-      setSelectedUserIds([]);
-      setSelectedRole("member");
+      setSelectedMembers([]);
       setBatchProgress(null);
     }
     onOpenChange(nextOpen);
@@ -56,22 +55,22 @@ export function AssignUserModal({
 
   const handleBatchAssign = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedUserIds.length === 0 || isBatchSubmitting) return;
+    if (selectedMembers.length === 0 || isBatchSubmitting) return;
 
     setIsBatchSubmitting(true);
-    setBatchProgress({ current: 0, total: selectedUserIds.length });
+    setBatchProgress({ current: 0, total: selectedMembers.length });
 
     let successCount = 0;
     let failCount = 0;
     let lastErrorMsg = "";
 
-    for (let i = 0; i < selectedUserIds.length; i++) {
-      const targetUserId = selectedUserIds[i];
-      setBatchProgress({ current: i + 1, total: selectedUserIds.length });
+    for (let i = 0; i < selectedMembers.length; i++) {
+      const member = selectedMembers[i];
+      setBatchProgress({ current: i + 1, total: selectedMembers.length });
       try {
         await workspaceService.assignUser(workspaceId, {
-          userId: targetUserId,
-          role: selectedRole,
+          userId: member.userId,
+          role: member.role,
         });
         successCount += 1;
       } catch (error: unknown) {
@@ -100,7 +99,7 @@ export function AssignUserModal({
           `Successfully assigned ${successCount} user(s) to the Workspace!`
         )
       );
-      setSelectedUserIds([]);
+      setSelectedMembers([]);
       onOpenChange(false);
     }
 
@@ -140,10 +139,8 @@ export function AssignUserModal({
 
         <form onSubmit={handleBatchAssign} className="space-y-4 pt-2">
           <WorkspaceMemberPicker
-            selectedUserIds={selectedUserIds}
-            onChangeSelectedIds={setSelectedUserIds}
-            role={selectedRole}
-            onChangeRole={setSelectedRole}
+            selectedMembers={selectedMembers}
+            onChangeSelectedMembers={setSelectedMembers}
             existingUsers={existingUsers}
             disabled={isBatchSubmitting}
             label={tr("Chọn người dùng đang hoạt động", "Select Active Users")}
@@ -162,7 +159,7 @@ export function AssignUserModal({
             <Button
               type="submit"
               size="sm"
-              disabled={isBatchSubmitting || selectedUserIds.length === 0}
+              disabled={isBatchSubmitting || selectedMembers.length === 0}
               className="shadow-sm"
             >
               {isBatchSubmitting ? (
@@ -172,8 +169,8 @@ export function AssignUserModal({
                     ? `${tr("Đang thêm", "Adding")} (${batchProgress.current}/${batchProgress.total})...`
                     : tr("Đang thêm...", "Adding...")}
                 </>
-              ) : selectedUserIds.length > 0 ? (
-                `${tr("Thêm thành viên", "Add Members")} (${selectedUserIds.length})`
+              ) : selectedMembers.length > 0 ? (
+                `${tr("Thêm thành viên", "Add Members")} (${selectedMembers.length})`
               ) : (
                 tr("Thêm thành viên", "Add Members")
               )}

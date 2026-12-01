@@ -17,6 +17,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin, isCustomer, isManager } from "@/shared/utils/role";
 import {
   useWorkspaceMeetingInformation,
+  useMyMeetings,
   CreateMeetingInformationModal,
   MeetingInformationTable,
 } from "@/features/meeting-information";
@@ -77,12 +78,36 @@ export default function WorkspaceDetail() {
     return Boolean(currentMember && isManager(currentMember.workspaceRole));
   }, [workspace, currentUserId]);
 
-  const {
-    data: meetingInformation = [],
-    isLoading: isLoadingMeetings,
-  } = useWorkspaceMeetingInformation(id, {
-    enabled: Boolean(id) && (isAdmin || isWorkspaceMember),
+  const useMyMeetingsApi = !isAdminPath;
+  const adminMeetingsQuery = useWorkspaceMeetingInformation(id, {
+    enabled: Boolean(id) && !useMyMeetingsApi && (isAdmin || isWorkspaceMember),
   });
+  const myMeetingsQuery = useMyMeetings(
+    { workspaceId: id, page: 1, limit: 100 },
+    {
+      enabled: Boolean(id) && useMyMeetingsApi && (isAdmin || isWorkspaceMember),
+    }
+  );
+
+  const meetingInformation = useMemo(() => {
+    const raw = useMyMeetingsApi
+      ? myMeetingsQuery.data
+      : adminMeetingsQuery.data;
+    const list = Array.isArray(raw)
+      ? raw
+      : Array.isArray((raw as unknown as { data?: unknown })?.data)
+      ? ((raw as unknown as { data: typeof adminMeetingsQuery.data }).data ?? [])
+      : [];
+    if (useMyMeetingsApi) {
+      // Các cuộc họp đã xóa (status: "inactive") không hiển thị ở danh sách cuộc họp của workspace (chuyển vào Thùng rác của WS Manager)
+      return list.filter((m) => m.status?.toLowerCase() !== "inactive");
+    }
+    return list;
+  }, [useMyMeetingsApi, myMeetingsQuery.data, adminMeetingsQuery.data]);
+
+  const isLoadingMeetings = useMyMeetingsApi
+    ? myMeetingsQuery.isLoading
+    : adminMeetingsQuery.isLoading;
 
   const [activeTab, setActiveTab] = useState<"meetings" | "members">("meetings");
   const [meetingSearch, setMeetingSearch] = useState("");
@@ -274,21 +299,23 @@ export default function WorkspaceDetail() {
               />
             </div>
 
-            <div className="flex items-center gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
-              >
-                <option value="ALL">{t("workspaceDetail.allStatuses")} ({meetingInformation.length})</option>
-                <option value="active">
-                  {t("workspaceDetail.statusActive")} ({meetingInformation.filter((m) => m.status === "active").length})
-                </option>
-                <option value="inactive">
-                  {t("workspaceDetail.statusInactive")} ({meetingInformation.filter((m) => m.status !== "active").length})
-                </option>
-              </select>
-            </div>
+            {!useMyMeetingsApi && (
+              <div className="flex items-center gap-2">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary"
+                >
+                  <option value="ALL">{t("workspaceDetail.allStatuses")} ({meetingInformation.length})</option>
+                  <option value="active">
+                    {t("workspaceDetail.statusActive")} ({meetingInformation.filter((m) => m.status === "active").length})
+                  </option>
+                  <option value="inactive">
+                    {t("workspaceDetail.statusInactive")} ({meetingInformation.filter((m) => m.status !== "active").length})
+                  </option>
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Meetings Data Table */}

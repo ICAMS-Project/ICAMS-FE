@@ -4,6 +4,7 @@ import { QUERY_KEYS } from "@/shared/constants";
 import { meetingInformationService } from "../services";
 import type {
   MeetingInformation,
+  GetMyMeetingsParams,
   CreateMeetingInformationDto,
   UpdateMeetingInformationDto,
   AddMeetingInformationUserDto,
@@ -13,6 +14,19 @@ export function useMeetingInformation() {
   return useQuery({
     queryKey: QUERY_KEYS.MEETING_INFORMATION,
     queryFn: () => meetingInformationService.getAll(),
+  });
+}
+
+export function useMyMeetings(
+  params?: GetMyMeetingsParams,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: params
+      ? [...QUERY_KEYS.MEETING_INFORMATION_MY, params]
+      : QUERY_KEYS.MEETING_INFORMATION_MY,
+    queryFn: () => meetingInformationService.getMyMeetings(params),
+    enabled: options?.enabled ?? true,
   });
 }
 

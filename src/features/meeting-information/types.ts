@@ -83,6 +83,26 @@ export interface MeetingInformationWithUsers extends MeetingInformation {
 
 export type MeetingInformationListResponse = MeetingInformation[];
 
+export interface GetMyMeetingsParams {
+  workspaceId?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface MeetingInformationPaginationMeta {
+  total?: number;
+  page?: number;
+  limit?: number;
+  totalPages?: number;
+  hasNextPage?: boolean;
+  hasPrevPage?: boolean;
+}
+
+export type MyMeetingsResponse = MeetingInformation[] & {
+  data?: MeetingInformation[];
+  meta?: MeetingInformationPaginationMeta;
+};
+
 export interface CreateMeetingInformationDto {
   title?: string;
   scheduledStart?: string;

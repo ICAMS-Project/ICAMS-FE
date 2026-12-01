@@ -16,21 +16,22 @@ import type { WorkspaceUser } from "../types";
 
 export type WorkspaceMemberRole = "member" | "Mana";
 
-interface WorkspaceMemberPickerProps {
-  selectedUserIds: string[];
-  onChangeSelectedIds: (ids: string[]) => void;
+export interface SelectedWorkspaceMember {
+  userId: string;
   role: WorkspaceMemberRole;
-  onChangeRole: (role: WorkspaceMemberRole) => void;
+}
+
+interface WorkspaceMemberPickerProps {
+  selectedMembers: SelectedWorkspaceMember[];
+  onChangeSelectedMembers: (members: SelectedWorkspaceMember[]) => void;
   existingUsers?: WorkspaceUser[];
   disabled?: boolean;
   label?: string;
 }
 
 export function WorkspaceMemberPicker({
-  selectedUserIds,
-  onChangeSelectedIds,
-  role,
-  onChangeRole,
+  selectedMembers,
+  onChangeSelectedMembers,
   existingUsers = [],
   disabled = false,
   label,
@@ -38,11 +39,18 @@ export function WorkspaceMemberPicker({
   const { tr } = useTranslation();
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const [searchFilter, setSearchFilter] = useState("");
+  const [defaultRole, setDefaultRole] = useState<WorkspaceMemberRole>("member");
 
   const existingUserIds = useMemo(
     () => new Set(existingUsers.map((u) => String(u.userId))),
     [existingUsers]
   );
+
+  const selectedRoleById = useMemo(() => {
+    const map = new Map<string, WorkspaceMemberRole>();
+    selectedMembers.forEach((m) => map.set(m.userId, m.role));
+    return map;
+  }, [selectedMembers]);
 
   const activeUsers = useMemo(() => {
     if (!Array.isArray(usersData)) return [];
@@ -78,25 +86,46 @@ export function WorkspaceMemberPicker({
 
   const toggleUserSelection = (userId: string) => {
     if (disabled || existingUserIds.has(userId)) return;
-    if (selectedUserIds.includes(userId)) {
-      onChangeSelectedIds(selectedUserIds.filter((id) => id !== userId));
+    if (selectedRoleById.has(userId)) {
+      onChangeSelectedMembers(
+        selectedMembers.filter((m) => m.userId !== userId)
+      );
     } else {
-      onChangeSelectedIds([...selectedUserIds, userId]);
+      onChangeSelectedMembers([
+        ...selectedMembers,
+        { userId, role: defaultRole },
+      ]);
     }
+  };
+
+  const updateMemberRole = (userId: string, role: WorkspaceMemberRole) => {
+    if (disabled) return;
+    onChangeSelectedMembers(
+      selectedMembers.map((m) => (m.userId === userId ? { ...m, role } : m))
+    );
+  };
+
+  const handleChangeDefaultRole = (role: WorkspaceMemberRole) => {
+    setDefaultRole(role);
   };
 
   const handleToggleSelectAllFiltered = () => {
     if (disabled || selectableFilteredUsers.length === 0) return;
     const filteredIds = selectableFilteredUsers.map((u) => String(u.id));
-    const allSelected = filteredIds.every((id) => selectedUserIds.includes(id));
+    const allSelected = filteredIds.every((id) => selectedRoleById.has(id));
     if (allSelected) {
-      onChangeSelectedIds(
-        selectedUserIds.filter((id) => !filteredIds.includes(id))
+      const filteredSet = new Set(filteredIds);
+      onChangeSelectedMembers(
+        selectedMembers.filter((m) => !filteredSet.has(m.userId))
       );
     } else {
-      onChangeSelectedIds(
-        Array.from(new Set([...selectedUserIds, ...filteredIds]))
-      );
+      const next = [...selectedMembers];
+      filteredIds.forEach((id) => {
+        if (!selectedRoleById.has(id)) {
+          next.push({ userId: id, role: defaultRole });
+        }
+      });
+      onChangeSelectedMembers(next);
     }
   };
 
@@ -108,18 +137,22 @@ export function WorkspaceMemberPicker({
 
   const allFilteredSelected =
     selectableFilteredUsers.length > 0 &&
-    selectableFilteredUsers.every((u) => selectedUserIds.includes(String(u.id)));
+    selectableFilteredUsers.every((u) => selectedRoleById.has(String(u.id)));
+
+  const managerCount = selectedMembers.filter((m) => m.role === "Mana").length;
+  const memberCount = selectedMembers.length - managerCount;
 
   return (
     <div className="space-y-3">
       {/* Header row */}
-      <div className="flex items-center justify-between gap-2">
-        <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
           <Users className="size-3.5 text-primary" />
           <span>{label || tr("Chọn thành viên", "Select Members")}</span>
-          {selectedUserIds.length > 0 && (
+          {selectedMembers.length > 0 && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
-              {selectedUserIds.length} {tr("đã chọn", "selected")}
+              {selectedMembers.length} {tr("đã chọn", "selected")}
+              {managerCount > 0 ? ` (${managerCount} ${tr("QL", "Mgr")}, ${memberCount} ${tr("TV", "Mem")})` : ""}
             </span>
           )}
         </label>
@@ -138,25 +171,41 @@ export function WorkspaceMemberPicker({
         )}
       </div>
 
-      {/* Selected user chips */}
-      {selectedUserIds.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto p-2 rounded-xl bg-primary/5 border border-primary/15">
-          {selectedUserIds.map((uid) => {
-            const u = selectedUsersMap.get(uid);
-            const displayName = u?.fullName || u?.email || uid;
+      {/* Selected user chips with role badge */}
+      {selectedMembers.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl bg-primary/5 border border-primary/15">
+          {selectedMembers.map((member) => {
+            const u = selectedUsersMap.get(member.userId);
+            const displayName = u?.fullName || u?.email || member.userId;
+            const isMgr = member.role === "Mana";
             return (
               <span
-                key={uid}
+                key={member.userId}
                 className="inline-flex items-center gap-1.5 rounded-full bg-background border border-primary/25 pl-1.5 pr-2 py-0.5 text-[11px] font-medium text-foreground shadow-2xs"
               >
                 <span className="size-4 rounded-full bg-primary/15 text-primary font-bold text-[9px] flex items-center justify-center">
                   {getInitial(u?.fullName, u?.email)}
                 </span>
-                <span className="max-w-[140px] truncate">{displayName}</span>
+                <span className="max-w-[120px] truncate">{displayName}</span>
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => toggleUserSelection(uid)}
+                  onClick={() =>
+                    updateMemberRole(member.userId, isMgr ? "member" : "Mana")
+                  }
+                  title={tr("Bấm để đổi vai trò", "Click to switch role")}
+                  className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold cursor-pointer transition-colors ${
+                    isMgr
+                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                      : "bg-muted text-muted-foreground border border-border"
+                  }`}
+                >
+                  {isMgr ? tr("Quản lý", "Manager") : tr("Thành viên", "Member")}
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => toggleUserSelection(member.userId)}
                   className="text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                   aria-label={tr("Bỏ chọn", "Remove")}
                 >
@@ -193,7 +242,7 @@ export function WorkspaceMemberPicker({
         )}
       </div>
 
-      {/* User list */}
+      {/* User list with per-row role toggle when selected */}
       <div className="border border-border/80 rounded-xl overflow-hidden max-h-56 overflow-y-auto divide-y divide-border/50 bg-card">
         {isLoadingUsers ? (
           <div className="flex items-center justify-center p-6 text-xs text-muted-foreground gap-2">
@@ -206,7 +255,8 @@ export function WorkspaceMemberPicker({
           filteredActiveUsers.map((u) => {
             const uid = String(u.id);
             const isAlreadyIn = existingUserIds.has(uid);
-            const isSelected = selectedUserIds.includes(uid);
+            const selectedRole = selectedRoleById.get(uid);
+            const isSelected = Boolean(selectedRole);
 
             return (
               <div
@@ -215,7 +265,7 @@ export function WorkspaceMemberPicker({
                   isAlreadyIn ? undefined : () => toggleUserSelection(uid)
                 }
                 aria-disabled={isAlreadyIn}
-                className={`flex items-center justify-between px-3 py-2.5 text-xs transition-colors ${
+                className={`flex items-center justify-between gap-2 px-3 py-2.5 text-xs transition-colors ${
                   isAlreadyIn
                     ? "bg-muted/30 opacity-60 cursor-not-allowed select-none"
                     : isSelected
@@ -223,7 +273,7 @@ export function WorkspaceMemberPicker({
                     : "hover:bg-muted/40 cursor-pointer"
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <Avatar className="size-8 border border-border/60 shrink-0">
                     <AvatarFallback
                       className={`font-bold text-[11px] ${
@@ -240,7 +290,7 @@ export function WorkspaceMemberPicker({
                       <p className="font-semibold text-foreground truncate">
                         {u.fullName || tr("Chưa cập nhật tên", "Unnamed")}
                       </p>
-                      <span className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold bg-muted text-muted-foreground border border-border/60 shrink-0">
+                      <span className="hidden sm:inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold bg-muted text-muted-foreground border border-border/60 shrink-0">
                         <Shield className="size-2.5" />
                         {getRoleDisplayName(u.role)}
                       </span>
@@ -253,16 +303,52 @@ export function WorkspaceMemberPicker({
                   </div>
                 </div>
 
-                <div className="shrink-0 ml-3">
+                <div className="shrink-0 flex items-center gap-2">
                   {isAlreadyIn ? (
                     <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground px-2 py-0.5 rounded-full bg-muted border border-border/60">
                       <UserCheck className="size-3" />
                       {tr("Đã tham gia", "Joined")}
                     </span>
-                  ) : isSelected ? (
-                    <CheckCircle2 className="size-5 text-primary" />
                   ) : (
-                    <span className="size-5 rounded-full border-2 border-border bg-background hover:border-primary/70 transition-colors block" />
+                    <>
+                      {isSelected && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center rounded-lg border border-border/80 bg-background p-0.5 gap-0.5"
+                        >
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => updateMemberRole(uid, "member")}
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                              selectedRole === "member"
+                                ? "bg-primary text-primary-foreground shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {tr("Thành viên", "Member")}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => updateMemberRole(uid, "Mana")}
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                              selectedRole === "Mana"
+                                ? "bg-amber-500 text-white shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {tr("Quản lý", "Manager")}
+                          </button>
+                        </div>
+                      )}
+
+                      {isSelected ? (
+                        <CheckCircle2 className="size-5 text-primary shrink-0" />
+                      ) : (
+                        <span className="size-5 rounded-full border-2 border-border bg-background hover:border-primary/70 transition-colors block shrink-0" />
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -292,56 +378,38 @@ export function WorkspaceMemberPicker({
         </p>
       )}
 
-      {/* Workspace Role Selector */}
-      <div className="space-y-1.5 pt-1">
-        <label className="text-xs font-semibold text-foreground">
-          {tr("Vai trò trong Workspace", "Role in Workspace")}
-        </label>
-        <div className="grid grid-cols-2 gap-2.5">
+      {/* Default role for next selections */}
+      <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+        <span className="text-[11px] text-muted-foreground">
+          {tr(
+            "Vai trò mặc định cho người chọn tiếp theo:",
+            "Default role for next selection:"
+          )}
+        </span>
+        <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/40 p-0.5 gap-1">
           <button
             type="button"
             disabled={disabled}
-            onClick={() => onChangeRole("member")}
-            className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer ${
-              role === "member"
-                ? "border-primary bg-primary/8 ring-1 ring-primary/25"
-                : "border-border bg-card hover:bg-muted/40"
+            onClick={() => handleChangeDefaultRole("member")}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+              defaultRole === "member"
+                ? "bg-background text-foreground shadow-2xs border border-border/80"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground">
-                {tr("Thành viên", "Member")}
-              </span>
-              {role === "member" && (
-                <CheckCircle2 className="size-3.5 text-primary" />
-              )}
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
-              {tr("Tham gia & xem cuộc họp", "Join & view meetings")}
-            </p>
+            {tr("Thành viên", "Member")}
           </button>
-
           <button
             type="button"
             disabled={disabled}
-            onClick={() => onChangeRole("Mana")}
-            className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer ${
-              role === "Mana"
-                ? "border-primary bg-primary/8 ring-1 ring-primary/25"
-                : "border-border bg-card hover:bg-muted/40"
+            onClick={() => handleChangeDefaultRole("Mana")}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+              defaultRole === "Mana"
+                ? "bg-background text-amber-600 dark:text-amber-400 shadow-2xs border border-border/80"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground">
-                {tr("Quản lý", "Manager")}
-              </span>
-              {role === "Mana" && (
-                <CheckCircle2 className="size-3.5 text-primary" />
-              )}
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
-              {tr("Quản lý cuộc họp & phê duyệt", "Manage meetings & approve")}
-            </p>
+            {tr("Quản lý", "Manager")}
           </button>
         </div>
       </div>

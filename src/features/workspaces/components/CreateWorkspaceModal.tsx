@@ -22,7 +22,7 @@ import { QUERY_KEYS } from "@/shared/constants";
 import { useTranslation } from "@/shared/i18n";
 import {
   WorkspaceMemberPicker,
-  type WorkspaceMemberRole,
+  type SelectedWorkspaceMember,
 } from "./WorkspaceMemberPicker";
 
 interface CreateWorkspaceModalProps {
@@ -36,8 +36,9 @@ export function CreateWorkspaceModal({
 }: CreateWorkspaceModalProps) {
   const { tr } = useTranslation();
   const queryClient = useQueryClient();
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [memberRole, setMemberRole] = useState<WorkspaceMemberRole>("member");
+  const [selectedMembers, setSelectedMembers] = useState<
+    SelectedWorkspaceMember[]
+  >([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -57,8 +58,7 @@ export function CreateWorkspaceModal({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && !isSubmitting) {
       reset({ name: "", description: "", isActive: "active" });
-      setSelectedUserIds([]);
-      setMemberRole("member");
+      setSelectedMembers([]);
     }
     onOpenChange(nextOpen);
   };
@@ -77,12 +77,12 @@ export function CreateWorkspaceModal({
       let assignedCount = 0;
       let failedCount = 0;
 
-      if (newWorkspaceId && selectedUserIds.length > 0) {
-        for (const uid of selectedUserIds) {
+      if (newWorkspaceId && selectedMembers.length > 0) {
+        for (const member of selectedMembers) {
           try {
             await workspaceService.assignUser(newWorkspaceId, {
-              userId: uid,
-              role: memberRole,
+              userId: member.userId,
+              role: member.role,
             });
             assignedCount += 1;
           } catch {
@@ -103,11 +103,11 @@ export function CreateWorkspaceModal({
           : []),
       ]);
 
-      if (selectedUserIds.length > 0 && failedCount > 0) {
+      if (selectedMembers.length > 0 && failedCount > 0) {
         toast.warning(
           tr(
-            `Đã tạo Workspace, thêm thành công ${assignedCount}/${selectedUserIds.length} thành viên.`,
-            `Workspace created; assigned ${assignedCount}/${selectedUserIds.length} member(s).`
+            `Đã tạo Workspace, thêm thành công ${assignedCount}/${selectedMembers.length} thành viên.`,
+            `Workspace created; assigned ${assignedCount}/${selectedMembers.length} member(s).`
           )
         );
       } else if (assignedCount > 0) {
@@ -124,7 +124,7 @@ export function CreateWorkspaceModal({
       }
 
       reset();
-      setSelectedUserIds([]);
+      setSelectedMembers([]);
       onOpenChange(false);
     } catch (error: unknown) {
       const msg =
@@ -224,10 +224,8 @@ export function CreateWorkspaceModal({
           {/* Tích hợp chọn thành viên ngay khi tạo Workspace */}
           <div className="rounded-2xl border border-border/70 bg-muted/20 p-3.5">
             <WorkspaceMemberPicker
-              selectedUserIds={selectedUserIds}
-              onChangeSelectedIds={setSelectedUserIds}
-              role={memberRole}
-              onChangeRole={setMemberRole}
+              selectedMembers={selectedMembers}
+              onChangeSelectedMembers={setSelectedMembers}
               disabled={isSubmitting}
               label={tr(
                 "Thêm thành viên ngay (tuỳ chọn)",
@@ -257,8 +255,8 @@ export function CreateWorkspaceModal({
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
                   {tr("Đang tạo...", "Creating...")}
                 </>
-              ) : selectedUserIds.length > 0 ? (
-                `${tr("Tạo Workspace & Thêm", "Create & Add")} (${selectedUserIds.length})`
+              ) : selectedMembers.length > 0 ? (
+                `${tr("Tạo Workspace & Thêm", "Create & Add")} (${selectedMembers.length})`
               ) : (
                 tr("Tạo Workspace", "Create Workspace")
               )}

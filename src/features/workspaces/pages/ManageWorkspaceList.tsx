@@ -1,6 +1,20 @@
 import { useState, useMemo } from "react";
-import { useLocation } from "react-router-dom";
-import { FolderPlus, Search, SlidersHorizontal, RefreshCw, ArrowUpDown } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  FolderPlus,
+  Search,
+  SlidersHorizontal,
+  RefreshCw,
+  ArrowUpDown,
+  List,
+  LayoutGrid,
+  Check,
+  Folder,
+  Users,
+  Edit3,
+  Power,
+  UserPlus,
+} from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useWorkspaces, useMyWorkspaces } from "../hooks";
 import { WorkspaceCard } from "../components/WorkspaceCard";
@@ -17,12 +31,15 @@ import { isSystemAdmin, isCustomer } from "@/shared/utils/role";
 
 export default function ManageWorkspaceList() {
   const location = useLocation();
-  const { tr } = useTranslation();
+  const navigate = useNavigate();
+  const { tr, isEnglish } = useTranslation();
   const { user, role } = useAuthStore();
   const isAdminPath = location.pathname.startsWith("/admin");
+  const isCustomerUser = isCustomer(user?.role || role);
+  const hideInactiveForCustomer = !isAdminPath && isCustomerUser;
   const canCreateWorkspace = isAdminPath && isSystemAdmin(user?.role || role);
   const canEditWorkspace =
-    isAdminPath && isSystemAdmin(user?.role || role) && !isCustomer(user?.role || role);
+    isAdminPath && isSystemAdmin(user?.role || role) && !isCustomerUser;
   const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -79,6 +96,7 @@ export default function ManageWorkspaceList() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [sortBy, setSortBy] = useState<
     "createdAt_desc" | "createdAt_asc" | "name_asc" | "name_desc"
   >("createdAt_desc");
@@ -91,8 +109,13 @@ export default function ManageWorkspaceList() {
   const [selectedWorkspaceForAssign, setSelectedWorkspaceForAssign] =
     useState<Workspace | null>(null);
 
+  const effectiveWorkspaces = hideInactiveForCustomer ? statsWorkspaces : workspaces;
+  const totalDisplayCount = hideInactiveForCustomer
+    ? statsWorkspaces.length
+    : (rawMeta?.total ?? statsWorkspaces.length);
+
   const filteredWorkspaces = useMemo(() => {
-    return workspaces
+    return effectiveWorkspaces
       .filter((ws) => {
         const matchSearch = ws.name
           .toLowerCase()
@@ -120,9 +143,11 @@ export default function ManageWorkspaceList() {
         }
         return (b.id || "").localeCompare(a.id || "");
       });
-  }, [workspaces, searchTerm, statusFilter, sortBy]);
+  }, [effectiveWorkspaces, searchTerm, statusFilter, sortBy]);
 
-  const isServerPaginated = Boolean(rawMeta && workspaces.length <= pageSize);
+  const isServerPaginated = hideInactiveForCustomer
+    ? false
+    : Boolean(rawMeta && workspaces.length <= pageSize);
 
   const paginationMeta: PaginationMeta = useMemo(() => {
     if (isServerPaginated && rawMeta) {
@@ -216,7 +241,7 @@ export default function ManageWorkspaceList() {
             {tr("Tổng Workspace", "Total Workspaces")}
           </span>
           <p className="text-xl font-extrabold text-foreground mt-0.5">
-            {rawMeta?.total ?? statsWorkspaces.length}
+            {totalDisplayCount}
           </p>
         </div>
         <div className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-2xs">
@@ -280,7 +305,7 @@ export default function ManageWorkspaceList() {
             className="h-9 rounded-xl border border-input bg-card px-3 text-xs outline-none focus:border-primary cursor-pointer"
           >
             <option value="ALL">
-              {tr("Tất cả", "All")} ({rawMeta?.total ?? statsWorkspaces.length})
+              {tr("Tất cả", "All")} ({totalDisplayCount})
             </option>
             <option value="ACTIVE">
               {tr("Đang hoạt động", "Active")} ({activeWorkspacesCount})
@@ -289,42 +314,209 @@ export default function ManageWorkspaceList() {
               {tr("Tạm dừng", "Paused")} ({pausedWorkspacesCount})
             </option>
           </select>
+
+          {/* View Mode Toggle (List / Folder Grid) */}
+          <div
+            role="group"
+            aria-label={tr("Chế độ hiển thị", "View mode")}
+            className="inline-flex items-center rounded-full border border-border bg-muted/40 p-0.5 sm:ml-1"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              title={tr("Dạng danh sách", "List view")}
+              aria-pressed={viewMode === "list"}
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                viewMode === "list"
+                  ? "bg-primary/15 text-primary shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {viewMode === "list" && <Check className="size-3.5" />}
+              <List className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              title={tr("Dạng thư mục", "Folder view")}
+              aria-pressed={viewMode === "grid"}
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                viewMode === "grid"
+                  ? "bg-primary/15 text-primary shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {viewMode === "grid" && <Check className="size-3.5" />}
+              <LayoutGrid className="size-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Workspace Folders Container */}
       {isLoading ? (
         <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-6 shadow-xs min-h-[calc(100vh-370px)]">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-4 sm:gap-6 justify-items-center">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <div key={n} className="flex flex-col items-center w-32 sm:w-36 animate-pulse space-y-2.5 p-1.5">
-                <div className="size-24 sm:size-28 rounded-2xl bg-muted/50 border border-border/40" />
-                <div className="h-3.5 w-20 rounded bg-muted/70" />
-                <div className="h-2.5 w-14 rounded bg-muted/40" />
-              </div>
-            ))}
-          </div>
+          {viewMode === "list" ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <div key={n} className="h-12 w-full rounded-xl bg-muted/50 animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-4 sm:gap-6 justify-items-center">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <div key={n} className="flex flex-col items-center w-32 sm:w-36 animate-pulse space-y-2.5 p-1.5">
+                  <div className="size-24 sm:size-28 rounded-2xl bg-muted/50 border border-border/40" />
+                  <div className="h-3.5 w-20 rounded bg-muted/70" />
+                  <div className="h-2.5 w-14 rounded bg-muted/40" />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ) : displayedWorkspaces.length > 0 ? (
         <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md shadow-xs overflow-hidden flex flex-col justify-between min-h-[calc(100vh-370px)]">
-          <div className="p-5 sm:p-6 flex-1">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-4 sm:gap-6 justify-items-center">
-              {displayedWorkspaces.map((ws) => (
-                <WorkspaceCard
-                  key={ws.id}
-                  workspace={ws}
-                  basePath={basePath}
-                  onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
-                  onEdit={
-                    canEditWorkspace
-                      ? (target) => setSelectedWorkspaceForEdit(target)
-                      : undefined
-                  }
-                  onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
-                />
-              ))}
+          {viewMode === "grid" ? (
+            <div className="p-5 sm:p-6 flex-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-4 sm:gap-6 justify-items-center">
+                {displayedWorkspaces.map((ws) => (
+                  <WorkspaceCard
+                    key={ws.id}
+                    workspace={ws}
+                    basePath={basePath}
+                    onAssignUser={(target) => setSelectedWorkspaceForAssign(target)}
+                    onEdit={
+                      canEditWorkspace
+                        ? (target) => setSelectedWorkspaceForEdit(target)
+                        : undefined
+                    }
+                    onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex-1 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border/70 bg-muted/30 text-left text-xs font-semibold text-muted-foreground">
+                    <th className="px-5 py-3">{tr("Tên Workspace", "Name")}</th>
+                    <th className="px-4 py-3">{tr("Mô tả", "Description")}</th>
+                    <th className="px-4 py-3">{tr("Thành viên", "Members")}</th>
+                    <th className="px-4 py-3">{tr("Trạng thái", "Status")}</th>
+                    <th className="px-4 py-3">{tr("Ngày tạo", "Created At")}</th>
+                    {canEditWorkspace && (
+                      <th className="px-5 py-3 text-right">{tr("Thao tác", "Actions")}</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {displayedWorkspaces.map((ws) => {
+                    const isWsActive = ws.isActive === "active";
+                    const memberCount = (ws.workspaceUsers || []).length;
+                    const formattedDate = new Date(ws.createdAt).toLocaleDateString(
+                      isEnglish ? "en-GB" : "vi-VN",
+                      { day: "2-digit", month: "2-digit", year: "numeric" }
+                    );
+
+                    return (
+                      <tr
+                        key={ws.id}
+                        onClick={() => navigate(`${basePath}/${ws.id}`)}
+                        className="group hover:bg-muted/40 transition-colors cursor-pointer"
+                      >
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3 min-w-[180px]">
+                            <div
+                              className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
+                                isWsActive
+                                  ? "bg-primary/10 text-primary"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              <Folder className="size-4" />
+                            </div>
+                            <span className="font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-[240px]">
+                              {ws.name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground max-w-[260px] truncate">
+                          {ws.description || "—"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Users className="size-3.5" />
+                            <span>{memberCount}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              isWsActive
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                : "bg-muted text-muted-foreground border border-border"
+                            }`}
+                          >
+                            <span
+                              className={`size-1.5 rounded-full ${
+                                isWsActive ? "bg-emerald-500" : "bg-muted-foreground"
+                              }`}
+                            />
+                            {isWsActive
+                              ? tr("Đang hoạt động", "Active")
+                              : tr("Tạm dừng", "Paused")}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
+                          {formattedDate}
+                        </td>
+                        {canEditWorkspace && (
+                          <td
+                            className="px-5 py-3 text-right whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-8 cursor-pointer"
+                                title={tr("Thêm thành viên", "Assign user")}
+                                onClick={() => setSelectedWorkspaceForAssign(ws)}
+                              >
+                                <UserPlus className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-8 cursor-pointer"
+                                title={tr("Chỉnh sửa", "Edit")}
+                                onClick={() => setSelectedWorkspaceForEdit(ws)}
+                              >
+                                <Edit3 className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-8 cursor-pointer"
+                                title={tr("Đổi trạng thái", "Toggle status")}
+                                onClick={() => setSelectedWorkspaceForDelete(ws)}
+                              >
+                                <Power className="size-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Pagination Footer */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-border/70 bg-muted/20 px-6 py-3.5">

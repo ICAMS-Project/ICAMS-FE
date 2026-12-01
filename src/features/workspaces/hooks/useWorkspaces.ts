@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUERY_KEYS } from "@/shared/constants";
+import { useAuthStore } from "@/features/auth/store";
+import { isCustomer } from "@/shared/utils/role";
 import { workspaceService } from "../services";
 import { searchWorkspaceTranscriptsSchema } from "../schema";
 import type {
@@ -9,6 +11,9 @@ import type {
   AssignUserToWorkspaceDto,
   GetWorkspacesParams,
   SearchWorkspaceTranscriptsParams,
+  Workspace,
+  WorkspaceListResponse,
+  WorkspacePaginationMeta,
 } from "../types";
 
 export function useSearchWorkspaceTranscripts(
@@ -40,14 +45,48 @@ export function useWorkspaces(
   });
 }
 
+function filterInactiveWorkspaces(
+  raw: WorkspaceListResponse
+): WorkspaceListResponse {
+  const isActiveWorkspace = (w: Workspace) =>
+    w?.isActive?.toLowerCase() !== "inactive";
+
+  if (Array.isArray(raw)) {
+    const filtered = raw.filter(isActiveWorkspace);
+    const rawWithMeta = raw as WorkspaceListResponse;
+    if (rawWithMeta.data || rawWithMeta.meta) {
+      return Object.assign([...filtered], {
+        ...(rawWithMeta.data ? { data: filtered } : {}),
+        ...(rawWithMeta.meta ? { meta: rawWithMeta.meta } : {}),
+      }) as WorkspaceListResponse;
+    }
+    return filtered as WorkspaceListResponse;
+  }
+
+  const rawObj = raw as { data?: Workspace[]; meta?: WorkspacePaginationMeta };
+  if (Array.isArray(rawObj.data)) {
+    return {
+      ...rawObj,
+      data: rawObj.data.filter(isActiveWorkspace),
+    } as unknown as WorkspaceListResponse;
+  }
+
+  return raw;
+}
+
 export function useMyWorkspaces(
   params?: GetWorkspacesParams,
   options?: { enabled?: boolean }
 ) {
+  const user = useAuthStore((state) => state.user);
+  const role = useAuthStore((state) => state.role);
+  const isCustomerUser = isCustomer(user?.role || role);
+
   return useQuery({
     queryKey: params ? [...QUERY_KEYS.MY_WORKSPACES, params] : QUERY_KEYS.MY_WORKSPACES,
     queryFn: () => workspaceService.getMyWorkspaces(params),
     enabled: options?.enabled ?? true,
+    select: (data) => (isCustomerUser ? filterInactiveWorkspaces(data) : data),
   });
 }
 

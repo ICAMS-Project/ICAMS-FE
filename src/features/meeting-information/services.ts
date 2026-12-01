@@ -4,6 +4,9 @@ import type {
   MeetingInformation,
   MeetingInformationWithUsers,
   MeetingInformationListResponse,
+  GetMyMeetingsParams,
+  MeetingInformationPaginationMeta,
+  MyMeetingsResponse,
   CreateMeetingInformationDto,
   UpdateMeetingInformationDto,
   AddMeetingInformationUserDto,
@@ -21,6 +24,38 @@ export const meetingInformationService = {
     }
     const wrapped = response as unknown as { data?: MeetingInformationListResponse };
     return Array.isArray(wrapped?.data) ? wrapped.data : [];
+  },
+
+  // GET /meeting-information/my-meeting - Lấy toàn bộ cuộc họp mà người dùng hiện tại tham gia hoặc tạo (lọc theo workspaceId và phân trang)
+  async getMyMeetings(params?: GetMyMeetingsParams): Promise<MyMeetingsResponse> {
+    const cleanParams = params
+      ? {
+          ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
+          ...(params.page !== undefined ? { page: params.page } : {}),
+          ...(params.limit !== undefined ? { limit: params.limit } : {}),
+        }
+      : undefined;
+
+    const response = await apiClient.get<
+      MeetingInformation[] | { data?: MeetingInformation[]; meta?: MeetingInformationPaginationMeta }
+    >(
+      API_ENDPOINTS.MEETING_INFORMATION.MY_MEETING,
+      cleanParams && Object.keys(cleanParams).length > 0 ? { params: cleanParams } : undefined
+    );
+
+    if (Array.isArray(response)) {
+      return Object.assign([...response], { data: response }) as MyMeetingsResponse;
+    }
+
+    const wrapped = response as unknown as {
+      data?: MeetingInformation[];
+      meta?: MeetingInformationPaginationMeta;
+    };
+    const list = Array.isArray(wrapped?.data) ? wrapped.data : [];
+    return Object.assign([...list], {
+      data: list,
+      meta: wrapped?.meta,
+    }) as MyMeetingsResponse;
   },
 
   // GET /meeting-information/{id} - Lấy chi tiết biên bản cuộc họp theo ID (System Admin, Mana, Manager, Participant, Secretary)
