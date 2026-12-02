@@ -441,6 +441,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
       sampleB: VoiceSample | null;
       similarity: number;
       hasBothVectors: boolean;
+      hasBothSamples: boolean;
       isDuplicate: boolean;
       bothSelected: boolean;
     }> = [];
@@ -455,6 +456,9 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
         if (String(a.participant.id) === String(b.participant.id)) continue;
 
         const hasBothVectors = a.vector !== null && b.vector !== null;
+        const hasBothSamples =
+          (a.sample !== null || a.vector !== null) &&
+          (b.sample !== null || b.vector !== null);
         const similarity =
           a.vector && b.vector ? getCosineSimilarity(a.vector, b.vector) : 0;
         const isDuplicate =
@@ -469,6 +473,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
           sampleB: b.sample,
           similarity,
           hasBothVectors,
+          hasBothSamples,
           isDuplicate,
           bothSelected,
         });
@@ -501,6 +506,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
             other,
             similarity: pair.similarity,
             hasBothVectors: pair.hasBothVectors,
+            hasBothSamples: pair.hasBothSamples,
             isDuplicate: pair.isDuplicate,
           };
         })
@@ -513,6 +519,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
       const hasDuplicate = comparisons.some((c) => c.isDuplicate);
       return {
         participant: item.participant,
+        hasSample: item.sample !== null || item.vector !== null,
         hasVector: item.vector !== null,
         hasDuplicate,
         comparisons,
@@ -1369,11 +1376,21 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                               </div>
                             </div>
 
-                            {!group.hasVector && (
+                            {!group.hasSample ? (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                                 {tr("Chưa có mẫu giọng", "No voice profile")}
                               </span>
-                            )}
+                            ) : !group.hasVector ? (
+                              <span
+                                title={tr(
+                                  "Tài khoản đã có mẫu giọng nhưng hệ thống chưa tạo vector embedding để so sánh",
+                                  "Voice profile exists, but embedding vector is not generated yet"
+                                )}
+                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"
+                              >
+                                {tr("Chưa có vector giọng", "No voice vector")}
+                              </span>
+                            ) : null}
                           </div>
 
                           {/* Bên phải: Danh sách các thành viên còn lại */}
@@ -1428,9 +1445,13 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                                   </div>
 
                                   <div className="shrink-0">
-                                    {!comp.hasBothVectors ? (
+                                    {!comp.hasBothSamples ? (
                                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                                         {tr("Thiếu mẫu", "Missing")}
+                                      </span>
+                                    ) : !comp.hasBothVectors ? (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
+                                        {tr("Chưa có vector", "No vector")}
                                       </span>
                                     ) : isRed ? (
                                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">

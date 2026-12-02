@@ -164,6 +164,11 @@ export const API_ENDPOINTS = {
         BASE: "/email-logs",
         BY_ID: (id: string | number) => `/email-logs/${id}`,
     },
+    RECURRING_MEETINGS: {
+        BASE: "/recurring-meetings",
+        ME: "/recurring-meetings/me",
+        BY_ID: (id: string | number) => `/recurring-meetings/${id}`,
+    },
 };
 
 export const QUERY_KEYS = {
@@ -257,4 +262,8 @@ export const QUERY_KEYS = {
         limit?: number;
     }) => ["email-logs", "list", params || {}],
     EMAIL_LOG_DETAIL: (id: string | number) => ["email-log", id],
+    RECURRING_MEETINGS: ["recurring-meetings"],
+    RECURRING_MEETINGS_ME: (workspaceId?: string) =>
+        workspaceId ? ["recurring-meetings", "me", { workspaceId }] : ["recurring-meetings", "me"],
+    RECURRING_MEETING_DETAIL: (id: string | number) => ["recurring-meetings", "detail", id],
 };

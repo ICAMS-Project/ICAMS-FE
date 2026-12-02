@@ -10,8 +10,16 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  Repeat,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
 import { useWorkspaceDetail, useMyWorkspaces } from "../hooks";
 import { useAuthStore } from "@/features/auth/store";
 import { isSystemAdmin, isCustomer, isManager } from "@/shared/utils/role";
@@ -21,6 +29,7 @@ import {
   CreateMeetingInformationModal,
   MeetingInformationTable,
 } from "@/features/meeting-information";
+import { RecurringMeetingFormModal } from "@/features/recurring-meetings";
 import { WorkspaceUserTable } from "../components/WorkspaceUserTable";
 import { AssignUserModal } from "../components/AssignUserModal";
 import { EditWorkspaceModal } from "../components/EditWorkspaceModal";
@@ -117,6 +126,7 @@ export default function WorkspaceDetail() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isCreateMeetingOpen, setIsCreateMeetingOpen] = useState(false);
+  const [isCreateRecurringOpen, setIsCreateRecurringOpen] = useState(false);
 
   const filteredMeetings = useMemo(() => {
     return meetingInformation
@@ -244,14 +254,34 @@ export default function WorkspaceDetail() {
           )}
 
           {canCreateMeeting && (
-            <Button
-              size="sm"
-              onClick={() => setIsCreateMeetingOpen(true)}
-              className="text-xs h-9 rounded-xl shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
-            >
-              <Plus className="mr-1.5 size-3.5" />
-              {t("workspaceDetail.createMeeting")}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  className="text-xs h-9 rounded-xl shadow-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-1.5 cursor-pointer"
+                >
+                  <Plus className="size-3.5" />
+                  <span>{t("workspaceDetail.createMeeting")}</span>
+                  <ChevronDown className="size-3.5 opacity-80" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem
+                  onClick={() => setIsCreateMeetingOpen(true)}
+                  className="gap-2 cursor-pointer text-xs py-2"
+                >
+                  <Calendar className="size-4 text-primary" />
+                  <span>{tr("Tạo cuộc họp bình thường", "Create Normal Meeting")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setIsCreateRecurringOpen(true)}
+                  className="gap-2 cursor-pointer text-xs py-2"
+                >
+                  <Repeat className="size-4 text-primary" />
+                  <span>{tr("Tạo cuộc họp định kỳ", "Create Recurring Meeting")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </div>
@@ -349,14 +379,34 @@ export default function WorkspaceDetail() {
                   : t("workspaceDetail.noMeetingsDesc")}
               </p>
               {canCreateMeeting && (
-                <Button
-                  size="sm"
-                  onClick={() => setIsCreateMeetingOpen(true)}
-                  className="mt-4 text-xs h-9 rounded-xl shadow-xs"
-                >
-                  <Plus className="mr-1.5 size-3.5" />
-                  {t("workspaceDetail.createFirstMeeting")}
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      className="mt-4 text-xs h-9 rounded-xl shadow-xs gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>{t("workspaceDetail.createFirstMeeting")}</span>
+                      <ChevronDown className="size-3.5 opacity-80" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="center" className="w-56">
+                    <DropdownMenuItem
+                      onClick={() => setIsCreateMeetingOpen(true)}
+                      className="gap-2 cursor-pointer text-xs py-2"
+                    >
+                      <Calendar className="size-4 text-primary" />
+                      <span>{tr("Tạo cuộc họp bình thường", "Create Normal Meeting")}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setIsCreateRecurringOpen(true)}
+                      className="gap-2 cursor-pointer text-xs py-2"
+                    >
+                      <Repeat className="size-4 text-primary" />
+                      <span>{tr("Tạo cuộc họp định kỳ", "Create Recurring Meeting")}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           )}
@@ -392,12 +442,19 @@ export default function WorkspaceDetail() {
 
       {/* Modals */}
       {canCreateMeeting && (
-        <CreateMeetingInformationModal
-          workspaceId={workspace.id}
-          workspaceName={workspace.name}
-          open={isCreateMeetingOpen}
-          onOpenChange={setIsCreateMeetingOpen}
-        />
+        <>
+          <CreateMeetingInformationModal
+            workspaceId={workspace.id}
+            workspaceName={workspace.name}
+            open={isCreateMeetingOpen}
+            onOpenChange={setIsCreateMeetingOpen}
+          />
+          <RecurringMeetingFormModal
+            open={isCreateRecurringOpen}
+            onOpenChange={setIsCreateRecurringOpen}
+            defaultWorkspaceId={workspace.id}
+          />
+        </>
       )}
 
       <EditWorkspaceModal

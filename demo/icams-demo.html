@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -497,7 +497,7 @@
   <div class="stage">
     <!-- SCENE 1: 0s - 15s -->
     <section class="scene active" data-start="0" data-end="15">
-      <div class="eyebrow">BỐI CẢNH · MULTI-SPEAKER MEETING</div>
+      <div class="eyebrow">CONTEXT · MULTI-SPEAKER MEETING</div>
       <h1>6 participants. 60 minutes. <span class="grad">One raw audio file.</span></h1>
       <div class="s1-grid">
         <div class="ring-wrap">
@@ -515,46 +515,46 @@
           <div class="node" data-n="5" style="left:18px;top:80px;">G1<span>Guest</span></div>
         </div>
         <div class="live-feed">
-          <div class="feed-line reveal" data-at="2"><span>🎙️ Minh Hoàng: "Chốt deadline bản build trước thứ 6..."</span><span class="tag blue">04:12</span></div>
-          <div class="feed-line reveal" data-at="5"><span>🎙️ Khánh Ly: "Đã kiểm tra xong luồng phân quyền Workspace."</span><span class="tag blue">18:40</span></div>
-          <div class="feed-line reveal" data-at="8"><span>🎙️ Tấn Huỳnh: "Bật giám sát 5 AI Workers trên Admin."</span><span class="tag blue">37:15</span></div>
-          <div class="feed-line reveal" data-at="11"><span>🎙️ Sơn Đỗ: "Action item: cập nhật env-config.js khi deploy."</span><span class="tag amber">52:08</span></div>
+          <div class="feed-line reveal" data-at="2"><span>🎙️ Minh Hoang: "Lock the build deadline before Friday..."</span><span class="tag blue">04:12</span></div>
+          <div class="feed-line reveal" data-at="5"><span>🎙️ Khanh Ly: "Verified the Workspace permission flow."</span><span class="tag blue">18:40</span></div>
+          <div class="feed-line reveal" data-at="8"><span>🎙️ Tan Huynh: "Enabled live monitoring for 5 AI Workers on Admin."</span><span class="tag blue">37:15</span></div>
+          <div class="feed-line reveal" data-at="11"><span>🎙️ Son Do: "Action item: update env-config.js on deployment."</span><span class="tag amber">52:08</span></div>
         </div>
       </div>
     </section>
 
     <!-- SCENE 2: 15s - 28s -->
     <section class="scene" data-start="15" data-end="28">
-      <div class="eyebrow">VẤN ĐỀ · WHY MANUAL &amp; PLAIN STT FAIL</div>
+      <div class="eyebrow">PROBLEM · WHY MANUAL &amp; PLAIN STT FAIL</div>
       <h1>Manual notes miss decisions.<br><span style="color:var(--red);">Plain STT loses who spoke.</span></h1>
       <div class="problem-stack">
         <div class="p-card reveal" data-at="16">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>Speaker_02: "Chốt deadline thứ 6"</strong>
+            <strong>Speaker_02: "Lock Friday deadline"</strong>
             <span class="tag red">Who is Speaker_02?</span>
           </div>
-          <p>STT thông thường chỉ trả về nhãn ẩn danh, không gắn đúng tên thành viên cuộc họp.</p>
+          <p>Standard STT only returns anonymous labels and fails to map real meeting participants.</p>
         </div>
         <div class="p-card reveal" data-at="19">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <strong>Missing Action Items</strong>
             <span class="tag red">Lost Ownership</span>
           </div>
-          <p>Ghi chép thủ công dễ bỏ sót đầu việc hoặc không nhớ ai đã chốt quyết định.</p>
+          <p>Manual note-taking easily drops action items or loses track of who confirmed a decision.</p>
         </div>
         <div class="p-card reveal" data-at="22">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <strong>2–3 Hours Manual Recap</strong>
             <span class="tag red">Slow Turnaround</span>
           </div>
-          <p>Thư ký phải tua đi tua lại file ghi âm dài 60 phút để đối chiếu từng đoạn.</p>
+          <p>Secretaries must scrub back and forth through a 60-minute recording to verify every segment.</p>
         </div>
         <div class="p-card reveal" data-at="25">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <strong>No Traceability</strong>
             <span class="tag red">Unverified Minutes</span>
           </div>
-          <p>Biên bản tách rời khỏi audio gốc, khó kiểm chứng khi cần rà soát lại.</p>
+          <p>Minutes are detached from the source audio, making audits and reviews difficult.</p>
         </div>
       </div>
     </section>
@@ -564,20 +564,20 @@
       <div class="hero-pill reveal" data-at="29">ICAMS · INTELLIGENCE CONVERSATION ANALYZE &amp; MINUTES SYSTEM</div>
       <h1 class="reveal" data-at="30">Voice Biometrics + <span class="grad">AI Minutes.</span><br>Built for Real Teams.</h1>
       <p class="subhead reveal" data-at="32">
-        Từ file ghi âm thô đến biên bản được thẩm định chỉ trong một luồng khép kín — nhận diện đúng từng người nói và truy vết tới từng giây audio.
+        From raw meeting audio to verified minutes in one unified pipeline — accurately identifying every speaker and tracing every decision down to the exact second.
       </p>
     </section>
 
     <!-- SCENE 4: 38s - 56s -->
     <section class="scene" data-start="38" data-end="56">
-      <div class="eyebrow">CƠ CHẾ 4 BƯỚC · HOW IT WORKS</div>
+      <div class="eyebrow">4-STEP PIPELINE · HOW IT WORKS</div>
       <h1>Four steps. <span class="grad">End-to-end automated.</span></h1>
       <div class="grid-4">
         <div class="step-card reveal" data-at="39" data-lit="39-43">
           <div>
             <div class="step-num">01 / ENROLL</div>
             <div class="step-title">Voice Profile</div>
-            <div class="step-desc">Thu mẫu giọng &ge; 10s, trình duyệt tự kiểm tra PCM, im lặng, clipping &amp; SNR.</div>
+            <div class="step-desc">Record a &ge;10s voice sample with automated browser checks for PCM, silence, clipping &amp; SNR.</div>
           </div>
           <span class="tag green">Client Audio Gate</span>
         </div>
@@ -585,7 +585,7 @@
           <div>
             <div class="step-num">02 / SETUP</div>
             <div class="step-title">Upload &amp; Roles</div>
-            <div class="step-desc">Tải bản ghi âm, gán Host, Secretary, Participant &amp; khách mời.</div>
+            <div class="step-desc">Upload recordings and assign Host, Secretary, Participant &amp; external guests.</div>
           </div>
           <span class="tag blue">Workspace</span>
         </div>
@@ -593,7 +593,7 @@
           <div>
             <div class="step-num">03 / ANALYZE</div>
             <div class="step-title">AI Pipeline</div>
-            <div class="step-desc">Pyannote + SpeechBrain + Whisper STT + LLM Minutes chạy song song.</div>
+            <div class="step-desc">Pyannote + SpeechBrain + Whisper STT + LLM Minutes running in parallel.</div>
           </div>
           <span class="tag blue">5 AI Workers</span>
         </div>
@@ -601,7 +601,7 @@
           <div>
             <div class="step-num">04 / APPROVE</div>
             <div class="step-title">Review &amp; PDF</div>
-            <div class="step-desc">Kiểm chứng transcript, sửa người nói tại chỗ, phê duyệt &amp; gửi PDF.</div>
+            <div class="step-desc">Verify transcripts, edit speaker labels inline, approve &amp; export PDF minutes.</div>
           </div>
           <span class="tag green">Verified Output</span>
         </div>
@@ -615,24 +615,24 @@
       <div class="app-shell">
         <div class="cursor-dot" id="demoCursor" style="left:82%;top:72%;"></div>
         <div class="app-bar">
-          <span><strong>ICAMS</strong> &rsaquo; Sprint Review #14 &rsaquo; <span id="tabLabel" style="color:var(--accent);font-weight:700;">Biên bản (Minutes)</span></span>
+          <span><strong>ICAMS</strong> &rsaquo; Sprint Review #14 &rsaquo; <span id="tabLabel" style="color:var(--accent);font-weight:700;">Minutes</span></span>
           <span class="tag blue" id="approveBadge">Ready for Review</span>
         </div>
         <div class="app-body">
           <div class="panel">
             <h4>Key Decisions &amp; Action Items</h4>
             <div class="kd-card" id="kdCard">
-              <strong>[KD-02]</strong> Chốt triển khai Docker <code>env-config.js</code> cho staging trước thứ 6.
-              <div style="margin-top:8px;font-size:12px;color:var(--accent);font-weight:600;">&rarr; Nhấn để đối chiếu transcript gốc [00:18:42]</div>
+              <strong>[KD-02]</strong> Finalize Docker <code>env-config.js</code> deployment for staging before Friday.
+              <div style="margin-top:8px;font-size:12px;color:var(--accent);font-weight:600;">&rarr; Click to jump to source transcript [00:18:42]</div>
             </div>
           </div>
           <div class="panel">
             <h4>Audio &amp; Transcript Segments</h4>
             <div class="tr-row">
-              <strong>Khánh Ly</strong> <span style="color:var(--muted);">[00:18:30]</span>: Bản build production đã pass hết chưa?
+              <strong>Khanh Ly</strong> <span style="color:var(--muted);">[00:18:30]</span>: Have all production build checks passed yet?
             </div>
             <div class="tr-row" id="hlRow">
-              <strong>Minh Hoàng (Host)</strong> <span style="color:var(--amber);font-weight:700;">[00:18:42]</span>: Đã pass, mình chốt triển khai Docker <code>env-config.js</code> trước thứ 6 nhé.
+              <strong>Minh Hoang (Host)</strong> <span style="color:var(--amber);font-weight:700;">[00:18:42]</span>: All passed, let's finalize the Docker <code>env-config.js</code> deployment before Friday.
             </div>
           </div>
         </div>
@@ -641,7 +641,7 @@
 
     <!-- SCENE 6: 76s - 95s -->
     <section class="scene" data-start="76" data-end="95">
-      <div class="eyebrow">VẬN HÀNH · ADMIN OBSERVABILITY &amp; OUTRO</div>
+      <div class="eyebrow">OPERATIONS · ADMIN OBSERVABILITY &amp; OUTRO</div>
       <h1>Full infrastructure visibility. <span class="grad">Ready to deploy.</span></h1>
       <div class="workers-grid">
         <div class="worker-card reveal" data-at="77"><span>API Gateway (FastAPI)</span><span class="tag green">Operational</span></div>
@@ -652,9 +652,9 @@
         <div class="worker-card reveal" data-at="82"><span>Realtime Audit Logs &amp; S3 Backup</span><span class="tag blue">2s Cursor</span></div>
       </div>
       <div class="metrics-grid">
-        <div class="reveal" data-at="84"><div class="metric-val">5 Workers</div><div class="metric-lbl">Giám sát trực tiếp kèm cảnh báo mất kết nối BE</div></div>
+        <div class="reveal" data-at="84"><div class="metric-val">5 Workers</div><div class="metric-lbl">Live monitoring with backend disconnect alerts</div></div>
         <div class="reveal" data-at="86"><div class="metric-val">3 Steps</div><div class="metric-lbl">Upload &rarr; AI Analysis &rarr; Review &amp; PDF Export</div></div>
-        <div class="reveal" data-at="88"><div class="metric-val">Docker</div><div class="metric-lbl">Đóng gói 2-stage với runtime env-config.js</div></div>
+        <div class="reveal" data-at="88"><div class="metric-val">Docker</div><div class="metric-lbl">2-stage build with runtime env-config.js</div></div>
       </div>
     </section>
   </div>
@@ -666,8 +666,8 @@
   <div class="controls">
     <button class="ctrl" id="playBtn">Pause</button>
     <button class="ctrl" id="restartBtn">Restart</button>
-    <button class="ctrl" id="voiceBtn">Voice (Adam-style VI): OFF</button>
-    <select class="ctrl" id="voiceSelect" title="Chọn giọng đọc Tiếng Việt có sẵn trên máy"></select>
+    <button class="ctrl" id="voiceBtn">Voice (Adam-style EN): OFF</button>
+    <select class="ctrl" id="voiceSelect" title="Select available English narrator voice"></select>
     <div class="progress-track" id="track"><div class="progress-fill" id="fill"></div></div>
     <div class="time-label" id="timeLabel">00:00 / 01:35</div>
   </div>
@@ -676,18 +676,26 @@
     const DURATION = 95;
     const FULL_NAME = "Intelligence Conversation Analyze and Minutes System";
     const cues = [
-      { start: 0, en: "Picture a 60-minute project meeting with 6 participants.", vi: "Thử hình dung một cuộc họp dự án kéo dài 60 phút với 6 người tham gia." },
-      { start: 6, en: "Decisions, blockers, and action items fly by non-stop.", vi: "Hàng loạt quyết định và đầu việc được trao đổi liên tục." },
-      { start: 15, en: "Manual notes miss details. Plain STT doesn't know who spoke.", vi: "Ghi chép thủ công dễ bỏ sót, còn chuyển văn bản thường không biết ai đang nói." },
-      { start: 22, en: "Teams waste hours re-listening to recordings just to verify minutes.", vi: "Nhóm phải mất hàng giờ nghe lại ghi âm chỉ để kiểm chứng biên bản." },
-      { start: 28, en: `Meet ${FULL_NAME}.`, vi: `Đó là lý do bọn mình xây dựng ${FULL_NAME}.` },
-      { start: 38, en: "Step 1: Enroll a voice profile (>=10s) with browser SNR quality check.", vi: "Bước 1: đăng ký mẫu giọng từ 10 giây với bộ kiểm tra nhiễu ngay trên trình duyệt." },
-      { start: 43, en: "Step 2 & 3: Upload audio, assign roles, and run 5 AI workers.", vi: "Bước 2 và 3: tải ghi âm, gán vai trò và chạy 5 AI worker song song." },
-      { start: 51, en: "Step 4: Review, edit speakers inline, approve and export PDF.", vi: "Bước 4: thẩm định, sửa nhãn người nói tại chỗ và xuất PDF." },
-      { start: 56, en: "Click any Key Decision to jump straight to its highlighted transcript.", vi: "Nhấn vào một quyết định, hệ thống nhảy thẳng tới đoạn transcript tô sáng." },
-      { start: 66, en: "Verify the exact audio timestamp and approve in one click.", vi: "Kiểm chứng đúng giọng nói theo timestamp và phê duyệt ngay lập tức." },
-      { start: 76, en: "Admin monitors DB, RabbitMQ, RustFS, and all 5 AI workers live.", vi: "Quản trị viên theo dõi trực tiếp toàn bộ hạ tầng và 5 AI worker." },
-      { start: 85, en: `${FULL_NAME} — Faster, verifiable meeting minutes. Thanks for watching.`, vi: `${FULL_NAME} giúp tạo biên bản nhanh, minh bạch và sẵn sàng triển khai. Cảm ơn bạn đã theo dõi.` }
+      { start: 0, en: "Picture a 60-minute project meeting with 6 participants." },
+      { start: 4, en: "Decisions, blockers, and action items fly by non-stop." },
+      { start: 8, en: "Everyone is talking fast, and key details get buried in the audio." },
+      { start: 12, en: "That's over an hour of raw conversation to capture accurately." },
+      { start: 15, en: "Manual notes miss critical decisions and ownership." },
+      { start: 19, en: "Plain speech-to-text only outputs anonymous labels like Speaker_02." },
+      { start: 24, en: "Teams end up wasting two to three hours re-listening just to verify minutes." },
+      { start: 28, en: `That's why we built ${FULL_NAME}.` },
+      { start: 33, en: "Voice biometrics meets AI minutes — built for real engineering teams." },
+      { start: 38, en: "Step 1: enroll a voice profile of at least 10 seconds with browser noise checks." },
+      { start: 43, en: "Step 2: upload the recording and assign meeting roles across your workspace." },
+      { start: 47, en: "Step 3: five AI workers process diarization, transcription, and minutes in parallel." },
+      { start: 51, en: "Step 4: review transcripts, edit speaker labels inline, and export PDF." },
+      { start: 56, en: "In live review, click any Key Decision in the minutes..." },
+      { start: 61, en: "...and the system jumps straight to the highlighted transcript segment." },
+      { start: 66, en: "Play back the exact audio timestamp to confirm who spoke..." },
+      { start: 71, en: "...and approve the official minutes in a single click." },
+      { start: 76, en: "Meanwhile, admins monitor the database, queue, storage, and all 5 AI workers live." },
+      { start: 81, en: "Realtime audit logs and S3 backups keep every workspace production-ready." },
+      { start: 86, en: `${FULL_NAME} — faster, verifiable meeting minutes. Thanks for watching.` }
     ];
 
     let t = 0;
@@ -720,8 +728,8 @@
     function populateVoices() {
       if (!("speechSynthesis" in window)) return;
       const all = window.speechSynthesis.getVoices();
-      const vi = all.filter((v) => v.lang.toLowerCase().startsWith("vi"));
-      availableVoices = vi.length ? vi : all;
+      const en = all.filter((v) => v.lang.toLowerCase().startsWith("en"));
+      availableVoices = en.length ? en : all;
       voiceSelect.innerHTML = "";
       availableVoices.forEach((v, idx) => {
         const opt = document.createElement("option");
@@ -729,9 +737,9 @@
         opt.textContent = v.name.replace(/Microsoft |Google /g, "");
         voiceSelect.appendChild(opt);
       });
-      // Prefer deep male Vietnamese voice (NamMinh / Nam / An / Male) to emulate Adam narrator
+      // Prefer deep male English voice (Andrew / Guy / Brian / David / Male) to emulate Adam narrator
       const maleIdx = availableVoices.findIndex((v) =>
-        /namminh|nam\b|\ban\b|male/i.test(v.name)
+        /adam|andrew|guy|brian|david|daniel|male/i.test(v.name)
       );
       if (maleIdx >= 0) voiceSelect.value = String(maleIdx);
     }
@@ -747,10 +755,10 @@
       const u = new SpeechSynthesisUtterance(text);
       const selected = availableVoices[Number(voiceSelect.value)];
       if (selected) u.voice = selected;
-      u.lang = "vi-VN";
+      u.lang = "en-US";
       // Lower pitch slightly + steady cadence for warm Adam-style narrator tone
       u.pitch = 0.88;
-      u.rate = 1.04;
+      u.rate = 1.0;
       window.speechSynthesis.speak(u);
     }
 
@@ -779,14 +787,14 @@
           demoCursor.style.left = "28%"; demoCursor.style.top = "52%";
           kdCard.classList.remove("clicked");
           hlRow.classList.remove("hl");
-          tabLabel.textContent = "Biên bản (Minutes)";
+          tabLabel.textContent = "Minutes";
           approveBadge.textContent = "Ready for Review";
           approveBadge.className = "tag blue";
         } else if (t < 66) {
           demoCursor.style.left = "22%"; demoCursor.style.top = "48%";
           kdCard.classList.add("clicked");
           hlRow.classList.add("hl");
-          tabLabel.textContent = "Âm thanh & Nội dung (Synced)";
+          tabLabel.textContent = "Audio & Content (Synced)";
         } else {
           demoCursor.style.left = "88%"; demoCursor.style.top = "12%";
           kdCard.classList.add("clicked");
@@ -807,7 +815,7 @@
       subEl.textContent = cues[idx].en;
       if (idx !== lastCue) {
         lastCue = idx;
-        speak(cues[idx].vi);
+        speak(cues[idx].en);
       }
 
       fillEl.style.width = `${(t / DURATION) * 100}%`;
@@ -842,7 +850,7 @@
 
     voiceBtn.onclick = () => {
       voiceOn = !voiceOn;
-      voiceBtn.textContent = voiceOn ? "Voice (Adam-style VI): ON" : "Voice (Adam-style VI): OFF";
+      voiceBtn.textContent = voiceOn ? "Voice (Adam-style EN): ON" : "Voice (Adam-style EN): OFF";
       if (!voiceOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
       else { lastCue = -1; render(); }
     };

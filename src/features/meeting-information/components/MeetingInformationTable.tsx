@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Calendar,
@@ -25,6 +25,7 @@ import { QuickAudioPlayerModal } from "./QuickAudioPlayerModal";
 import { getMeetingAudioInfo } from "../utils/audio";
 import { useTranslation } from "@/shared/i18n";
 import { useAuthStore } from "@/features/auth/store";
+import { useMyMeetingMinutes } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
 import { getMeetingRoleDisplayName, isSecretary } from "@/shared/utils/role";
 
 interface MeetingInformationTableProps {
@@ -184,6 +185,20 @@ export function MeetingInformationTable({
   const isWorkspaceManager =
     canManageMeetings ?? (wsRole === "mana" || wsRole === "manager");
 
+  const { data: myMinutes = [] } = useMyMeetingMinutes();
+  const approvedMeetingIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const min of myMinutes) {
+      if (
+        String(min.status || "").toLowerCase() === "approved" &&
+        min.meetingId
+      ) {
+        set.add(String(min.meetingId));
+      }
+    }
+    return set;
+  }, [myMinutes]);
+
   const [selectedMeetingForEdit, setSelectedMeetingForEdit] =
     useState<MeetingInformation | null>(null);
   const [selectedMeetingForDelete, setSelectedMeetingForDelete] =
@@ -225,6 +240,12 @@ export function MeetingInformationTable({
                   : "";
 
                 const isActive = m.status === "active";
+                const isMeetingApproved =
+                  approvedMeetingIds.has(String(m.id)) ||
+                  String(m.latestMeetingMinute?.status || "").toLowerCase() === "approved" ||
+                  (m.meetingMinutes || []).some(
+                    (min) => String(min.status || "").toLowerCase() === "approved"
+                  );
                 const canOpenMeeting = isActive || isWorkspaceManager || isAdminPath;
                 const targetWsId = workspaceId || m.workspaceId;
                 const detailUrl = targetWsId
@@ -362,7 +383,7 @@ export function MeetingInformationTable({
                       <MeetingMembersCell
                         meeting={m}
                         onManageUsers={
-                          isWorkspaceManager
+                          isWorkspaceManager && !isMeetingApproved
                             ? () => setSelectedMeetingForUsers(m)
                             : undefined
                         }
@@ -394,9 +415,19 @@ export function MeetingInformationTable({
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => setSelectedMeetingForUsers(m)}
-                              className="size-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10"
-                              title={t("meetingTable.manageMembers")}
+                              disabled={isMeetingApproved}
+                              onClick={() => {
+                                if (!isMeetingApproved) setSelectedMeetingForUsers(m);
+                              }}
+                              className="size-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                              title={
+                                isMeetingApproved
+                                  ? tr(
+                                      "Biên bản đã được phê duyệt — không thể thêm thành viên",
+                                      "Minutes approved — cannot add members"
+                                    )
+                                  : t("meetingTable.manageMembers")
+                              }
                             >
                               <UserPlus className="size-3.5" />
                             </Button>
@@ -404,9 +435,19 @@ export function MeetingInformationTable({
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => setSelectedMeetingForEdit(m)}
-                              className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
-                              title={t("meetingTable.editMeeting")}
+                              disabled={isMeetingApproved}
+                              onClick={() => {
+                                if (!isMeetingApproved) setSelectedMeetingForEdit(m);
+                              }}
+                              className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                              title={
+                                isMeetingApproved
+                                  ? tr(
+                                      "Biên bản đã được phê duyệt — không thể chỉnh sửa cuộc họp",
+                                      "Minutes approved — cannot edit meeting"
+                                    )
+                                  : t("meetingTable.editMeeting")
+                              }
                             >
                               <Edit3 className="size-3.5" />
                             </Button>

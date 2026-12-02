@@ -54,7 +54,10 @@ import {
   useUpdateMeetingMinute,
 } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
 import type { UpdateMeetingMinuteDto } from "@/features/meeting-minutes/types";
-import { MeetingRevisionsCard } from "@/features/request-revisions";
+import {
+  MeetingRevisionsCard,
+  useRequestRevisions,
+} from "@/features/request-revisions";
 import { useAuthStore } from "@/features/auth/store";
 import {
   useMeetingInformationDetail,
@@ -329,12 +332,50 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const isParticipantOnly = Boolean(
     effectiveRole && !isUserSecretary && !isUserManager
   );
+  const { data: meetingRevisions = [] } = useRequestRevisions(
+    meetingId ? { meetingInformationId: meetingId } : undefined
+  );
+  const { isSecretaryLockedByRequest, isHostLockedByRequest } = React.useMemo(() => {
+    if (meetingRevisions.length === 0) {
+      return { isSecretaryLockedByRequest: false, isHostLockedByRequest: false };
+    }
+    const sorted = [...meetingRevisions].sort((a, b) => {
+      const tA = new Date(a.createdAt || 0).getTime();
+      const tB = new Date(b.createdAt || 0).getTime();
+      return tB - tA;
+    });
+    const latest = sorted[0];
+    const latestStatus = String(latest?.status || "").trim().toLowerCase();
+
+    const secLocked = Boolean(
+      isUserSecretary && latestStatus && latestStatus !== "no"
+    );
+
+    // Chủ trì (Host): chỉ được chỉnh sửa khi chưa có request nào hoặc request mới nhất có status === "no"
+    const hostLocked = Boolean(
+      !isUserSecretary &&
+        isUserManager &&
+        latestStatus &&
+        latestStatus !== "no"
+    );
+
+    return {
+      isSecretaryLockedByRequest: secLocked,
+      isHostLockedByRequest: hostLocked,
+    };
+  }, [meetingRevisions, isUserSecretary, isUserManager]);
+
+  const isLockedByRevisionStatus =
+    isSecretaryLockedByRequest || isHostLockedByRequest;
+
   const isEmailBlockedForParticipant = isParticipantOnly && !isWorkspaceManager;
   const canEditMinutes =
     !isReadOnly &&
     !isParticipantOnly &&
+    !isLockedByRevisionStatus &&
     (isUserSecretary || isUserManager || !effectiveRole);
-  const canEditTranscript = !isReadOnly && !isParticipantOnly;
+  const canEditTranscript =
+    !isReadOnly && !isParticipantOnly && !isLockedByRevisionStatus;
 
   const meetingManagers = React.useMemo(() => {
     const members = meetingUsersData?.meetingUsers || [];
@@ -1843,9 +1884,19 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {isUserSecretary
-                      ? tr("Bạn đang xem và chỉnh sửa biên bản với vai trò Thư ký cuộc họp.", "You are viewing and editing the minutes as Meeting Secretary.")
+                      ? isSecretaryLockedByRequest
+                        ? tr(
+                            "Bạn đã gửi yêu cầu xét duyệt. Quyền chỉnh sửa biên bản và transcript tạm thời bị khóa cho đến khi yêu cầu bị từ chối.",
+                            "Review request submitted. Editing minutes and transcript is locked until the request is rejected."
+                          )
+                        : tr("Bạn đang xem và chỉnh sửa biên bản với vai trò Thư ký cuộc họp.", "You are viewing and editing the minutes as Meeting Secretary.")
                       : isUserManager
-                      ? tr("Bản thảo do Thư ký nộp. Quản lý thẩm định, phê duyệt hoặc yêu cầu chỉnh sửa.", "Draft submitted by Secretary. Manager can review, approve, or request revisions.")
+                      ? isHostLockedByRequest
+                        ? tr(
+                            "Đang có yêu cầu xét duyệt biên bản (trạng thái khác từ chối). Quyền chỉnh sửa của Chủ trì tạm thời bị khóa.",
+                            "A minutes review request is active (status is not rejected). Host editing is temporarily locked."
+                          )
+                        : tr("Bản thảo do Thư ký nộp. Quản lý thẩm định, phê duyệt hoặc yêu cầu chỉnh sửa.", "Draft submitted by Secretary. Manager can review, approve, or request revisions.")
                       : tr("Biên bản cuộc họp đang chờ Quản lý thẩm định & phê duyệt.", "Meeting minutes are pending Manager review & approval.")}
                   </p>
                 </div>

@@ -29,6 +29,7 @@ import InvitedMeetingsPage from "@/features/workspaces/pages/InvitedMeetingsPage
 import WorkspaceDetail from "@/features/workspaces/pages/WorkspaceDetail";
 import TranscriptSearchPage from "@/features/workspaces/pages/TranscriptSearchPage";
 import { MeetingDetailPage, MeetingInformationTrashPage } from "@/features/meeting-information";
+import { RecurringMeetingsPage } from "@/features/recurring-meetings";
 import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
 import { RequestRevisionsPage } from "@/features/request-revisions";
 import { NotificationsPage } from "@/features/notifications";
@@ -157,6 +158,10 @@ export const router = createBrowserRouter([
       {
         path: "revisions",
         element: <RequestRevisionsPage />,
+      },
+      {
+        path: "recurring-meetings",
+        element: <RecurringMeetingsPage />,
       },
       {
         path: "notifications",

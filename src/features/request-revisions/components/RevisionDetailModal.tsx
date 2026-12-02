@@ -139,6 +139,14 @@ export function RevisionDetailModal({
   const meeting = revision.meetingInformation;
   const manager = revision.reviewer || revision.manager;
   const secretary = revision.sender || revision.secretary;
+  const cleanContent = (revision.content || "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .trim();
+  const isHostToManagerRequest =
+    isManagerStep ||
+    normStatus === "yes" ||
+    normStatus === "no" ||
+    /\bhost\b.*(kiểm tra|xác nhận|mana)/i.test(cleanContent);
 
   const createdAtStr = revision.createdAt
     ? new Date(revision.createdAt).toLocaleString(isEnglish ? "en-GB" : "vi-VN")
@@ -158,7 +166,12 @@ export function RevisionDetailModal({
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-foreground">
-                  {tr("Chi tiết yêu cầu chỉnh sửa", "Revision Request Details")}
+                  {isHostToManagerRequest
+                    ? tr(
+                        "Chi tiết yêu cầu xác nhận biên bản",
+                        "Minutes Confirmation Request Details"
+                      )
+                    : tr("Chi tiết yêu cầu chỉnh sửa", "Revision Request Details")}
                 </DialogTitle>
                 <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground font-mono">
                   <span>ID: {revision.id ? String(revision.id).slice(0, 10) : "-"}...</span>
@@ -203,24 +216,34 @@ export function RevisionDetailModal({
             <div className="p-3 rounded-xl bg-background border border-border space-y-1">
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <User className="size-3 text-blue-500" />
-                <span>{tr("Thư ký gửi yêu cầu", "Submitted by (Secretary)")}</span>
+                <span>
+                  {isHostToManagerRequest
+                    ? tr("Chủ trì gửi yêu cầu", "Submitted by (Host)")
+                    : tr("Thư ký gửi yêu cầu", "Submitted by (Secretary)")}
+                </span>
               </span>
               <p className="font-semibold text-foreground truncate">
                 {(secretary as { fullName?: string; email?: string } | undefined)?.fullName ||
                   (secretary as { fullName?: string; email?: string } | undefined)?.email ||
-                  tr("Thư ký", "Secretary")}
+                  (isHostToManagerRequest ? tr("Chủ trì", "Host") : tr("Thư ký", "Secretary"))}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-background border border-border space-y-1">
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <Shield className="size-3 text-amber-500" />
-                <span>{tr("Chủ trì phê duyệt", "Approved by (Host)")}</span>
+                <span>
+                  {isHostToManagerRequest
+                    ? tr("Quản lý Workspace xử lý", "Reviewed by (WS Manager)")
+                    : tr("Chủ trì phê duyệt", "Approved by (Host)")}
+                </span>
               </span>
               <p className="font-semibold text-foreground truncate">
                 {(manager as { fullName?: string; email?: string } | undefined)?.fullName ||
                   (manager as { fullName?: string; email?: string } | undefined)?.email ||
-                  tr("Chủ trì", "Host")}
+                  (isHostToManagerRequest
+                    ? tr("Quản lý Workspace", "WS Manager")
+                    : tr("Chủ trì", "Host"))}
               </p>
             </div>
           </div>
@@ -228,12 +251,12 @@ export function RevisionDetailModal({
           {/* Content Description */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              {tr("Chỉ dẫn nội dung cần chỉnh sửa:", "Revision Instructions:")}
+              {isHostToManagerRequest
+                ? tr("Nội dung yêu cầu xác nhận:", "Confirmation Request Details:")
+                : tr("Chỉ dẫn nội dung cần chỉnh sửa:", "Revision Instructions:")}
             </span>
             <div className="p-3.5 rounded-xl bg-muted/30 border border-border text-foreground leading-relaxed whitespace-pre-wrap">
-              {(revision.content || "")
-                .replace(/<!--[\s\S]*?-->/g, "")
-                .trim() || (
+              {cleanContent || (
                 <span className="italic text-muted-foreground">
                   {tr("(Không có nội dung đính kèm)", "(No content attached)")}
                 </span>
