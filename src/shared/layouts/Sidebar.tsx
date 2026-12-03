@@ -1,3 +1,4 @@
+import { IcamsLogo } from "@/shared/components/IcamsLogo";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -75,9 +76,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
     <div className="flex h-full w-[260px] flex-col border-r border-border bg-background px-4 py-6 justify-between overflow-y-auto">
       <div>
       <div className="flex items-center gap-3 px-2 mb-8">
-        <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold shadow-sm">
-          IC
-        </div>
+        <IcamsLogo className="size-9 shrink-0" />
         <div>
           <h2 className="text-lg font-bold leading-tight tracking-tight text-foreground">ICAMS</h2>
           <p className="text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">

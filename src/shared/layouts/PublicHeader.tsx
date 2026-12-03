@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
-import { Mic2, Sun, Moon } from "lucide-react";
+import { IcamsLogo } from "@/shared/components/IcamsLogo";
+import { Sun, Moon } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useState, useEffect } from "react";
 import { LanguageToggle } from "@/shared/components/common/LanguageToggle";
@@ -78,20 +79,7 @@ export function PublicHeader() {
             hover:opacity-90
           "
         >
-          <div
-            className="
-              flex
-              size-8
-              items-center
-              justify-center
-              rounded-full
-              bg-[#3d3935]
-              text-white
-              shadow-sm
-            "
-          >
-            <Mic2 className="size-4" />
-          </div>
+          <IcamsLogo className="size-8 shrink-0" />
 
           <div className="flex flex-col">
             <h2

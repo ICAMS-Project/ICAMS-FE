@@ -1,4 +1,5 @@
-import { Mic, ShieldCheck } from "lucide-react";
+import { IcamsLogo } from "@/shared/components/IcamsLogo";
+import { ShieldCheck } from "lucide-react";
 import { AuthVisualCard } from "../components/AuthVisualCard";
 import { ForgotPasswordForm } from "../components/ForgotPasswordForm";
 import { useTranslation } from "@/shared/i18n";
@@ -72,18 +73,7 @@ export default function ForgotPasswordPage() {
           <div className="space-y-8">
             {/* Brand */}
             <div className="flex items-center gap-3">
-              <div
-                className="
-                  flex size-10
-                  items-center
-                  justify-center
-                  rounded-xl
-                  bg-foreground
-                  text-background
-                "
-              >
-                <Mic className="size-[18px]" />
-              </div>
+              <IcamsLogo className="size-10 shrink-0" />
 
               <span
                 className="

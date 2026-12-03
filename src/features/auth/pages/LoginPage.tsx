@@ -1,4 +1,4 @@
-import { Mic } from "lucide-react";
+import { IcamsLogo } from "@/shared/components/IcamsLogo";
 import { LoginForm } from "../components/LoginForm";
 import { AuthVisualCard } from "../components/AuthVisualCard";
 import { AuthBackground } from "../components/AuthBackground";
@@ -70,18 +70,7 @@ export default function LoginPage() {
           <div className="space-y-8">
             {/* Brand */}
             <div className="flex items-center gap-3">
-              <div
-                className="
-                  flex size-10
-                  items-center
-                  justify-center
-                  rounded-xl
-                  bg-foreground
-                  text-background
-                "
-              >
-                <Mic className="size-[18px]" />
-              </div>
+              <IcamsLogo className="size-10 shrink-0" />
 
               <span
                 className="
