@@ -116,7 +116,7 @@ export function AssignUserModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 text-lg">
             <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
@@ -142,6 +142,7 @@ export function AssignUserModal({
             selectedMembers={selectedMembers}
             onChangeSelectedMembers={setSelectedMembers}
             existingUsers={existingUsers}
+            workspaceId={workspaceId}
             disabled={isBatchSubmitting}
             label={tr("Chọn người dùng đang hoạt động", "Select Active Users")}
           />

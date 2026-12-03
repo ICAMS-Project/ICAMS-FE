@@ -139,7 +139,7 @@ export function CreateWorkspaceModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 text-lg">
             <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">

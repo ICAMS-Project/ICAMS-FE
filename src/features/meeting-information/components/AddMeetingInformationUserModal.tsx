@@ -34,7 +34,11 @@ import {
 } from "../hooks";
 import { meetingInformationService } from "../services";
 import { useUsers } from "@/features/users/hooks";
-import { useWorkspaceDetail } from "@/features/workspaces/hooks";
+import { useWorkspaceDetail, useWorkspaces } from "@/features/workspaces/hooks";
+import {
+  buildUserWorkspacesMap,
+  MemberWorkspaceBadges,
+} from "@/shared/components/WorkspaceMemberBadges";
 import { useTranslation } from "@/shared/i18n";
 import { getMeetingRoleDisplayName } from "@/shared/utils/role";
 import type { WorkspaceUser } from "@/features/workspaces/types";
@@ -97,6 +101,11 @@ export function AddMeetingInformationUserModal({
   }, [effectiveWorkspaceUsers]);
 
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
+  const { data: workspacesData } = useWorkspaces(undefined, { enabled: open });
+  const userWorkspacesMap = useMemo(
+    () => buildUserWorkspacesMap(workspacesData, effectiveWorkspaceId),
+    [workspacesData, effectiveWorkspaceId]
+  );
   const [searchFilter, setSearchFilter] = useState("");
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
@@ -147,6 +156,7 @@ export function AddMeetingInformationUserModal({
         assignedMeetingRole: string | null;
         roleLabel: string;
         isInWorkspace: boolean;
+        otherWorkspaces: string[];
       }
     >();
 
@@ -169,6 +179,7 @@ export function AddMeetingInformationUserModal({
         const assignedMember = currentMeetingUsers.find((m) => m.userId === u.id);
         const assignedMeetingRole = assignedMember?.meetingRole || null;
 
+        const inWs = Boolean(wsMember);
         userMap.set(u.id, {
           id: u.id,
           fullName: u.fullName || u.email || u.id,
@@ -176,7 +187,8 @@ export function AddMeetingInformationUserModal({
           workspaceRole: wsMember?.workspaceRole,
           assignedMeetingRole,
           roleLabel: buildRoleLabel(assignedMeetingRole, wsMember?.workspaceRole),
-          isInWorkspace: Boolean(wsMember),
+          isInWorkspace: inWs,
+          otherWorkspaces: inWs ? [] : userWorkspacesMap.get(String(u.id)) || [],
         });
       });
 
@@ -196,11 +208,15 @@ export function AddMeetingInformationUserModal({
         assignedMeetingRole,
         roleLabel: buildRoleLabel(assignedMeetingRole, wu.workspaceRole),
         isInWorkspace: true,
+        otherWorkspaces: [],
       });
     });
 
-    return Array.from(userMap.values());
-  }, [usersData, effectiveWorkspaceUsers, workspaceMemberById, currentMeetingUsers, tr]);
+    return Array.from(userMap.values()).sort((a, b) => {
+      if (a.isInWorkspace !== b.isInWorkspace) return a.isInWorkspace ? -1 : 1;
+      return a.fullName.localeCompare(b.fullName, "vi");
+    });
+  }, [usersData, effectiveWorkspaceUsers, workspaceMemberById, currentMeetingUsers, userWorkspacesMap, tr]);
 
   const filteredUsers = useMemo(() => {
     if (!searchFilter.trim()) return availableUsers;
@@ -209,7 +225,8 @@ export function AddMeetingInformationUserModal({
       (u) =>
         u.fullName.toLowerCase().includes(term) ||
         u.email.toLowerCase().includes(term) ||
-        u.id.toLowerCase().includes(term)
+        u.id.toLowerCase().includes(term) ||
+        u.otherWorkspaces.some((ws) => ws.toLowerCase().includes(term))
     );
   }, [availableUsers, searchFilter]);
 
@@ -352,7 +369,7 @@ export function AddMeetingInformationUserModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
+      <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
@@ -476,7 +493,7 @@ export function AddMeetingInformationUserModal({
                   />
                 </div>
 
-                <div className="border border-border/80 rounded-xl overflow-hidden max-h-48 overflow-y-auto divide-y divide-border/60 bg-muted/20">
+                <div className="border border-border/80 rounded-xl overflow-hidden max-h-60 overflow-y-auto divide-y divide-border/60 bg-muted/20">
                   {isLoadingList ? (
                     <div className="p-4 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
                       <Loader2 className="size-3.5 animate-spin" />
@@ -511,22 +528,20 @@ export function AddMeetingInformationUserModal({
                               </AvatarFallback>
                             </Avatar>
                             <div className="truncate">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <p className="font-semibold text-foreground truncate">
                                   {user.fullName || tr("Người dùng", "User")}
                                 </p>
-                                <span
-                                  className={`text-[9px] px-1.5 py-0.2 rounded font-medium ${
-                                    user.assignedMeetingRole
-                                      ? "bg-primary/10 text-primary border border-primary/20"
-                                      : user.workspaceRole === "Mana" ||
-                                        user.workspaceRole === "admin"
-                                      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
-                                      : "bg-muted text-muted-foreground border border-border/60"
-                                  }`}
-                                >
-                                  {user.roleLabel}
-                                </span>
+                                <MemberWorkspaceBadges
+                                  isInWorkspace={user.isInWorkspace}
+                                  otherWorkspaces={user.otherWorkspaces}
+                                  outsideLabel={tr("Ngoài WS", "Outside WS")}
+                                />
+                                {user.assignedMeetingRole && (
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded-full font-medium bg-primary/10 text-primary border border-primary/20 shrink-0">
+                                    {user.roleLabel}
+                                  </span>
+                                )}
                               </div>
                               {user.email && (
                                 <p className="text-[10px] text-muted-foreground truncate font-mono">

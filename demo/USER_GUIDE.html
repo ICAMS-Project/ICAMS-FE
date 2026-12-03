@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hướng dẫn sử dụng — ICAMS</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --sheet: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #dbeafe;
+      --slate-soft: #f8fafc;
+      --border: #e2e8f0;
+      --emerald: #059669;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 28px 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .toolbar {
+      max-width: 820px;
+      margin: 0 auto 14px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .print-btn {
+      background: var(--text);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    .print-btn:hover {
+      background: #1e293b;
+    }
+
+    .sheet {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--sheet);
+      border-radius: 18px;
+      padding: 42px 46px;
+      box-shadow: 0 18px 50px rgba(15, 23, 42, 0.08);
+      border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    /* Top Brand Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 26px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .brand-name {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .topbar-meta {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--subtle);
+    }
+
+    /* Title */
+    .doc-title {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #0f172a;
+      line-height: 1.15;
+    }
+
+    .doc-subtitle {
+      font-size: 14px;
+      color: var(--subtle);
+      margin-top: 6px;
+      margin-bottom: 24px;
+    }
+
+    /* Two Access Cards */
+    .cards-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 30px;
+    }
+
+    .access-card {
+      border-radius: 14px;
+      padding: 20px 22px;
+      border: 1px solid var(--border);
+    }
+
+    .access-card.user-card {
+      background: #f1f6ff;
+      border-color: #dbeafe;
+    }
+
+    .access-card.admin-card {
+      background: #f4f6f9;
+      border-color: #e2e8f0;
+    }
+
+    .access-card h2 {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .user-card h2 {
+      color: #1d4ed8;
+    }
+
+    .admin-card h2 {
+      color: #0f172a;
+    }
+
+    .access-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .access-url {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #1d4ed8;
+      text-decoration: underline;
+      margin-bottom: 14px;
+      word-break: break-all;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      row-gap: 6px;
+      column-gap: 10px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .acct-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .acct-item {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid #dbeafe;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .acct-role {
+      font-weight: 800;
+      color: #1d4ed8;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .acct-cred {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .acct-pass {
+      color: var(--muted);
+    }
+
+    .kv-label {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .kv-val {
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+    }
+
+    .kv-val.plain {
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .card-foot {
+      font-size: 12.5px;
+      color: var(--subtle);
+      line-height: 1.5;
+    }
+
+    /* Steps Section */
+    .section-heading {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 14px;
+      letter-spacing: -0.015em;
+    }
+
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 14px;
+      color: #334155;
+    }
+
+    .step-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .step-row strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    /* Bottom Feature Spotlight Box */
+    .spotlight-box {
+      background: #f4f6f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 24px 26px;
+      display: grid;
+      grid-template-columns: 1.25fr 0.9fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .spotlight-box h3 {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .spotlight-box p {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .ui-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .ui-pill.active {
+      border-color: #2563eb;
+      color: #1d4ed8;
+      background: #eff6ff;
+    }
+
+    .spotlight-note {
+      font-size: 12.5px;
+      color: var(--subtle);
+      margin-bottom: 0 !important;
+    }
+
+    /* Mini App Mockup on Right */
+    .mini-mockup {
+      background: #0f172a;
+      border-radius: 18px;
+      padding: 14px;
+      color: #f8fafc;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22);
+      border: 3px solid #1e293b;
+      font-size: 11.5px;
+    }
+
+    .mock-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .mock-title {
+      font-weight: 700;
+      font-size: 12px;
+      color: #ffffff;
+    }
+
+    .mock-badge {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .mock-card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+
+    .mock-card-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .mock-card-text {
+      color: #e2e8f0;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .mock-transcript {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 10.5px;
+      color: #fef3c7;
+    }
+
+    .mock-transcript strong {
+      color: #fbbf24;
+    }
+
+    @media (max-width: 720px) {
+      .sheet {
+        padding: 24px 20px;
+      }
+      .cards-2,
+      .spotlight-box {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm;
+    }
+
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      html,
+      body {
+        background: #ffffff;
+        padding: 0;
+        margin: 0;
+      }
+      .toolbar {
+        display: none;
+      }
+      .sheet {
+        box-shadow: none;
+        border: none;
+        padding: 4px 6px;
+        max-width: 100%;
+        width: 100%;
+        max-height: 274mm;
+        overflow: hidden;
+      }
+      .topbar {
+        padding-bottom: 12px;
+        margin-bottom: 18px;
+      }
+      .brand-logo {
+        width: 34px;
+        height: 34px;
+        font-size: 14px;
+      }
+      .brand-name {
+        font-size: 19px;
+      }
+      .topbar-meta {
+        font-size: 13px;
+      }
+      .doc-title {
+        font-size: 34px;
+      }
+      .doc-subtitle {
+        font-size: 14px;
+        margin-top: 4px;
+        margin-bottom: 18px;
+      }
+      .cards-2 {
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+      .access-card {
+        padding: 16px 18px;
+        break-inside: avoid;
+      }
+      .access-card h2 {
+        font-size: 17px;
+      }
+      .access-sub,
+      .access-url,
+      .kv-grid,
+      .kv-val.plain {
+        font-size: 13px;
+      }
+      .access-url {
+        margin-bottom: 10px;
+      }
+      .kv-grid {
+        margin-bottom: 10px;
+      }
+      .acct-item {
+        padding: 5px 8px;
+      }
+      .acct-cred {
+        font-size: 11px;
+      }
+      .card-foot {
+        font-size: 11.5px;
+      }
+      .section-heading {
+        font-size: 17px;
+        margin-bottom: 10px;
+      }
+      .steps-list {
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .step-row {
+        font-size: 13px;
+        line-height: 1.42;
+      }
+      .step-badge {
+        width: 22px;
+        height: 22px;
+        font-size: 12px;
+      }
+      .spotlight-box {
+        padding: 15px 18px;
+        gap: 16px;
+        break-inside: avoid;
+      }
+      .spotlight-box h3 {
+        font-size: 17px;
+        margin-bottom: 6px;
+      }
+      .spotlight-box p {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .pill-row {
+        margin-bottom: 10px;
+      }
+      .ui-pill {
+        font-size: 12px;
+        padding: 6px 10px;
+      }
+      .mini-mockup {
+        padding: 12px;
+      }
+      .mock-title {
+        font-size: 12px;
+      }
+      .mock-card-text {
+        font-size: 11px;
+      }
+      .mock-transcript {
+        font-size: 10.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="print-btn" onclick="window.print()">In / Xuất PDF hướng dẫn</button>
+  </div>
+
+  <main class="sheet">
+    <!-- Top Brand Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">IC</div>
+        <span class="brand-name">ICAMS</span>
+      </div>
+      <div class="topbar-meta">Intelligence Conversation Analyze &amp; Minutes System</div>
+    </header>
+
+    <!-- Document Title -->
+    <h1 class="doc-title">Hướng dẫn sử dụng</h1>
+    <p class="doc-subtitle">Dành cho Người dùng &amp; Quản trị viên</p>
+
+    <!-- 2 Access Cards -->
+    <section class="cards-2">
+      <div class="access-card user-card">
+        <h2>Người dùng (Customer)</h2>
+        <p class="access-sub">Đăng nhập tài khoản thành viên</p>
+        <a class="access-url" href="https://icams.tanhuynh.me/login" target="_blank" rel="noreferrer">
+          https://icams.tanhuynh.me/login
+        </a>
+        <div class="acct-list">
+          <div class="acct-item">
+            <div class="acct-role">WS Manager</div>
+            <div class="acct-cred">hoang.1305.stewie@gmail.com · <span class="acct-pass">Password123!</span></div>
+          </div>
+          <div class="acct-item">
+            <div class="acct-role">Host (Chủ trì)</div>
+            <div class="acct-cred">kurumitokisaki1305@gmail.com · <span class="acct-pass">Password123!</span></div>
+          </div>
+          <div class="acct-item">
+            <div class="acct-role">Secretary (Thư ký)</div>
+            <div class="acct-cred">minhhoangmai73@gmail.com · <span class="acct-pass">Password123!</span></div>
+          </div>
+        </div>
+        <p class="card-foot">Hỗ trợ mẫu giọng (≥ 10s), họp định kỳ &amp; duyệt biên bản AI.</p>
+      </div>
+
+      <div class="access-card admin-card">
+        <h2>Quản trị (Admin)</h2>
+        <p class="access-sub">Đăng nhập qua trang Login bằng tài khoản Admin</p>
+        <a class="access-url" href="https://icams.tanhuynh.me/login" target="_blank" rel="noreferrer">
+          https://icams.tanhuynh.me/login
+        </a>
+        <div class="kv-grid">
+          <span class="kv-label">Email</span>
+          <span class="kv-val">gamecuatui7894@gmail.com</span>
+          <span class="kv-label">Mật khẩu</span>
+          <span class="kv-val">Password123!</span>
+          <span class="kv-label">Phạm vi</span>
+          <span class="kv-val plain">Tài khoản · Vai trò · Workspace</span>
+          <span class="kv-label">Giám sát</span>
+          <span class="kv-val plain">5 AI Workers · Audit Logs · Email Logs</span>
+        </div>
+        <p class="card-foot">
+          Đăng nhập xong hệ thống tự động chuyển vào <strong>Admin Dashboard</strong>.<br />
+          Theo dõi <strong>Tổng quan hệ thống</strong>, <strong>Nhật ký</strong> và <strong>Cấu hình</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Numbered Walkthrough -->
+    <section>
+      <h2 class="section-heading">Trải nghiệm quy trình cuộc họp AI</h2>
+      <div class="steps-list">
+        <div class="step-row">
+          <span class="step-badge">1</span>
+          <p>
+            Vào <strong>Hồ sơ giọng nói</strong> → ghi âm hoặc tải lên mẫu giọng tối thiểu <strong>10 giây</strong> (trình duyệt tự kiểm tra chất lượng âm thanh) và đặt làm <strong>Mặc định</strong>.
+          </p>
+        </div>
+        <div class="step-row">
+          <span class="step-badge">2</span>
+          <p>
+            Vào <strong>Không gian làm việc</strong> → chọn Workspace → bấm <strong>Tạo cuộc họp</strong> (bình thường hoặc <strong>định kỳ</strong>) và gán đủ ít nhất 1 <strong>Người chủ trì (Host)</strong> cùng 1 <strong>Thư ký</strong>.
+          </p>
+        </div>
+        <div class="step-row">
+          <span class="step-badge">3</span>
+          <p>
+            Ở <strong>Bước 1 &amp; 2</strong>, tải lên bản ghi âm cuộc họp, kiểm tra độ tương đồng giọng nói (<em>Cosine Similarity</em>) và chạy <strong>Phân tích AI</strong> để phân tách người nói và tóm tắt biên bản.
+          </p>
+        </div>
+        <div class="step-row">
+          <span class="step-badge">4</span>
+          <p>
+            Ở <strong>Bước 3</strong>, <strong>Thư ký</strong> hiệu chỉnh biên bản &amp; gửi yêu cầu → <strong>Chủ trì</strong> duyệt chuyển lên → <strong>Quản lý Workspace</strong> xác nhận chính thức để xuất <strong>PDF</strong> &amp; gửi <strong>Email</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Feature Spotlight -->
+    <section class="spotlight-box">
+      <div>
+        <h3>Truy vết biên bản &amp; Tiện ích mở rộng</h3>
+        <p>
+          Trong màn <strong>Biên bản cuộc họp</strong>, nhấn vào bất kỳ <strong>Quyết định chính</strong> hoặc <strong>Action Item</strong> nào để nhảy thẳng tới đoạn transcript gốc và nghe lại đúng thời điểm phát biểu.
+        </p>
+        <div class="pill-row">
+          <span class="ui-pill">🎙️ Hồ sơ giọng</span>
+          <span class="ui-pill active">🔄 Lịch họp định kỳ</span>
+          <span class="ui-pill">🗑️ Thùng rác</span>
+        </div>
+        <p class="spotlight-note">
+          Các cuộc họp hoặc mẫu giọng đã xóa được lưu giữ tại mục <strong>Thùng rác</strong> để Quản lý hoặc chủ sở hữu khôi phục khi cần.
+        </p>
+      </div>
+
+      <div class="mini-mockup" aria-label="Xem trước giao diện truy vết biên bản ICAMS">
+        <div class="mock-head">
+          <span class="mock-title">Biên bản · Sprint Review</span>
+          <span class="mock-badge">Đã phê duyệt</span>
+        </div>
+        <div class="mock-card">
+          <div class="mock-card-label">Quyết định chính [KD-02]</div>
+          <div class="mock-card-text">Chốt triển khai Docker <code>env-config.js</code> trước thứ 6.</div>
+        </div>
+        <div class="mock-transcript">
+          <strong>Minh Hoàng (Host) · [00:18:42]</strong><br />
+          "Đã pass toàn bộ check, mình chốt triển khai lên staging trước thứ 6 nhé."
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

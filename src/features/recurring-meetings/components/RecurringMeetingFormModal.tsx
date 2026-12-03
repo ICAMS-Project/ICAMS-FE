@@ -1,5 +1,13 @@
 import { useMemo, useState } from "react";
-import { Check, Loader2, Repeat, Search, UserPlus } from "lucide-react";
+import {
+  CalendarClock,
+  Check,
+  Info,
+  Loader2,
+  Repeat,
+  Search,
+  UserPlus,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,7 +20,16 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { useTranslation } from "@/shared/i18n";
 import { useAuthStore } from "@/features/auth/store";
 import { isManager, isSystemAdmin } from "@/shared/utils/role";
-import { useMyWorkspaces, useWorkspaceDetail } from "@/features/workspaces/hooks";
+import { useUsers } from "@/features/users/hooks";
+import {
+  useMyWorkspaces,
+  useWorkspaceDetail,
+  useWorkspaces,
+} from "@/features/workspaces/hooks";
+import {
+  buildUserWorkspacesMap,
+  MemberWorkspaceBadges,
+} from "@/shared/components/WorkspaceMemberBadges";
 import type { Workspace } from "@/features/workspaces/types";
 import { useCreateRecurringMeeting, useUpdateRecurringMeeting } from "../hooks";
 import { recurringMeetingSchema } from "../schema";
@@ -29,6 +46,16 @@ interface RecurringMeetingFormModalProps {
   schedule?: RecurringMeeting | null;
   defaultWorkspaceId?: string;
 }
+
+const FREQUENCY_OPTIONS: Array<{
+  value: "daily" | "weekly" | "monthly";
+  labelVi: string;
+  labelEn: string;
+}> = [
+  { value: "daily", labelVi: "Hàng ngày", labelEn: "Daily" },
+  { value: "weekly", labelVi: "Hàng tuần", labelEn: "Weekly" },
+  { value: "monthly", labelVi: "Hàng tháng", labelEn: "Monthly" },
+];
 
 const WEEKDAY_OPTIONS = [
   { value: 1, labelVi: "T2", labelEn: "Mon" },
@@ -47,7 +74,7 @@ const MEETING_ROLES = [
 ];
 
 const INPUT_CLASS =
-  "h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background";
+  "h-10 w-full rounded-xl border border-input bg-muted/40 px-3.5 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background";
 
 function normalizeMeetingRole(role?: string): "Manager" | "Participant" | "Secretary" {
   const lower = (role || "").trim().toLowerCase();
@@ -116,17 +143,71 @@ function RecurringMeetingFormContent({
   const effectiveWorkspaceId = workspaceId || defaultWorkspaceId || workspaces[0]?.id || "";
   const { data: workspaceDetail, isLoading: isLoadingWorkspace } =
     useWorkspaceDetail(effectiveWorkspaceId);
+  const { data: usersData, isLoading: isLoadingUsers } = useUsers();
+  const { data: allWorkspacesData } = useWorkspaces();
 
-  const filteredWorkspaceUsers = useMemo(() => {
-    const users = workspaceDetail?.workspaceUsers || [];
-    const q = memberSearch.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((wu) => {
-      const name = (wu.user?.fullName || "").toLowerCase();
-      const email = (wu.user?.email || "").toLowerCase();
-      return name.includes(q) || email.includes(q);
+  const userWorkspacesMap = useMemo(
+    () => buildUserWorkspacesMap(allWorkspacesData, effectiveWorkspaceId),
+    [allWorkspacesData, effectiveWorkspaceId]
+  );
+
+  const availableMembers = useMemo(() => {
+    const wsUsers = workspaceDetail?.workspaceUsers || [];
+    const wsUserIds = new Set(wsUsers.map((wu) => String(wu.userId || wu.user?.id)));
+    const map = new Map<
+      string,
+      {
+        id: string;
+        fullName: string;
+        email: string;
+        isInWorkspace: boolean;
+        otherWorkspaces: string[];
+      }
+    >();
+
+    (usersData || [])
+      .filter((u) => (u.isActive || "").trim().toLowerCase() === "active")
+      .forEach((u) => {
+        const inWs = wsUserIds.has(String(u.id));
+        map.set(u.id, {
+          id: u.id,
+          fullName: u.fullName || u.email || u.id,
+          email: u.email || "",
+          isInWorkspace: inWs,
+          otherWorkspaces: inWs ? [] : userWorkspacesMap.get(String(u.id)) || [],
+        });
+      });
+
+    wsUsers.forEach((wu) => {
+      const uid = String(wu.userId || wu.user?.id || "");
+      if (!uid || map.has(uid)) return;
+      const status = (wu.user?.isActive || "active").trim().toLowerCase();
+      if (status !== "active") return;
+      map.set(uid, {
+        id: uid,
+        fullName: wu.user?.fullName || wu.user?.email || uid,
+        email: wu.user?.email || "",
+        isInWorkspace: true,
+        otherWorkspaces: [],
+      });
     });
-  }, [workspaceDetail?.workspaceUsers, memberSearch]);
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.isInWorkspace !== b.isInWorkspace) return a.isInWorkspace ? -1 : 1;
+      return a.fullName.localeCompare(b.fullName, "vi");
+    });
+  }, [usersData, workspaceDetail?.workspaceUsers, userWorkspacesMap]);
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return availableMembers;
+    return availableMembers.filter(
+      (m) =>
+        m.fullName.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        m.otherWorkspaces.some((ws) => ws.toLowerCase().includes(q))
+    );
+  }, [availableMembers, memberSearch]);
 
   const createMutation = useCreateRecurringMeeting({
     onSuccess: () => onOpenChange(false),
@@ -158,6 +239,37 @@ function RecurringMeetingFormContent({
       [userId]: meetingRole,
     }));
   };
+
+  const scheduleSummaryText = useMemo(() => {
+    const timeLabel = startTime || "09:00";
+    if (frequency === "daily") {
+      return interval === 1
+        ? tr(
+            `Tự động tạo cuộc họp mỗi ngày lúc ${timeLabel} (${durationMinutes} phút).`,
+            `Automatically creates a meeting every day at ${timeLabel} (${durationMinutes} min).`
+          )
+        : tr(
+            `Tự động tạo cuộc họp mỗi ${interval} ngày lúc ${timeLabel} (${durationMinutes} phút).`,
+            `Automatically creates a meeting every ${interval} days at ${timeLabel} (${durationMinutes} min).`
+          );
+    }
+    if (frequency === "weekly") {
+      const labels = daysOfWeek
+        .map((d) => {
+          const found = WEEKDAY_OPTIONS.find((w) => w.value === d);
+          return found ? (isEnglish ? found.labelEn : found.labelVi) : String(d);
+        })
+        .join(", ");
+      return tr(
+        `Tự động tạo mỗi ${interval} tuần vào [${labels || "—"}] lúc ${timeLabel} (${durationMinutes} phút).`,
+        `Automatically creates every ${interval} week(s) on [${labels || "—"}] at ${timeLabel} (${durationMinutes} min).`
+      );
+    }
+    return tr(
+      `Tự động tạo vào ngày ${dayOfMonth} mỗi ${interval} tháng lúc ${timeLabel} (${durationMinutes} phút).`,
+      `Automatically creates on day ${dayOfMonth} every ${interval} month(s) at ${timeLabel} (${durationMinutes} min).`
+    );
+  }, [frequency, interval, dayOfMonth, daysOfWeek, startTime, durationMinutes, tr, isEnglish]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,17 +348,23 @@ function RecurringMeetingFormContent({
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
   const selectedCount = Object.keys(selectedMembers).length;
+  const intervalUnitLabel =
+    frequency === "daily"
+      ? tr("ngày", "day(s)")
+      : frequency === "weekly"
+      ? tr("tuần", "week(s)")
+      : tr("tháng", "month(s)");
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+    <form onSubmit={handleSubmit} className="space-y-5 pt-2">
       {formError && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive">
           {formError}
         </div>
       )}
 
-      {/* Title & Workspace */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* Section 1: Basic Info */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-foreground">
             {tr("Tiêu đề lịch họp", "Schedule Title")} <span className="text-destructive">*</span>
@@ -282,73 +400,27 @@ function RecurringMeetingFormContent({
         </div>
       </div>
 
-      {/* Frequency, Interval, Day of month */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            {tr("Tần suất lặp", "Frequency")}
-          </label>
-          <select
-            value={frequency}
-            onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
-            className={`${INPUT_CLASS} cursor-pointer`}
-          >
-            <option value="daily">{tr("Hàng ngày (Daily)", "Daily")}</option>
-            <option value="weekly">{tr("Hàng tuần (Weekly)", "Weekly")}</option>
-            <option value="monthly">{tr("Hàng tháng (Monthly)", "Monthly")}</option>
-          </select>
-        </div>
+      {/* Section 2: Recurrence & Schedule Card */}
+      <div className="rounded-2xl border border-border/80 bg-muted/20 p-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span className="text-xs font-bold text-foreground inline-flex items-center gap-1.5">
+            <CalendarClock className="size-4 text-primary" />
+            {tr("Thiết lập chu kỳ & thời gian", "Recurrence & Timing")}
+          </span>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            {tr("Khoảng cách lặp", "Interval")}
-          </label>
-          <input
-            type="number"
-            min={1}
-            value={interval}
-            onChange={(e) => setInterval(Math.max(1, Number(e.target.value) || 1))}
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        {frequency === "monthly" && (
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              {tr("Ngày trong tháng (1–31)", "Day of Month (1–31)")}
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={31}
-              value={dayOfMonth}
-              onChange={(e) =>
-                setDayOfMonth(Math.min(31, Math.max(1, Number(e.target.value) || 1)))
-              }
-              className={INPUT_CLASS}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Days of week for weekly */}
-      {frequency === "weekly" && (
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            {tr("Các thứ trong tuần", "Days of Week")}
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {WEEKDAY_OPTIONS.map((opt) => {
-              const active = daysOfWeek.includes(opt.value);
+          {/* Segmented Frequency Selector */}
+          <div className="inline-flex items-center rounded-xl border border-border bg-background p-1 gap-1 self-start sm:self-auto">
+            {FREQUENCY_OPTIONS.map((opt) => {
+              const active = frequency === opt.value;
               return (
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => toggleWeekday(opt.value)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  onClick={() => setFrequency(opt.value)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-muted/40 text-muted-foreground border-input hover:text-foreground"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {isEnglish ? opt.labelEn : opt.labelVi}
@@ -357,58 +429,130 @@ function RecurringMeetingFormContent({
             })}
           </div>
         </div>
-      )}
 
-      {/* Time, Duration, Start/End Date */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            {tr("Giờ bắt đầu", "Start Time")}
-          </label>
-          <input
-            type="time"
-            value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
-            className={INPUT_CLASS}
-          />
+        {/* Interval & Day selector */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              {tr("Lặp lại mỗi", "Repeat every")}
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                value={interval}
+                onChange={(e) => setInterval(Math.max(1, Number(e.target.value) || 1))}
+                className={INPUT_CLASS}
+              />
+              <span className="text-xs font-medium text-muted-foreground shrink-0 min-w-[54px]">
+                {intervalUnitLabel}
+              </span>
+            </div>
+          </div>
+
+          {frequency === "monthly" && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                {tr("Vào ngày trong tháng (1–31)", "On day of month (1–31)")}
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={31}
+                value={dayOfMonth}
+                onChange={(e) =>
+                  setDayOfMonth(Math.min(31, Math.max(1, Number(e.target.value) || 1)))
+                }
+                className={INPUT_CLASS}
+              />
+            </div>
+          )}
+
+          {frequency === "weekly" && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                {tr("Các thứ trong tuần", "Days of Week")}
+              </label>
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {WEEKDAY_OPTIONS.map((opt) => {
+                  const active = daysOfWeek.includes(opt.value);
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => toggleWeekday(opt.value)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        active
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-input hover:text-foreground"
+                      }`}
+                    >
+                      {isEnglish ? opt.labelEn : opt.labelVi}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            {tr("Thời lượng (phút)", "Duration (min)")}
-          </label>
-          <input
-            type="number"
-            min={5}
-            max={1440}
-            value={durationMinutes}
-            onChange={(e) => setDurationMinutes(Math.max(5, Number(e.target.value) || 60))}
-            className={INPUT_CLASS}
-          />
+        {/* Time, Duration, Start/End Date */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              {tr("Giờ bắt đầu", "Start Time")}
+            </label>
+            <input
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              {tr("Thời lượng (phút)", "Duration (min)")}
+            </label>
+            <input
+              type="number"
+              min={5}
+              max={1440}
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(Math.max(5, Number(e.target.value) || 60))}
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              {tr("Ngày bắt đầu", "Start Date")}
+            </label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              {tr("Ngày kết thúc", "End Date")}
+            </label>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            {tr("Ngày bắt đầu", "Start Date")}
-          </label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            {tr("Ngày kết thúc", "End Date")}
-          </label>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className={INPUT_CLASS}
-          />
+        {/* Live Schedule Summary */}
+        <div className="rounded-xl bg-background/90 border border-primary/20 px-3.5 py-2 text-xs text-foreground flex items-center gap-2">
+          <Repeat className="size-3.5 text-primary shrink-0" />
+          <span>{scheduleSummaryText}</span>
         </div>
       </div>
 
@@ -429,12 +573,12 @@ function RecurringMeetingFormContent({
         />
       </div>
 
-      {/* Default Members Picker (Matching CreateMeetingInformationModal) */}
-      <div className="space-y-2 pt-1">
+      {/* Default Members Picker */}
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
             <UserPlus className="size-3.5 text-primary" />
-            <span>{tr("Thêm thành viên cuộc họp (Tùy chọn)", "Add Meeting Participants (Optional)")}</span>
+            <span>{tr("Thêm thành viên mặc định (Tùy chọn)", "Add Default Members (Optional)")}</span>
           </label>
           {selectedCount > 0 && (
             <span className="text-[11px] font-semibold text-primary">
@@ -450,32 +594,31 @@ function RecurringMeetingFormContent({
             value={memberSearch}
             onChange={(e) => setMemberSearch(e.target.value)}
             placeholder={tr("Tìm thành viên theo tên hoặc email...", "Search members by name or email...")}
-            className="h-8 w-full rounded-xl border border-input bg-muted/40 pl-8 pr-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
+            className="h-9 w-full rounded-xl border border-input bg-muted/40 pl-9 pr-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
           />
         </div>
 
-        <div className="max-h-44 overflow-y-auto rounded-xl border border-border/80 bg-muted/20 p-1.5 space-y-1">
+        <div className="max-h-60 overflow-y-auto rounded-xl border border-border/80 bg-muted/20 p-1.5 space-y-1">
           {!effectiveWorkspaceId ? (
             <p className="py-4 text-center text-xs text-muted-foreground">
               {tr("Chọn Workspace để xem danh sách thành viên.", "Select a Workspace to view members.")}
             </p>
-          ) : isLoadingWorkspace ? (
+          ) : isLoadingWorkspace || isLoadingUsers ? (
             <div className="py-5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />
               <span>{tr("Đang tải danh sách thành viên...", "Loading members...")}</span>
             </div>
-          ) : filteredWorkspaceUsers.length === 0 ? (
+          ) : filteredMembers.length === 0 ? (
             <p className="py-4 text-center text-xs text-muted-foreground">
               {tr("Không tìm thấy thành viên phù hợp", "No matching members found")}
             </p>
           ) : (
-            filteredWorkspaceUsers.map((wu) => {
-              const uid = String(wu.userId || wu.user?.id || "");
-              if (!uid) return null;
+            filteredMembers.map((member) => {
+              const uid = member.id;
               const selectedRole = selectedMembers[uid];
               const isSelected = Boolean(selectedRole);
-              const displayName = wu.user?.fullName || wu.user?.email || uid;
-              const email = wu.user?.email || "";
+              const displayName = member.fullName;
+              const email = member.email;
 
               return (
                 <div
@@ -503,11 +646,13 @@ function RecurringMeetingFormContent({
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="font-semibold text-foreground truncate">{displayName}</p>
-                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                          WS
-                        </span>
+                        <MemberWorkspaceBadges
+                          isInWorkspace={member.isInWorkspace}
+                          otherWorkspaces={member.otherWorkspaces}
+                          outsideLabel={tr("Ngoài WS", "Outside WS")}
+                        />
                       </div>
                       {email && (
                         <p className="text-[10px] text-muted-foreground truncate">{email}</p>
@@ -539,7 +684,7 @@ function RecurringMeetingFormContent({
       {/* Extra flags */}
       <div className="flex flex-wrap items-center gap-4 text-xs">
         {!isEditing ? (
-          <label className="inline-flex items-center gap-2 cursor-pointer text-muted-foreground hover:text-foreground">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-foreground font-medium">
             <input
               type="checkbox"
               checked={createImmediately}
@@ -554,7 +699,7 @@ function RecurringMeetingFormContent({
             </span>
           </label>
         ) : (
-          <label className="inline-flex items-center gap-2 cursor-pointer text-muted-foreground hover:text-foreground">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-foreground font-medium">
             <input
               type="checkbox"
               checked={isActive}
@@ -566,6 +711,37 @@ function RecurringMeetingFormContent({
         )}
       </div>
 
+      {/* Helpful Usage Notes */}
+      <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-[11.5px] text-muted-foreground space-y-1.5">
+        <div className="flex items-center gap-1.5 font-semibold text-foreground">
+          <Info className="size-3.5 text-primary shrink-0" />
+          <span>{tr("Lưu ý khi thiết lập lịch họp định kỳ:", "Quick Tips for Recurring Schedules:")}</span>
+        </div>
+        <ul className="list-disc pl-5 space-y-1 leading-relaxed">
+          <li>
+            <strong>{tr("Lặp lại mỗi:", "Repeat every:")}</strong>{" "}
+            {tr(
+              "Chọn 1 để lặp liên tiếp (mỗi ngày / tuần / tháng), hoặc nhập 2, 3... để giãn chu kỳ.",
+              "Set 1 for every period (daily / weekly / monthly), or 2, 3... to skip intervals."
+            )}
+          </li>
+          <li>
+            <strong>{tr("Ngày kết thúc:", "End date:")}</strong>{" "}
+            {tr(
+              "Có thể để trống nếu muốn lịch tự động duy trì; hệ thống sẽ tự tạo cuộc họp mới theo giờ đã đặt.",
+              "Leave blank to keep the schedule running without a fixed end date."
+            )}
+          </li>
+          <li>
+            <strong>{tr("Thành viên mặc định:", "Default members:")}</strong>{" "}
+            {tr(
+              "Các thành viên đã chọn sẽ tự động được gán đúng vai trò (Người chủ trì, Thư ký, Người tham gia) vào mỗi cuộc họp được tạo.",
+              "Selected members will be automatically added with their assigned roles to every generated meeting."
+            )}
+          </li>
+        </ul>
+      </div>
+
       {/* Footer Buttons */}
       <div className="flex items-center justify-end gap-2 pt-3 border-t border-border/60">
         <Button
@@ -574,7 +750,7 @@ function RecurringMeetingFormContent({
           size="sm"
           disabled={isSubmitting}
           onClick={() => onOpenChange(false)}
-          className="h-9 text-xs rounded-xl cursor-pointer"
+          className="h-9 text-xs rounded-xl cursor-pointer px-4"
         >
           {tr("Hủy", "Cancel")}
         </Button>
@@ -582,7 +758,7 @@ function RecurringMeetingFormContent({
           type="submit"
           size="sm"
           disabled={isSubmitting}
-          className="h-9 text-xs rounded-xl font-semibold cursor-pointer"
+          className="h-9 text-xs rounded-xl font-semibold cursor-pointer px-4"
         >
           {isSubmitting && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
           {isEditing
@@ -631,9 +807,9 @@ export function RecurringMeetingFormModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-6">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg">
+          <DialogTitle className="flex items-center gap-2.5 text-lg">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
               <Repeat className="size-4" />
             </div>

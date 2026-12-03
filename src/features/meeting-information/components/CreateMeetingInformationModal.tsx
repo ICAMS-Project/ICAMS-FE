@@ -22,7 +22,11 @@ import { useCreateMeetingInformation } from "../hooks";
 import { meetingInformationService } from "../services";
 import type { MeetingRole } from "../types";
 import { useUsers } from "@/features/users/hooks";
-import { useWorkspaceDetail } from "@/features/workspaces/hooks";
+import { useWorkspaceDetail, useWorkspaces } from "@/features/workspaces/hooks";
+import {
+  buildUserWorkspacesMap,
+  MemberWorkspaceBadges,
+} from "@/shared/components/WorkspaceMemberBadges";
 import { useTranslation } from "@/shared/i18n";
 
 interface CreateMeetingInformationModalProps {
@@ -50,6 +54,7 @@ export function CreateMeetingInformationModal({
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const { data: workspaceDetail, isLoading: isLoadingWorkspace } =
     useWorkspaceDetail(open && workspaceId ? workspaceId : "");
+  const { data: workspacesData } = useWorkspaces(undefined, { enabled: open });
 
   // Format current datetime for datetime-local input (YYYY-MM-DDTHH:mm)
   const getDefaultDatetime = () => {
@@ -93,22 +98,35 @@ export function CreateMeetingInformationModal({
     onOpenChange(nextOpen);
   };
 
+  const userWorkspacesMap = useMemo(
+    () => buildUserWorkspacesMap(workspacesData, workspaceId),
+    [workspacesData, workspaceId]
+  );
+
   const availableMembers = useMemo(() => {
     const wsUsers = workspaceDetail?.workspaceUsers || [];
     const wsUserIds = new Set(wsUsers.map((wu) => String(wu.userId)));
     const map = new Map<
       string,
-      { id: string; fullName: string; email: string; isInWorkspace: boolean }
+      {
+        id: string;
+        fullName: string;
+        email: string;
+        isInWorkspace: boolean;
+        otherWorkspaces: string[];
+      }
     >();
 
     (usersData || [])
       .filter((u) => (u.isActive || "").trim().toLowerCase() === "active")
       .forEach((u) => {
+        const inWs = wsUserIds.has(String(u.id));
         map.set(u.id, {
           id: u.id,
           fullName: u.fullName || u.email || u.id,
           email: u.email || "",
-          isInWorkspace: wsUserIds.has(String(u.id)),
+          isInWorkspace: inWs,
+          otherWorkspaces: inWs ? [] : userWorkspacesMap.get(String(u.id)) || [],
         });
       });
 
@@ -121,6 +139,7 @@ export function CreateMeetingInformationModal({
         fullName: wu.user?.fullName || wu.user?.email || wu.userId,
         email: wu.user?.email || "",
         isInWorkspace: true,
+        otherWorkspaces: [],
       });
     });
 
@@ -128,7 +147,7 @@ export function CreateMeetingInformationModal({
       if (a.isInWorkspace !== b.isInWorkspace) return a.isInWorkspace ? -1 : 1;
       return a.fullName.localeCompare(b.fullName, "vi");
     });
-  }, [usersData, workspaceDetail]);
+  }, [usersData, workspaceDetail, userWorkspacesMap]);
 
   const filteredMembers = useMemo(() => {
     const term = memberSearch.trim().toLowerCase();
@@ -136,7 +155,8 @@ export function CreateMeetingInformationModal({
     return availableMembers.filter(
       (m) =>
         m.fullName.toLowerCase().includes(term) ||
-        m.email.toLowerCase().includes(term)
+        m.email.toLowerCase().includes(term) ||
+        m.otherWorkspaces.some((ws) => ws.toLowerCase().includes(term))
     );
   }, [availableMembers, memberSearch]);
 
@@ -252,7 +272,7 @@ export function CreateMeetingInformationModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
@@ -381,7 +401,7 @@ export function CreateMeetingInformationModal({
               />
             </div>
 
-            <div className="max-h-44 overflow-y-auto rounded-xl border border-border/80 bg-muted/20 p-1.5 space-y-1">
+            <div className="max-h-60 overflow-y-auto rounded-xl border border-border/80 bg-muted/20 p-1.5 space-y-1">
               {isLoadingUsers || isLoadingWorkspace ? (
                 <div className="py-5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
                   <Loader2 className="size-3.5 animate-spin" />
@@ -422,15 +442,15 @@ export function CreateMeetingInformationModal({
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <p className="font-semibold text-foreground truncate">
                               {member.fullName}
                             </p>
-                            {member.isInWorkspace && (
-                              <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                                WS
-                              </span>
-                            )}
+                            <MemberWorkspaceBadges
+                              isInWorkspace={member.isInWorkspace}
+                              otherWorkspaces={member.otherWorkspaces}
+                              outsideLabel={tr("Ngoài WS", "Outside WS")}
+                            />
                           </div>
                           {member.email && (
                             <p className="text-[10px] text-muted-foreground truncate">

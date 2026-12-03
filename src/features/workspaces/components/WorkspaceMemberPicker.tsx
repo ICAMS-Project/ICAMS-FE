@@ -10,6 +10,11 @@ import {
   X,
 } from "lucide-react";
 import { useUsers } from "@/features/users/hooks";
+import { useWorkspaces } from "@/features/workspaces/hooks";
+import {
+  buildUserWorkspacesMap,
+  MemberWorkspaceBadges,
+} from "@/shared/components/WorkspaceMemberBadges";
 import { getRoleDisplayName } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import type { WorkspaceUser } from "../types";
@@ -25,6 +30,7 @@ interface WorkspaceMemberPickerProps {
   selectedMembers: SelectedWorkspaceMember[];
   onChangeSelectedMembers: (members: SelectedWorkspaceMember[]) => void;
   existingUsers?: WorkspaceUser[];
+  workspaceId?: string;
   disabled?: boolean;
   label?: string;
 }
@@ -33,13 +39,20 @@ export function WorkspaceMemberPicker({
   selectedMembers,
   onChangeSelectedMembers,
   existingUsers = [],
+  workspaceId,
   disabled = false,
   label,
 }: WorkspaceMemberPickerProps) {
   const { tr } = useTranslation();
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
+  const { data: workspacesData } = useWorkspaces();
   const [searchFilter, setSearchFilter] = useState("");
   const [defaultRole, setDefaultRole] = useState<WorkspaceMemberRole>("member");
+
+  const userWorkspacesMap = useMemo(
+    () => buildUserWorkspacesMap(workspacesData, workspaceId),
+    [workspacesData, workspaceId]
+  );
 
   const existingUserIds = useMemo(
     () => new Set(existingUsers.map((u) => String(u.userId))),
@@ -59,13 +72,27 @@ export function WorkspaceMemberPicker({
 
   const filteredActiveUsers = useMemo(() => {
     const query = searchFilter.trim().toLowerCase();
-    if (!query) return activeUsers;
-    return activeUsers.filter(
-      (u) =>
-        (u.fullName || "").toLowerCase().includes(query) ||
-        (u.email || "").toLowerCase().includes(query)
-    );
-  }, [activeUsers, searchFilter]);
+    const list = !query
+      ? activeUsers
+      : activeUsers.filter((u) => {
+          const otherWs = userWorkspacesMap.get(String(u.id)) || [];
+          return (
+            (u.fullName || "").toLowerCase().includes(query) ||
+            (u.email || "").toLowerCase().includes(query) ||
+            otherWs.some((ws) => ws.toLowerCase().includes(query))
+          );
+        });
+
+    return [...list].sort((a, b) => {
+      const aIn = existingUserIds.has(String(a.id));
+      const bIn = existingUserIds.has(String(b.id));
+      if (aIn !== bIn) return aIn ? -1 : 1;
+      return (a.fullName || a.email || "").localeCompare(
+        b.fullName || b.email || "",
+        "vi"
+      );
+    });
+  }, [activeUsers, searchFilter, userWorkspacesMap, existingUserIds]);
 
   const selectableFilteredUsers = useMemo(
     () =>
@@ -243,7 +270,7 @@ export function WorkspaceMemberPicker({
       </div>
 
       {/* User list with per-row role toggle when selected */}
-      <div className="border border-border/80 rounded-xl overflow-hidden max-h-56 overflow-y-auto divide-y divide-border/50 bg-card">
+      <div className="border border-border/80 rounded-xl overflow-hidden max-h-60 overflow-y-auto divide-y divide-border/50 bg-card">
         {isLoadingUsers ? (
           <div className="flex items-center justify-center p-6 text-xs text-muted-foreground gap-2">
             <Loader2 className="size-4 animate-spin text-primary" />
@@ -286,10 +313,21 @@ export function WorkspaceMemberPicker({
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <p className="font-semibold text-foreground truncate">
                         {u.fullName || tr("Chưa cập nhật tên", "Unnamed")}
                       </p>
+                      <MemberWorkspaceBadges
+                        isInWorkspace={isAlreadyIn}
+                        otherWorkspaces={
+                          isAlreadyIn ? [] : userWorkspacesMap.get(uid) || []
+                        }
+                        outsideLabel={
+                          workspaceId
+                            ? tr("Ngoài WS", "Outside WS")
+                            : tr("Chưa có WS", "No WS")
+                        }
+                      />
                       <span className="hidden sm:inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold bg-muted text-muted-foreground border border-border/60 shrink-0">
                         <Shield className="size-2.5" />
                         {getRoleDisplayName(u.role)}

@@ -94,18 +94,6 @@ export function WorkspaceCard({
         >
           {/* ================= PURE FOLDER ICON (NO OUTER BOX) ================= */}
           <div className="relative flex items-center justify-center p-2 transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:scale-105 active:scale-95">
-            {/* Status Indicator Dot (Top-Left of Folder) */}
-            <div className="absolute top-1 left-1 z-10 flex items-center">
-              <span
-                className={`size-2.5 rounded-full ring-2 ring-background transition-transform duration-300 ${
-                  isCurrentlyActive
-                    ? "bg-emerald-500 group-hover:scale-125 shadow-xs"
-                    : "bg-muted-foreground"
-                }`}
-                title={isCurrentlyActive ? tr("Đang hoạt động", "Active") : tr("Tạm dừng", "Paused")}
-              />
-            </div>
-
             {/* Dropdown Menu (Top-Right, revealed on hover) */}
             {(onEdit || onToggleStatus || onAssignUser) && (
               <div
