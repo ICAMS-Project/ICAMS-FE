@@ -27,6 +27,7 @@ import {
   useMeetingInformationUsers,
   useMeetingInformationEmails,
 } from "@/features/meeting-information/hooks";
+import { useMyMeetingMinutes } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
 import { isSecretary, isManager } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision } from "../types";
@@ -72,8 +73,38 @@ export function CreateRevisionModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Queries if meeting not pre-selected
-  const { data: allMeetings = [], isLoading: isLoadingMeetings } =
+  const { data: rawMeetings = [], isLoading: isLoadingMeetings } =
     useMeetingInformation();
+  const { data: myMinutes = [] } = useMyMeetingMinutes();
+
+  const approvedMeetingIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const min of myMinutes) {
+      if (String(min.status || "").toLowerCase() === "approved" && min.meetingId) {
+        set.add(String(min.meetingId));
+      }
+    }
+    return set;
+  }, [myMinutes]);
+
+  const allMeetings = useMemo(
+    () =>
+      rawMeetings.filter((m) => {
+        if (approvedMeetingIds.has(String(m.id))) return false;
+        if (String(m.latestMeetingMinute?.status || "").toLowerCase() === "approved") {
+          return false;
+        }
+        if (
+          (m.meetingMinutes || []).some(
+            (min) => String(min.status || "").toLowerCase() === "approved"
+          )
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [rawMeetings, approvedMeetingIds]
+  );
 
   const activeMeetingId = initialMeetingId || selectedMeetingId;
 

@@ -45,6 +45,7 @@ export function CreateMeetingInformationModal({
     Record<string, MeetingRole>
   >({});
   const [isAddingMembers, setIsAddingMembers] = useState(false);
+  const [memberRoleError, setMemberRoleError] = useState<string | null>(null);
 
   const { data: usersData, isLoading: isLoadingUsers } = useUsers();
   const { data: workspaceDetail, isLoading: isLoadingWorkspace } =
@@ -140,8 +141,15 @@ export function CreateMeetingInformationModal({
   }, [availableMembers, memberSearch]);
 
   const selectedEntries = Object.entries(selectedRolesByUserId);
+  const hasSelectedHost = selectedEntries.some(
+    ([, role]) => String(role).trim().toLowerCase() === "manager"
+  );
+  const hasSelectedSecretary = selectedEntries.some(
+    ([, role]) => String(role).trim().toLowerCase() === "secretary"
+  );
 
   const toggleMemberSelection = (userId: string) => {
+    setMemberRoleError(null);
     setSelectedRolesByUserId((prev) => {
       if (userId in prev) {
         const next = { ...prev };
@@ -153,6 +161,7 @@ export function CreateMeetingInformationModal({
   };
 
   const updateMemberRole = (userId: string, role: MeetingRole) => {
+    setMemberRoleError(null);
     setSelectedRolesByUserId((prev) => ({ ...prev, [userId]: role }));
   };
 
@@ -161,6 +170,28 @@ export function CreateMeetingInformationModal({
   const isSubmittingAll = createMutation.isPending || isAddingMembers;
 
   const onSubmit = async (data: CreateMeetingInformationFormData) => {
+    if (!hasSelectedHost || !hasSelectedSecretary) {
+      const msg =
+        !hasSelectedHost && !hasSelectedSecretary
+          ? tr(
+              "Cuộc họp bắt buộc phải có ít nhất 1 Người chủ trì (Host) và 1 Thư ký (Secretary). Vui lòng thêm thành viên với 2 vai trò này.",
+              "A meeting requires at least 1 Host and 1 Secretary. Please assign members with both roles."
+            )
+          : !hasSelectedHost
+          ? tr(
+              "Cuộc họp đang thiếu Người chủ trì (Host). Vui lòng thêm hoặc chuyển 1 thành viên sang vai trò Người chủ trì.",
+              "The meeting is missing a Host. Please assign at least 1 member as Host."
+            )
+          : tr(
+              "Cuộc họp đang thiếu Thư ký (Secretary). Vui lòng thêm hoặc chuyển 1 thành viên sang vai trò Thư ký.",
+              "The meeting is missing a Secretary. Please assign at least 1 member as Secretary."
+            );
+      setMemberRoleError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setMemberRoleError(null);
     const isoDate = new Date(data.scheduledStart).toISOString();
     const targetWorkspaceId = workspaceId || data.workspaceId;
 
@@ -300,18 +331,43 @@ export function CreateMeetingInformationModal({
             )}
           </div>
 
-          {/* Thêm thành viên vào cuộc họp (Tùy chọn) */}
+          {/* Thêm thành viên vào cuộc họp (Bắt buộc có Host & Secretary) */}
           <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <UserPlus className="size-3.5 text-primary" />
-                <span>{tr("Thêm thành viên cuộc họp (Tùy chọn)", "Add Meeting Participants (Optional)")}</span>
-              </label>
-              {selectedEntries.length > 0 && (
-                <span className="text-[11px] font-semibold text-primary">
-                  {tr(`Đã chọn ${selectedEntries.length} người`, `${selectedEntries.length} selected`)}
+                <span>
+                  {tr("Thêm thành viên cuộc họp", "Add Meeting Participants")}{" "}
+                  <span className="text-destructive">*</span>
                 </span>
-              )}
+              </label>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                    hasSelectedHost
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                      : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                  }`}
+                >
+                  {hasSelectedHost ? "✓ " : ""}
+                  {tr("Chủ trì (Host)", "Host")}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                    hasSelectedSecretary
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                      : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                  }`}
+                >
+                  {hasSelectedSecretary ? "✓ " : ""}
+                  {tr("Thư ký", "Secretary")}
+                </span>
+                {selectedEntries.length > 0 && (
+                  <span className="text-[11px] font-semibold text-primary ml-1">
+                    {tr(`Đã chọn ${selectedEntries.length} người`, `${selectedEntries.length} selected`)}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="relative">
@@ -403,6 +459,12 @@ export function CreateMeetingInformationModal({
                 })
               )}
             </div>
+
+            {memberRoleError && (
+              <p className="text-[11px] font-medium text-destructive bg-destructive/10 border border-destructive/25 rounded-lg px-3 py-2">
+                {memberRoleError}
+              </p>
+            )}
           </div>
 
           {/* Footer Buttons */}

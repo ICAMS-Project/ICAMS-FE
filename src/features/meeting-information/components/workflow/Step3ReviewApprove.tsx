@@ -2572,9 +2572,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       {minutes.approvedBy}
                     </strong>
                   </p>
-                  <p className="text-[10px] font-mono text-muted-foreground">
-                    {tr("Thời gian:", "Time:")} {minutes.approvedAt}
-                  </p>
                 </div>
               ) : (
                 /* Not Yet Officially Approved State */
@@ -2667,7 +2664,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     meetingInformationId={meetingId}
                     meetingTitle={meetingTitle}
                     managers={meetingManagers}
-                    canCreate={isUserSecretary || isUserManager}
+                    canCreate={!minutes.isApproved && !isReadOnly && (isUserSecretary || isUserManager)}
                     isHost={isUserManager}
                     isWorkspaceManager={isWorkspaceManager}
                     onApproved={async () => {
