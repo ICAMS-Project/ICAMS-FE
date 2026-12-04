@@ -30,6 +30,7 @@ import WorkspaceDetail from "@/features/workspaces/pages/WorkspaceDetail";
 import TranscriptSearchPage from "@/features/workspaces/pages/TranscriptSearchPage";
 import { MeetingDetailPage, MeetingInformationTrashPage } from "@/features/meeting-information";
 import { RecurringMeetingsPage } from "@/features/recurring-meetings";
+import { RagChatPage } from "@/features/rag-chat-message";
 import { TicketRoomsPage, TicketDetailPage } from "@/features/ticket-rooms";
 import { RequestRevisionsPage } from "@/features/request-revisions";
 import { NotificationsPage } from "@/features/notifications";
@@ -84,6 +85,10 @@ export const router = createBrowserRouter([
       {
         path: "search",
         element: <TranscriptSearchPage />,
+      },
+      {
+        path: "rag-chat",
+        element: <RagChatPage />,
       },
       {
         path: "workspaces",
@@ -164,6 +169,10 @@ export const router = createBrowserRouter([
         element: <RecurringMeetingsPage />,
       },
       {
+        path: "rag-chat",
+        element: <RagChatPage />,
+      },
+      {
         path: "notifications",
         element: <NotificationsPage />,
       },
@@ -205,6 +214,10 @@ export const router = createBrowserRouter([
       {
         path: "search",
         element: <TranscriptSearchPage />,
+      },
+      {
+        path: "rag-chat",
+        element: <RagChatPage />,
       },
       {
         path: "workspaces",

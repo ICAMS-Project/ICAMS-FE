@@ -12,6 +12,7 @@ import {
   Video,
   Trash2,
   Repeat,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLogoutMutation } from "@/features/auth/hooks/useAuthMutation";
@@ -39,6 +40,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps = {}) {
     { name: t("nav.workspaces"), href: "/workspaces", icon: FolderOpen },
     { name: tr("Thông tin cuộc họp được mời", "Invited Meeting Information"), href: "/invited-meetings", icon: Video },
     { name: tr("Lịch họp định kỳ", "Recurring Meetings"), href: "/recurring-meetings", icon: Repeat },
+    { name: tr("Trợ lý AI Cuộc họp", "AI Meeting Assistant"), href: "/rag-chat", icon: Bot },
     { name: t("nav.revisions"), href: "/revisions", icon: FileEdit },
     { name: t("nav.voiceProfiles"), href: "/voice-samples", icon: Mic },
     ...(!isCustomerUser ? [{ name: t("nav.history"), href: "/history", icon: History }] : []),

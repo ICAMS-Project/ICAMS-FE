@@ -169,6 +169,15 @@ export const API_ENDPOINTS = {
         ME: "/recurring-meetings/me",
         BY_ID: (id: string | number) => `/recurring-meetings/${id}`,
     },
+    RAG_CHAT_SESSIONS: {
+        BASE: "/rag-chat-sessions",
+        BY_ID: (id: string | number) => `/rag-chat-sessions/${id}`,
+    },
+    RAG_CHAT_MESSAGES: {
+        SESSION: (sessionId: string | number) => `/rag-chat-messages/session/${sessionId}`,
+        ASK: "/rag-chat-messages/ask",
+        SEARCH: "/rag-chat-messages/search",
+    },
 };
 
 export const QUERY_KEYS = {
@@ -266,4 +275,11 @@ export const QUERY_KEYS = {
     RECURRING_MEETINGS_ME: (workspaceId?: string) =>
         workspaceId ? ["recurring-meetings", "me", { workspaceId }] : ["recurring-meetings", "me"],
     RECURRING_MEETING_DETAIL: (id: string | number) => ["recurring-meetings", "detail", id],
+    RAG_CHAT_SESSIONS: ["rag-chat-sessions"],
+    RAG_CHAT_SESSION_DETAIL: (id: string | number) => ["rag-chat-sessions", "detail", id],
+    RAG_CHAT_MESSAGES_BY_SESSION: (sessionId: string | number) => [
+        "rag-chat-messages",
+        "session",
+        sessionId,
+    ],
 };

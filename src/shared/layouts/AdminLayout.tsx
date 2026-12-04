@@ -6,6 +6,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { useGetMeQuery } from "@/features/auth/hooks";
 import { isSystemAdmin } from "@/shared/utils/role";
 import { WorkspaceBackground } from "@/shared/components/common/WorkspaceBackground";
+import { RagFloatingWidget } from "@/features/rag-chat-message";
 import { X } from "lucide-react";
 
 export function AdminLayout() {
@@ -67,6 +68,8 @@ export function AdminLayout() {
           </div>
         </main>
       </div>
+
+      <RagFloatingWidget />
     </div>
   );
 }

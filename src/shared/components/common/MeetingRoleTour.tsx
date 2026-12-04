@@ -4,7 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   HelpCircle,
-  Sparkles,
+  Compass,
   X,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -366,7 +366,7 @@ export function MeetingRoleTour({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-primary border border-primary/20">
-                <Sparkles className="size-3" />
+                <Compass className="size-3" />
                 <span>
                   {tr("Bước", "Step")} {activeIndex + 1}/{visibleSteps.length}
                 </span>

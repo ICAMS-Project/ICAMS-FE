@@ -7,6 +7,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { useGetMeQuery } from "@/features/auth/hooks";
 import { isSystemAdmin } from "@/shared/utils/role";
 import { WorkspaceBackground } from "@/shared/components/common/WorkspaceBackground";
+import { RagFloatingWidget } from "@/features/rag-chat-message";
 
 export function UserLayout() {
   const location = useLocation();
@@ -88,6 +89,8 @@ export function UserLayout() {
           </div>
         </main>
       </div>
+
+      <RagFloatingWidget />
     </div>
   );
 }

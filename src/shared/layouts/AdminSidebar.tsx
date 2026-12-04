@@ -12,6 +12,7 @@ import {
   Headphones,
   Inbox,
   Mail,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store";
@@ -64,6 +65,7 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
       items: [
         { name: t("voiceProfiles.title"), href: "/admin/voice-models", icon: Mic },
         { name: t("nav.audioPipeline"), href: "/admin/audio-pipeline", icon: Cpu },
+        { name: tr("Trợ lý AI Cuộc họp", "AI Meeting Assistant"), href: "/admin/rag-chat", icon: Bot },
       ],
     },
     {
