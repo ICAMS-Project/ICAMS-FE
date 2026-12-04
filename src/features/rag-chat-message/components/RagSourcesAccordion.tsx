@@ -41,7 +41,7 @@ export function RagSourcesAccordion({
   const openMeetingAt = (meetingId: string | null, startTime: number | null) => {
     if (!meetingId) return;
     const sec = startTime !== null ? Math.max(0, Math.floor(startTime)) : 0;
-    navigate(`${routePrefix}/meetings/${meetingId}?t=${sec}`);
+    navigate(`${routePrefix}/meetings/${meetingId}?tab=minutes&t=${sec}`);
   };
 
   const formatMeetingDate = (iso: string | null) => {

@@ -120,6 +120,16 @@ const getParticipantsList = (
 };
 
 export default function MeetingDetailPage() {
+  const { meetingId, id } = useParams<{
+    meetingId?: string;
+    id?: string;
+  }>();
+  const currentMeetingId = meetingId || id || "";
+
+  return <MeetingDetailContent key={currentMeetingId} />;
+}
+
+function MeetingDetailContent() {
   const { tr, isEnglish } = useTranslation();
   const { meetingId, id, workspaceId } = useParams<{
     meetingId?: string;
@@ -143,8 +153,10 @@ export default function MeetingDetailPage() {
 
   const tabParam = searchParams.get("tab");
   const [prevTabParam, setPrevTabParam] = useState(tabParam);
-  if (tabParam !== prevTabParam) {
-    setPrevTabParam(tabParam);
+  const [prevLocationKey, setPrevLocationKey] = useState(location.key);
+  if (tabParam !== prevTabParam || location.key !== prevLocationKey) {
+    if (tabParam !== prevTabParam) setPrevTabParam(tabParam);
+    if (location.key !== prevLocationKey) setPrevLocationKey(location.key);
     if (tabParam === "minutes" || tabParam === "revisions" || tabParam === "transcripts") {
       setCurrentStep(3);
     } else if (tabParam === "audio") {
