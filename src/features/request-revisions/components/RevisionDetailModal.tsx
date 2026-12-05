@@ -101,9 +101,9 @@ export function RevisionDetailModal({
     );
   const canActAsHost =
     isHostStep && !isCurrentUserSender && (isHost !== undefined ? isHost : true);
+  // WS Manager luôn có quyền duyệt ở bước chờ Manager, kể cả khi cùng tài khoản đó kiêm Host/Secretary gửi yêu cầu
   const canActAsManager =
     isManagerStep &&
-    !isCurrentUserSender &&
     (isWorkspaceManager !== undefined ? isWorkspaceManager : true);
   const hideActions = readOnly || isFinalStatus;
   const hideStatusActions = hideActions || (!canActAsHost && !canActAsManager);
