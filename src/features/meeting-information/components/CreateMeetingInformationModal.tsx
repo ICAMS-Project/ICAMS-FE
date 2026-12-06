@@ -161,12 +161,14 @@ export function CreateMeetingInformationModal({
   }, [availableMembers, memberSearch]);
 
   const selectedEntries = Object.entries(selectedRolesByUserId);
-  const hasSelectedHost = selectedEntries.some(
+  const hostCount = selectedEntries.filter(
     ([, role]) => String(role).trim().toLowerCase() === "manager"
-  );
-  const hasSelectedSecretary = selectedEntries.some(
+  ).length;
+  const secretaryCount = selectedEntries.filter(
     ([, role]) => String(role).trim().toLowerCase() === "secretary"
-  );
+  ).length;
+  const hasSelectedHost = hostCount === 1;
+  const hasSelectedSecretary = secretaryCount === 1;
 
   const toggleMemberSelection = (userId: string) => {
     setMemberRoleError(null);
@@ -181,6 +183,31 @@ export function CreateMeetingInformationModal({
   };
 
   const updateMemberRole = (userId: string, role: MeetingRole) => {
+    const normalized = String(role).trim().toLowerCase();
+    const currentRole = String(selectedRolesByUserId[userId] || "")
+      .trim()
+      .toLowerCase();
+
+    if (normalized === "manager" && hostCount >= 1 && currentRole !== "manager") {
+      const msg = tr(
+        "Mỗi cuộc họp chỉ được chọn tối đa 1 Người chủ trì (Host).",
+        "Each meeting can only have 1 Host."
+      );
+      setMemberRoleError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (normalized === "secretary" && secretaryCount >= 1 && currentRole !== "secretary") {
+      const msg = tr(
+        "Mỗi cuộc họp chỉ được chọn tối đa 1 Thư ký (Secretary).",
+        "Each meeting can only have 1 Secretary."
+      );
+      setMemberRoleError(msg);
+      toast.error(msg);
+      return;
+    }
+
     setMemberRoleError(null);
     setSelectedRolesByUserId((prev) => ({ ...prev, [userId]: role }));
   };
@@ -190,21 +217,42 @@ export function CreateMeetingInformationModal({
   const isSubmittingAll = createMutation.isPending || isAddingMembers;
 
   const onSubmit = async (data: CreateMeetingInformationFormData) => {
-    if (!hasSelectedHost || !hasSelectedSecretary) {
+    if (hostCount > 1 || secretaryCount > 1) {
       const msg =
-        !hasSelectedHost && !hasSelectedSecretary
+        hostCount > 1 && secretaryCount > 1
           ? tr(
-              "Cuộc họp bắt buộc phải có ít nhất 1 Người chủ trì (Host) và 1 Thư ký (Secretary). Vui lòng thêm thành viên với 2 vai trò này.",
-              "A meeting requires at least 1 Host and 1 Secretary. Please assign members with both roles."
+              "Mỗi cuộc họp chỉ được có tối đa 1 Người chủ trì (Host) và 1 Thư ký (Secretary).",
+              "Each meeting can only have 1 Host and 1 Secretary."
             )
-          : !hasSelectedHost
+          : hostCount > 1
+          ? tr(
+              "Mỗi cuộc họp chỉ được có tối đa 1 Người chủ trì (Host). Vui lòng điều chỉnh lại.",
+              "Each meeting can only have 1 Host. Please adjust the roles."
+            )
+          : tr(
+              "Mỗi cuộc họp chỉ được có tối đa 1 Thư ký (Secretary). Vui lòng điều chỉnh lại.",
+              "Each meeting can only have 1 Secretary. Please adjust the roles."
+            );
+      setMemberRoleError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (hostCount !== 1 || secretaryCount !== 1) {
+      const msg =
+        hostCount === 0 && secretaryCount === 0
+          ? tr(
+              "Cuộc họp bắt buộc phải có đúng 1 Người chủ trì (Host) và 1 Thư ký (Secretary). Vui lòng thêm thành viên với 2 vai trò này.",
+              "A meeting requires 1 Host and 1 Secretary. Please assign members with both roles."
+            )
+          : hostCount === 0
           ? tr(
               "Cuộc họp đang thiếu Người chủ trì (Host). Vui lòng thêm hoặc chuyển 1 thành viên sang vai trò Người chủ trì.",
-              "The meeting is missing a Host. Please assign at least 1 member as Host."
+              "The meeting is missing a Host. Please assign 1 member as Host."
             )
           : tr(
               "Cuộc họp đang thiếu Thư ký (Secretary). Vui lòng thêm hoặc chuyển 1 thành viên sang vai trò Thư ký.",
-              "The meeting is missing a Secretary. Please assign at least 1 member as Secretary."
+              "The meeting is missing a Secretary. Please assign 1 member as Secretary."
             );
       setMemberRoleError(msg);
       toast.error(msg);
@@ -461,18 +509,76 @@ export function CreateMeetingInformationModal({
                       </div>
 
                       {isSelected && (
-                        <select
-                          value={selectedRole}
+                        <div
                           onClick={(e) => e.stopPropagation()}
-                          onChange={(e) =>
-                            updateMemberRole(member.id, e.target.value as MeetingRole)
-                          }
-                          className="h-7 rounded-lg border border-input bg-background px-2 text-[11px] font-medium text-foreground outline-none focus:border-primary shrink-0"
+                          className="inline-flex items-center rounded-lg border border-border/80 bg-background p-0.5 gap-0.5 shrink-0"
                         >
-                          <option value="participant">{tr("Người tham gia", "Participant")}</option>
-                          <option value="secretary">{tr("Thư ký", "Secretary")}</option>
-                          <option value="manager">{tr("Người chủ trì", "Host")}</option>
-                        </select>
+                          <button
+                            type="button"
+                            onClick={() => updateMemberRole(member.id, "participant")}
+                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                              String(selectedRole).trim().toLowerCase() === "participant"
+                                ? "bg-primary text-primary-foreground shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {tr("Tham gia", "Participant")}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              secretaryCount >= 1 &&
+                              String(selectedRole).trim().toLowerCase() !== "secretary"
+                            }
+                            title={
+                              secretaryCount >= 1 &&
+                              String(selectedRole).trim().toLowerCase() !== "secretary"
+                                ? tr(
+                                    "Mỗi cuộc họp chỉ được chọn tối đa 1 Thư ký",
+                                    "Each meeting can only have 1 Secretary"
+                                  )
+                                : undefined
+                            }
+                            onClick={() => updateMemberRole(member.id, "secretary")}
+                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors ${
+                              secretaryCount >= 1 &&
+                              String(selectedRole).trim().toLowerCase() !== "secretary"
+                                ? "text-muted-foreground/40 cursor-not-allowed"
+                                : String(selectedRole).trim().toLowerCase() === "secretary"
+                                ? "bg-indigo-600 text-white shadow-2xs cursor-pointer"
+                                : "text-muted-foreground hover:text-foreground cursor-pointer"
+                            }`}
+                          >
+                            {tr("Thư ký", "Secretary")}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              hostCount >= 1 &&
+                              String(selectedRole).trim().toLowerCase() !== "manager"
+                            }
+                            title={
+                              hostCount >= 1 &&
+                              String(selectedRole).trim().toLowerCase() !== "manager"
+                                ? tr(
+                                    "Mỗi cuộc họp chỉ được chọn tối đa 1 Người chủ trì (Host)",
+                                    "Each meeting can only have 1 Host"
+                                  )
+                                : undefined
+                            }
+                            onClick={() => updateMemberRole(member.id, "manager")}
+                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors ${
+                              hostCount >= 1 &&
+                              String(selectedRole).trim().toLowerCase() !== "manager"
+                                ? "text-muted-foreground/40 cursor-not-allowed"
+                                : String(selectedRole).trim().toLowerCase() === "manager"
+                                ? "bg-amber-500 text-white shadow-2xs cursor-pointer"
+                                : "text-muted-foreground hover:text-foreground cursor-pointer"
+                            }`}
+                          >
+                            {tr("Chủ trì", "Host")}
+                          </button>
+                        </div>
                       )}
                     </div>
                   );
@@ -481,7 +587,7 @@ export function CreateMeetingInformationModal({
             </div>
 
             {memberRoleError && (
-              <p className="text-[11px] font-medium text-destructive bg-destructive/10 border border-destructive/25 rounded-lg px-3 py-2">
+              <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 bg-red-50/90 dark:bg-red-950/35 border border-red-300 dark:border-red-800/70 rounded-xl px-3 py-2">
                 {memberRoleError}
               </p>
             )}

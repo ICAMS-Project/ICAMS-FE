@@ -661,18 +661,35 @@ function RecurringMeetingFormContent({
                   </div>
 
                   {isSelected && (
-                    <select
-                      value={selectedRole}
+                    <div
                       onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => setMemberRole(uid, e.target.value)}
-                      className="h-7 rounded-lg border border-input bg-background px-2 text-[11px] font-medium text-foreground outline-none focus:border-primary shrink-0 cursor-pointer"
+                      className="inline-flex items-center rounded-lg border border-border/80 bg-background p-0.5 gap-0.5 shrink-0"
                     >
-                      {MEETING_ROLES.map((r) => (
-                        <option key={r.value} value={r.value}>
-                          {isEnglish ? r.labelEn : r.labelVi}
-                        </option>
-                      ))}
-                    </select>
+                      {MEETING_ROLES.map((r) => {
+                        const isActive =
+                          String(selectedRole).toLowerCase() === r.value.toLowerCase();
+                        const activeCls =
+                          r.value === "Manager"
+                            ? "bg-amber-500 text-white shadow-2xs"
+                            : r.value === "Secretary"
+                            ? "bg-indigo-600 text-white shadow-2xs"
+                            : "bg-primary text-primary-foreground shadow-2xs";
+                        return (
+                          <button
+                            key={r.value}
+                            type="button"
+                            onClick={() => setMemberRole(uid, r.value)}
+                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer ${
+                              isActive
+                                ? activeCls
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {isEnglish ? r.labelEn : r.labelVi}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               );

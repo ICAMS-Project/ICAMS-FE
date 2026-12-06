@@ -257,7 +257,7 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
   // Full Rich Card Variant (For Meeting Detail page & Workflow)
   return (
     <div
-      className={`rounded-3xl border border-border/80 bg-linear-to-b from-card via-card to-muted/20 p-5 sm:p-6 shadow-sm space-y-4 transition-all ${className}`}
+      className={`rounded-3xl border border-border/80 bg-linear-to-b from-card via-card to-muted/20 p-5 sm:p-6 shadow-sm space-y-4 transition-all overflow-hidden ${className}`}
     >
       <audio ref={audioRef} src={src} preload="metadata" autoPlay={autoPlay} />
 
@@ -274,12 +274,10 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
             )}
           </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="font-bold text-sm sm:text-base text-foreground truncate max-w-[260px] sm:max-w-md" title={title}>
-                {title}
-              </h4>
-            </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h4 className="font-bold text-sm sm:text-base text-foreground truncate" title={title}>
+              {title}
+            </h4>
 
             <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
               {uploadedBy && (
@@ -338,19 +336,19 @@ export const MeetingAudioPlayer: React.FC<MeetingAudioPlayerProps> = ({
       </div>
 
       {/* Animated Soundwave Visualizer Bars */}
-      <div className="flex items-center justify-center gap-1 py-1 h-8 px-2 overflow-hidden select-none opacity-80">
-        {Array.from({ length: 36 }).map((_, i) => {
+      <div className="flex items-center justify-between gap-1 py-1 h-12 px-1 overflow-hidden select-none opacity-85">
+        {Array.from({ length: 48 }).map((_, i) => {
           // Dynamic wave height based on playing state & position
           const waveHeight = isPlaying
-            ? Math.max(15, Math.sin((i + currentTime * 3) * 0.45) * 45 + 50)
-            : 20 + ((i * 7) % 25);
+            ? Math.max(18, Math.sin((i + currentTime * 3) * 0.45) * 42 + 52)
+            : 22 + ((i * 7) % 35);
 
-          const isPassed = (i / 36) * 100 <= progressPercent;
+          const isPassed = (i / 48) * 100 <= progressPercent;
 
           return (
             <span
               key={i}
-              className={`w-1 rounded-full transition-all duration-150 ${
+              className={`flex-1 max-w-1.5 rounded-full transition-all duration-150 ${
                 isPassed
                   ? "bg-blue-600 dark:bg-blue-400"
                   : "bg-muted-foreground/30 dark:bg-muted-foreground/20"

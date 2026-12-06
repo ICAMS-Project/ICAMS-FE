@@ -69,27 +69,29 @@ export const QuickAudioPlayerModal: React.FC<QuickAudioPlayerModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl p-6">
-        <DialogHeader className="space-y-1.5 pb-2 border-b border-border/70">
+      <DialogContent className="w-[95vw] sm:max-w-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-3xl p-6 sm:p-7">
+        <DialogHeader className="space-y-2 pb-3 border-b border-border/70">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
               <Headphones className="size-3.5" />
               <span>{tr("Nghe Bản Ghi Âm Cuộc Họp", "Listen to Meeting Recording")}</span>
             </span>
           </div>
 
-          <DialogTitle className="text-xl font-bold tracking-tight text-foreground break-words pt-1">
+          <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-foreground break-words pt-0.5">
             {meeting.title}
           </DialogTitle>
 
-          <DialogDescription className="text-xs text-muted-foreground flex items-center gap-3 flex-wrap">
-            <span className="flex items-center gap-1 font-medium text-foreground">
-              <Calendar className="size-3 text-muted-foreground" />
+          <DialogDescription className="text-xs text-muted-foreground flex items-center gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground bg-muted/50 px-2.5 py-1 rounded-lg border border-border/60">
+              <Calendar className="size-3.5 text-primary" />
               <span>{meetingDate}</span>
-              {meetingTime && <span>({meetingTime})</span>}
+              {meetingTime && <span className="text-muted-foreground">({meetingTime})</span>}
             </span>
             {meeting.workspace?.name && (
-              <span>• {tr("Không gian:", "Workspace:")} {meeting.workspace.name}</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-muted/40 border border-border/60 text-foreground/90 font-medium">
+                {tr("Không gian:", "Workspace:")} <strong>{meeting.workspace.name}</strong>
+              </span>
             )}
           </DialogDescription>
         </DialogHeader>
@@ -125,13 +127,13 @@ export const QuickAudioPlayerModal: React.FC<QuickAudioPlayerModalProps> = ({
         </div>
 
         {/* Footer Navigation */}
-        <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/70">
+        <div className="flex items-center justify-between gap-3 pt-4 border-t border-border/70">
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="text-xs rounded-xl"
+            className="h-9 px-4 text-xs rounded-xl cursor-pointer"
           >
             {tr("Đóng", "Close")}
           </Button>
@@ -139,7 +141,7 @@ export const QuickAudioPlayerModal: React.FC<QuickAudioPlayerModalProps> = ({
           <Button
             type="button"
             onClick={handleGoToDetail}
-            className="text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
+            className="h-9 px-4 text-xs font-bold rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white gap-1.5 shadow-sm cursor-pointer"
           >
             <span>{tr("Vào xem chi tiết & AI", "View Details & AI")}</span>
             <ArrowRight className="size-3.5" />
