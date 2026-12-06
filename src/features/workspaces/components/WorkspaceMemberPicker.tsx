@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import {
   CheckCircle2,
@@ -15,7 +16,7 @@ import {
   buildUserWorkspacesMap,
   MemberWorkspaceBadges,
 } from "@/shared/components/WorkspaceMemberBadges";
-import { getRoleDisplayName } from "@/shared/utils/role";
+import { getRoleDisplayName, isManager } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import type { WorkspaceUser } from "../types";
 
@@ -31,6 +32,7 @@ interface WorkspaceMemberPickerProps {
   onChangeSelectedMembers: (members: SelectedWorkspaceMember[]) => void;
   existingUsers?: WorkspaceUser[];
   workspaceId?: string;
+  allowManagerRole?: boolean;
   disabled?: boolean;
   label?: string;
 }
@@ -40,6 +42,7 @@ export function WorkspaceMemberPicker({
   onChangeSelectedMembers,
   existingUsers = [],
   workspaceId,
+  allowManagerRole = true,
   disabled = false,
   label,
 }: WorkspaceMemberPickerProps) {
@@ -48,6 +51,20 @@ export function WorkspaceMemberPicker({
   const { data: workspacesData } = useWorkspaces();
   const [searchFilter, setSearchFilter] = useState("");
   const [defaultRole, setDefaultRole] = useState<WorkspaceMemberRole>("member");
+
+  const hasExistingManager = useMemo(
+    () => existingUsers.some((u) => isManager(u.workspaceRole)),
+    [existingUsers]
+  );
+
+  const selectedManagerId = useMemo(
+    () => selectedMembers.find((m) => m.role === "Mana")?.userId || null,
+    [selectedMembers]
+  );
+
+  const hasAnyManager = hasExistingManager || Boolean(selectedManagerId);
+  const effectiveDefaultRole: WorkspaceMemberRole =
+    allowManagerRole && !hasAnyManager ? defaultRole : "member";
 
   const userWorkspacesMap = useMemo(
     () => buildUserWorkspacesMap(workspacesData, workspaceId),
@@ -120,19 +137,53 @@ export function WorkspaceMemberPicker({
     } else {
       onChangeSelectedMembers([
         ...selectedMembers,
-        { userId, role: defaultRole },
+        { userId, role: effectiveDefaultRole },
       ]);
+      if (effectiveDefaultRole === "Mana") {
+        setDefaultRole("member");
+      }
     }
   };
 
   const updateMemberRole = (userId: string, role: WorkspaceMemberRole) => {
     if (disabled) return;
+    if (role === "Mana") {
+      if (!allowManagerRole) {
+        toast.error(
+          tr(
+            "Bạn chỉ có quyền thêm thành viên với vai trò Thành viên.",
+            "You can only add users with the Member role."
+          )
+        );
+        return;
+      }
+      if (hasExistingManager) {
+        toast.error(
+          tr(
+            "Workspace này đã có 1 Quản lý. Mỗi Workspace chỉ được có tối đa 1 Quản lý.",
+            "This Workspace already has 1 Manager. Each Workspace can only have 1 Manager."
+          )
+        );
+        return;
+      }
+      if (selectedManagerId && selectedManagerId !== userId) {
+        toast.error(
+          tr(
+            "Mỗi Workspace chỉ được chọn tối đa 1 Quản lý.",
+            "Each Workspace can only have 1 Manager."
+          )
+        );
+        return;
+      }
+      setDefaultRole("member");
+    }
     onChangeSelectedMembers(
       selectedMembers.map((m) => (m.userId === userId ? { ...m, role } : m))
     );
   };
 
   const handleChangeDefaultRole = (role: WorkspaceMemberRole) => {
+    if (role === "Mana" && (!allowManagerRole || hasAnyManager)) return;
     setDefaultRole(role);
   };
 
@@ -147,11 +198,18 @@ export function WorkspaceMemberPicker({
       );
     } else {
       const next = [...selectedMembers];
+      let assignedManager = hasAnyManager;
       filteredIds.forEach((id) => {
         if (!selectedRoleById.has(id)) {
-          next.push({ userId: id, role: defaultRole });
+          const roleToUse: WorkspaceMemberRole =
+            allowManagerRole && !assignedManager && effectiveDefaultRole === "Mana"
+              ? "Mana"
+              : "member";
+          if (roleToUse === "Mana") assignedManager = true;
+          next.push({ userId: id, role: roleToUse });
         }
       });
+      if (effectiveDefaultRole === "Mana") setDefaultRole("member");
       onChangeSelectedMembers(next);
     }
   };
@@ -214,21 +272,36 @@ export function WorkspaceMemberPicker({
                   {getInitial(u?.fullName, u?.email)}
                 </span>
                 <span className="max-w-[120px] truncate">{displayName}</span>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() =>
-                    updateMemberRole(member.userId, isMgr ? "member" : "Mana")
-                  }
-                  title={tr("Bấm để đổi vai trò", "Click to switch role")}
-                  className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold cursor-pointer transition-colors ${
-                    isMgr
-                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
-                      : "bg-muted text-muted-foreground border border-border"
-                  }`}
-                >
-                  {isMgr ? tr("Quản lý", "Manager") : tr("Thành viên", "Member")}
-                </button>
+                {allowManagerRole ? (
+                  <button
+                    type="button"
+                    disabled={disabled || (!isMgr && hasAnyManager)}
+                    onClick={() =>
+                      updateMemberRole(member.userId, isMgr ? "member" : "Mana")
+                    }
+                    title={
+                      !isMgr && hasAnyManager
+                        ? tr(
+                            "Mỗi Workspace chỉ có tối đa 1 Quản lý",
+                            "Each Workspace can only have 1 Manager"
+                          )
+                        : tr("Bấm để đổi vai trò", "Click to switch role")
+                    }
+                    className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold transition-colors ${
+                      !isMgr && hasAnyManager
+                        ? "bg-muted text-muted-foreground/60 border border-border cursor-not-allowed"
+                        : isMgr
+                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 cursor-pointer"
+                        : "bg-muted text-muted-foreground border border-border cursor-pointer"
+                    }`}
+                  >
+                    {isMgr ? tr("Quản lý", "Manager") : tr("Thành viên", "Member")}
+                  </button>
+                ) : (
+                  <span className="rounded-full px-1.5 py-0.2 text-[9px] font-bold bg-muted text-muted-foreground border border-border">
+                    {tr("Thành viên", "Member")}
+                  </span>
+                )}
                 <button
                   type="button"
                   disabled={disabled}
@@ -349,7 +422,7 @@ export function WorkspaceMemberPicker({
                     </span>
                   ) : (
                     <>
-                      {isSelected && (
+                      {isSelected && allowManagerRole && (
                         <div
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center rounded-lg border border-border/80 bg-background p-0.5 gap-0.5"
@@ -368,17 +441,34 @@ export function WorkspaceMemberPicker({
                           </button>
                           <button
                             type="button"
-                            disabled={disabled}
+                            disabled={
+                              disabled || (selectedRole !== "Mana" && hasAnyManager)
+                            }
+                            title={
+                              selectedRole !== "Mana" && hasAnyManager
+                                ? tr(
+                                    "Mỗi Workspace chỉ có tối đa 1 Quản lý",
+                                    "Each Workspace can only have 1 Manager"
+                                  )
+                                : undefined
+                            }
                             onClick={() => updateMemberRole(uid, "Mana")}
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
-                              selectedRole === "Mana"
-                                ? "bg-amber-500 text-white shadow-2xs"
-                                : "text-muted-foreground hover:text-foreground"
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                              selectedRole !== "Mana" && hasAnyManager
+                                ? "text-muted-foreground/45 cursor-not-allowed"
+                                : selectedRole === "Mana"
+                                ? "bg-amber-500 text-white shadow-2xs cursor-pointer"
+                                : "text-muted-foreground hover:text-foreground cursor-pointer"
                             }`}
                           >
                             {tr("Quản lý", "Manager")}
                           </button>
                         </div>
+                      )}
+                      {isSelected && !allowManagerRole && (
+                        <span className="rounded-md px-2 py-0.5 text-[10px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                          {tr("Thành viên", "Member")}
+                        </span>
                       )}
 
                       {isSelected ? (
@@ -417,40 +507,69 @@ export function WorkspaceMemberPicker({
       )}
 
       {/* Default role for next selections */}
-      <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-        <span className="text-[11px] text-muted-foreground">
-          {tr(
-            "Vai trò mặc định cho người chọn tiếp theo:",
-            "Default role for next selection:"
-          )}
-        </span>
-        <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/40 p-0.5 gap-1">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => handleChangeDefaultRole("member")}
-            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-              defaultRole === "member"
-                ? "bg-background text-foreground shadow-2xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tr("Thành viên", "Member")}
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => handleChangeDefaultRole("Mana")}
-            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-              defaultRole === "Mana"
-                ? "bg-background text-amber-600 dark:text-amber-400 shadow-2xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tr("Quản lý", "Manager")}
-          </button>
+      {allowManagerRole ? (
+        <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+          <div className="space-y-0.5">
+            <span className="text-[11px] text-muted-foreground block">
+              {tr(
+                "Vai trò mặc định cho người chọn tiếp theo:",
+                "Default role for next selection:"
+              )}
+            </span>
+            {hasAnyManager && (
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 block">
+                {tr(
+                  "Workspace đã có 1 Quản lý (tối đa 1 Quản lý / Workspace).",
+                  "This Workspace already has 1 Manager (max 1 Manager / Workspace)."
+                )}
+              </span>
+            )}
+          </div>
+          <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/40 p-0.5 gap-1">
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => handleChangeDefaultRole("member")}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                effectiveDefaultRole === "member"
+                  ? "bg-background text-foreground shadow-2xs border border-border/80"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tr("Thành viên", "Member")}
+            </button>
+            <button
+              type="button"
+              disabled={disabled || hasAnyManager}
+              title={
+                hasAnyManager
+                  ? tr(
+                      "Mỗi Workspace chỉ có tối đa 1 Quản lý",
+                      "Each Workspace can only have 1 Manager"
+                    )
+                  : undefined
+              }
+              onClick={() => handleChangeDefaultRole("Mana")}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                hasAnyManager
+                  ? "text-muted-foreground/45 cursor-not-allowed"
+                  : effectiveDefaultRole === "Mana"
+                  ? "bg-background text-amber-600 dark:text-amber-400 shadow-2xs border border-border/80 cursor-pointer"
+                  : "text-muted-foreground hover:text-foreground cursor-pointer"
+              }`}
+            >
+              {tr("Quản lý", "Manager")}
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground pt-1">
+          {tr(
+            "Lưu ý: Quản lý Workspace chỉ có thể thêm người dùng mới với vai trò Thành viên.",
+            "Note: Workspace Manager can only add new users with the Member role."
+          )}
+        </p>
+      )}
     </div>
   );
 }

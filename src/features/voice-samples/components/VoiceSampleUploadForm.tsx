@@ -15,6 +15,7 @@ import {
   Square,
   RotateCcw,
   Radio,
+  AlertCircle,
 } from "lucide-react";
 
 import { Label } from "@/shared/components/ui/label";
@@ -54,6 +55,7 @@ const getAvatarBg = (name: string) => {
 };
 
 const MIN_AUDIO_DURATION = 10;
+const MAX_AUDIO_DURATION = 20;
 const MIN_AUDIO_PEAK = 0.005;
 const MIN_SNR_DB = 8;
 const HIGH_NOISE_FLOOR_RMS = 0.04;
@@ -125,6 +127,7 @@ export function VoiceSampleUploadForm({
   const [fileError, setFileError] = useState<{
     key: string;
     params?: Record<string, string | number>;
+    message?: string;
   } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -290,7 +293,14 @@ export function VoiceSampleUploadForm({
       setRecordingDuration(0);
 
       timerIntervalRef.current = setInterval(() => {
-        setRecordingDuration((prev) => prev + 1);
+        setRecordingDuration((prev) => {
+          const next = prev + 1;
+          if (next >= MAX_AUDIO_DURATION) {
+            stopRecording(false);
+            return MAX_AUDIO_DURATION;
+          }
+          return next;
+        });
       }, 1000);
     } catch (err) {
       console.error("Microphone access error:", err);
@@ -398,6 +408,17 @@ export function VoiceSampleUploadForm({
         return false;
       }
 
+      if (duration > MAX_AUDIO_DURATION) {
+        setFileError({
+          key: "voiceProfiles.durationTooLong",
+          message: tr(
+            `Thời lượng âm thanh vượt quá ${MAX_AUDIO_DURATION} giây (${duration.toFixed(1)}s). Vui lòng chọn hoặc ghi âm file dưới ${MAX_AUDIO_DURATION} giây (từ ${MIN_AUDIO_DURATION} - ${MAX_AUDIO_DURATION} giây).`,
+            `Audio duration exceeds ${MAX_AUDIO_DURATION} seconds (${duration.toFixed(1)}s). Please upload or record audio between ${MIN_AUDIO_DURATION} and ${MAX_AUDIO_DURATION} seconds.`
+          ),
+        });
+        return false;
+      }
+
       if (audioBuffer.numberOfChannels === 0 || audioBuffer.length === 0) {
         setFileError({ key: "voiceProfiles.noAudioData" });
         return false;
@@ -478,6 +499,17 @@ export function VoiceSampleUploadForm({
 
     if (!selectedFile) {
       setFileError({ key: "voiceProfiles.fileRequired" });
+      return;
+    }
+
+    if (fileDuration !== null && fileDuration > MAX_AUDIO_DURATION) {
+      setFileError({
+        key: "voiceProfiles.durationTooLong",
+        message: tr(
+          `Thời lượng âm thanh vượt quá ${MAX_AUDIO_DURATION} giây (${fileDuration.toFixed(1)}s). Vui lòng chọn file dưới ${MAX_AUDIO_DURATION} giây.`,
+          `Audio duration exceeds ${MAX_AUDIO_DURATION} seconds (${fileDuration.toFixed(1)}s). Please upload audio under ${MAX_AUDIO_DURATION} seconds.`
+        ),
+      });
       return;
     }
 
@@ -751,7 +783,7 @@ export function VoiceSampleUploadForm({
                       </Badge>
                     ) : (
                       <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold">
-                        {t("voiceProfiles.optimalDuration")} ({recordingDuration}s)
+                        {t("voiceProfiles.optimalDuration")} ({recordingDuration}/{MAX_AUDIO_DURATION}s)
                       </Badge>
                     )}
                   </div>
@@ -810,9 +842,12 @@ export function VoiceSampleUploadForm({
         )}
 
         {fileError && (
-          <p className="text-destructive text-xs font-medium px-1 animate-in fade-in">
-            {t(fileError.key, fileError.params)}
-          </p>
+          <div className="flex items-start gap-2 rounded-xl border border-red-300 dark:border-red-800/70 bg-red-50/90 dark:bg-red-950/35 px-3.5 py-2.5 text-red-600 dark:text-red-400 text-xs font-semibold animate-in fade-in">
+            <AlertCircle className="size-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+            <p className="leading-relaxed">
+              {fileError.message || t(fileError.key, fileError.params)}
+            </p>
+          </div>
         )}
       </div>
 

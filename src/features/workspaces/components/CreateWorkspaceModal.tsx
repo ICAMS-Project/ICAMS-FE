@@ -65,6 +65,16 @@ export function CreateWorkspaceModal({
 
   const onSubmit = async (data: WorkspaceFormData) => {
     if (isSubmitting) return;
+    const managerCount = selectedMembers.filter((m) => m.role === "Mana").length;
+    if (managerCount > 1) {
+      toast.error(
+        tr(
+          "Mỗi Workspace chỉ được chọn tối đa 1 Quản lý.",
+          "Each Workspace can only have 1 Manager."
+        )
+      );
+      return;
+    }
     setIsSubmitting(true);
     try {
       const created = await workspaceService.create(data);

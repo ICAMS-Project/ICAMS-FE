@@ -14,6 +14,8 @@ import { workspaceService } from "../services";
 import type { WorkspaceUser } from "../types";
 import { QUERY_KEYS } from "@/shared/constants";
 import { useTranslation } from "@/shared/i18n";
+import { useAuthStore } from "@/features/auth/store";
+import { isManager, isSystemAdmin } from "@/shared/utils/role";
 import {
   WorkspaceMemberPicker,
   type SelectedWorkspaceMember,
@@ -36,6 +38,9 @@ export function AssignUserModal({
 }: AssignUserModalProps) {
   const { tr } = useTranslation();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const role = useAuthStore((s) => s.role);
+  const isAdmin = isSystemAdmin(user?.role || role);
   const [selectedMembers, setSelectedMembers] = useState<
     SelectedWorkspaceMember[]
   >([]);
@@ -56,6 +61,33 @@ export function AssignUserModal({
   const handleBatchAssign = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedMembers.length === 0 || isBatchSubmitting) return;
+
+    const existingManagerCount = existingUsers.filter((u) =>
+      isManager(u.workspaceRole)
+    ).length;
+    const selectedManagerCount = selectedMembers.filter(
+      (m) => m.role === "Mana"
+    ).length;
+
+    if (!isAdmin && selectedManagerCount > 0) {
+      toast.error(
+        tr(
+          "Chỉ Admin hệ thống mới có quyền thêm Quản lý Workspace.",
+          "Only System Admin can assign Workspace Manager."
+        )
+      );
+      return;
+    }
+
+    if (existingManagerCount + selectedManagerCount > 1) {
+      toast.error(
+        tr(
+          "Mỗi Workspace chỉ được có tối đa 1 Quản lý.",
+          "Each Workspace can only have 1 Manager."
+        )
+      );
+      return;
+    }
 
     setIsBatchSubmitting(true);
     setBatchProgress({ current: 0, total: selectedMembers.length });
@@ -143,6 +175,7 @@ export function AssignUserModal({
             onChangeSelectedMembers={setSelectedMembers}
             existingUsers={existingUsers}
             workspaceId={workspaceId}
+            allowManagerRole={isAdmin}
             disabled={isBatchSubmitting}
             label={tr("Chọn người dùng đang hoạt động", "Select Active Users")}
           />
