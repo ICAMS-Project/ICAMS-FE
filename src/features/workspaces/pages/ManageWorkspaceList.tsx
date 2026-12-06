@@ -14,6 +14,7 @@ import {
   Edit3,
   Power,
   UserPlus,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useWorkspaces, useMyWorkspaces } from "../hooks";
@@ -27,7 +28,7 @@ import { useTranslation } from "@/shared/i18n";
 import { Pagination } from "@/shared/components/common/Pagination";
 import type { PaginationMeta } from "@/shared/types";
 import { useAuthStore } from "@/features/auth/store";
-import { isSystemAdmin, isCustomer } from "@/shared/utils/role";
+import { isSystemAdmin, isCustomer, isManager } from "@/shared/utils/role";
 
 export default function ManageWorkspaceList() {
   const location = useLocation();
@@ -414,6 +415,19 @@ export default function ManageWorkspaceList() {
                   {displayedWorkspaces.map((ws) => {
                     const isWsActive = ws.isActive === "active";
                     const memberCount = (ws.workspaceUsers || []).length;
+                    const currentUserId = user?.id;
+                    const currentUserEmail = user?.email;
+                    const isCurrentUserWsManager = (ws.workspaceUsers || []).some((u) => {
+                      const matchesId =
+                        currentUserId &&
+                        (String(u.userId) === String(currentUserId) ||
+                          (u.user?.id && String(u.user.id) === String(currentUserId)));
+                      const matchesEmail =
+                        currentUserEmail &&
+                        u.user?.email &&
+                        u.user.email.trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
+                      return Boolean((matchesId || matchesEmail) && isManager(u.workspaceRole));
+                    });
                     const formattedDate = new Date(ws.createdAt).toLocaleDateString(
                       isEnglish ? "en-GB" : "vi-VN",
                       { day: "2-digit", month: "2-digit", year: "numeric" }
@@ -429,16 +443,26 @@ export default function ManageWorkspaceList() {
                           <div className="flex items-center gap-3 min-w-[180px]">
                             <div
                               className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
-                                isWsActive
-                                  ? "bg-primary/10 text-primary"
-                                  : "bg-muted text-muted-foreground"
+                                !isWsActive
+                                  ? "bg-muted text-muted-foreground"
+                                  : isCurrentUserWsManager
+                                  ? "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400"
+                                  : "bg-primary/10 text-primary"
                               }`}
                             >
                               <Folder className="size-4" />
                             </div>
-                            <span className="font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-[240px]">
-                              {ws.name}
-                            </span>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-[200px]">
+                                {ws.name}
+                              </span>
+                              {isCurrentUserWsManager && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 px-2 py-0.5 text-[10px] font-semibold shrink-0">
+                                  <ShieldCheck className="size-2.5" />
+                                  {tr("WS bạn quản lý", "Managed by You")}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground max-w-[260px] truncate">

@@ -1218,6 +1218,40 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     setDraftMinutes(null);
   };
 
+  const toDateInputValue = (raw?: string): string => {
+    const trimmed = (raw || "").trim();
+    if (
+      !trimmed ||
+      trimmed.toLowerCase() === "chưa xác định" ||
+      trimmed.toLowerCase() === "tbd"
+    ) {
+      return "";
+    }
+    const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (isoMatch) {
+      const [, yyyy, mm, dd] = isoMatch;
+      return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
+    }
+    const vnMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (vnMatch) {
+      const [, dd, mm, yyyy] = vnMatch;
+      return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
+    }
+    const parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) return "";
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dd = String(parsed.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const formatDateInputToDisplay = (dateStr: string): string => {
+    const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return tr("Chưa xác định", "TBD");
+    const [, yyyy, mm, dd] = match;
+    return `${dd}/${mm}/${yyyy}`;
+  };
+
   const parseActionDeadlineToIso = (raw?: string): string | undefined => {
     const trimmed = (raw || "").trim();
     if (
@@ -1227,12 +1261,18 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     ) {
       return undefined;
     }
+    const isoDateMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (isoDateMatch) {
+      const [, yyyy, mm, dd] = isoDateMatch;
+      // Dùng giờ địa phương (local timezone) để không bị lệch ngày ở múi giờ UTC+7
+      const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd), 0, 0, 0);
+      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+    }
     const vnMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (vnMatch) {
       const [, dd, mm, yyyy] = vnMatch;
-      const d = new Date(
-        Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd), 17, 0, 0)
-      );
+      // Dùng giờ địa phương (local timezone) thay vì Date.UTC(..., 17, 0, 0) vốn bị cộng thành ngày hôm sau ở UTC+7
+      const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd), 0, 0, 0);
       return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
     }
     const parsed = new Date(trimmed);
@@ -2433,10 +2473,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                             </td>
                             <td className="py-2.5 px-3">
                               <input
-                                type="text"
-                                value={item.dueDate}
+                                type="date"
+                                value={toDateInputValue(item.dueDate)}
                                 onChange={(e) => {
-                                  const dueDate = e.target.value;
+                                  const dueDate = formatDateInputToDisplay(e.target.value);
                                   setDraftMinutes((prev) => {
                                     if (!prev) return prev;
                                     const next = [...prev.actionItems];
@@ -2444,7 +2484,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                                     return { ...prev, actionItems: next };
                                   });
                                 }}
-                                className="w-28 text-xs font-mono px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden"
+                                className="w-36 text-xs font-mono px-2 py-1.5 bg-background border border-border focus:border-blue-500 rounded-lg focus:outline-hidden cursor-pointer"
                               />
                             </td>
                             <td className="py-2.5 px-3 text-right">

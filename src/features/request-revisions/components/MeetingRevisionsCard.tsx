@@ -275,7 +275,10 @@ export function MeetingRevisionsCard({
                   )}
                 >
                   {!hideDecisionButtons && (() => {
-                    const targetAcceptStatus: "ok" | "yes" = isManagerStep ? "yes" : "ok";
+                    // Nếu Host kiêm WS Manager duyệt request từ Thư ký ở bước Host -> gửi thẳng status "yes"
+                    const isHostAndWsManager = canActAsHost && isWorkspaceManager === true;
+                    const targetAcceptStatus: "ok" | "yes" =
+                      isManagerStep || isHostAndWsManager ? "yes" : "ok";
                     const isRowPending =
                       updateMutation.isPending && pendingAction?.id === rev.id;
                     const isAcceptingOrCompleting =
@@ -326,10 +329,10 @@ export function MeetingRevisionsCard({
                           )}
                           <span>
                             {isAcceptingOrCompleting
-                              ? isManagerStep
+                              ? targetAcceptStatus === "yes"
                                 ? tr("Đang xử lý...", "Completing...")
                                 : tr("Đang chấp nhận...", "Accepting...")
-                              : isManagerStep
+                              : targetAcceptStatus === "yes"
                               ? tr("Hoàn thành", "Complete")
                               : tr("Chấp nhận", "Accept")}
                           </span>

@@ -30,6 +30,8 @@ import {
   HoverCardContent,
 } from "@/shared/components/ui/hover-card";
 import { useTranslation } from "@/shared/i18n";
+import { useAuthStore } from "@/features/auth/store";
+import { isManager } from "@/shared/utils/role";
 
 interface WorkspaceCardProps {
   workspace: Workspace;
@@ -49,8 +51,21 @@ export function WorkspaceCard({
   const navigate = useNavigate();
   const { tr, isEnglish } = useTranslation();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
+  const currentUserEmail = useAuthStore((s) => s.user?.email);
 
   const users = workspace.workspaceUsers || [];
+  const isCurrentUserWsManager = users.some((u) => {
+    const matchesId =
+      currentUserId &&
+      (String(u.userId) === String(currentUserId) ||
+        (u.user?.id && String(u.user.id) === String(currentUserId)));
+    const matchesEmail =
+      currentUserEmail &&
+      u.user?.email &&
+      u.user.email.trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
+    return Boolean((matchesId || matchesEmail) && isManager(u.workspaceRole));
+  });
   const previewUsers = users.slice(0, 5);
   const remainingCount = users.length - previewUsers.length;
   const isCurrentlyActive = workspace.isActive === "active";
@@ -174,14 +189,22 @@ export function WorkspaceCard({
               {/* Default Closed Folder Icon */}
               <Folder
                 className={`size-24 sm:size-28 block group-hover:hidden stroke-[1.5] transition-all duration-300 drop-shadow-xs ${
-                  isCurrentlyActive
-                    ? "text-blue-500 dark:text-blue-400 fill-blue-500/10 dark:fill-blue-400/15"
-                    : "text-muted-foreground fill-muted/30"
+                  !isCurrentlyActive
+                    ? "text-muted-foreground fill-muted/30"
+                    : isCurrentUserWsManager
+                    ? "text-indigo-500 dark:text-indigo-400 fill-indigo-500/12 dark:fill-indigo-400/18"
+                    : "text-blue-500 dark:text-blue-400 fill-blue-500/10 dark:fill-blue-400/15"
                 }`}
               />
               {/* Hover Open Folder Icon */}
               <FolderOpen
-                className="size-24 sm:size-28 hidden group-hover:block stroke-[1.5] text-blue-500 dark:text-blue-400 fill-blue-500/15 dark:fill-blue-400/20 drop-shadow-md animate-in fade-in zoom-in-90 duration-200"
+                className={`size-24 sm:size-28 hidden group-hover:block stroke-[1.5] drop-shadow-md animate-in fade-in zoom-in-90 duration-200 ${
+                  !isCurrentlyActive
+                    ? "text-muted-foreground fill-muted/30"
+                    : isCurrentUserWsManager
+                    ? "text-indigo-500 dark:text-indigo-400 fill-indigo-500/18 dark:fill-indigo-400/25"
+                    : "text-blue-500 dark:text-blue-400 fill-blue-500/15 dark:fill-blue-400/20"
+                }`}
               />
             </div>
 
@@ -191,7 +214,13 @@ export function WorkspaceCard({
                 className="absolute -bottom-1 -right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-card/95 border border-border/80 text-[10px] font-bold text-foreground shadow-2xs"
                 title={tr(`${users.length} thành viên`, `${users.length} members`)}
               >
-                <Users className="size-2.5 text-blue-500" />
+                <Users
+                  className={`size-2.5 ${
+                    isCurrentUserWsManager
+                      ? "text-indigo-500 dark:text-indigo-400"
+                      : "text-blue-500"
+                  }`}
+                />
                 <span>{users.length}</span>
               </div>
             )}
@@ -208,6 +237,15 @@ export function WorkspaceCard({
             <span className="text-[11px] text-muted-foreground truncate w-full mt-0.5 font-medium">
               {formattedDate}
             </span>
+            {isCurrentUserWsManager && (
+              <span
+                className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 px-2.5 py-0.5 text-[10px] font-semibold"
+                title={tr("Bạn là Quản lý Workspace này", "You are WS Manager")}
+              >
+                <ShieldCheck className="size-3" />
+                {tr("WS bạn quản lý", "Managed by You")}
+              </span>
+            )}
           </div>
         </div>
       </HoverCardTrigger>
@@ -226,9 +264,17 @@ export function WorkspaceCard({
               <FolderOpen className="size-4.5" />
             </div>
             <div className="min-w-0">
-              <h4 className="font-extrabold text-sm text-foreground truncate">
-                {workspace.name}
-              </h4>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h4 className="font-extrabold text-sm text-foreground truncate">
+                  {workspace.name}
+                </h4>
+                {isCurrentUserWsManager && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 px-2 py-0.5 text-[9px] font-semibold shrink-0">
+                    <ShieldCheck className="size-2.5" />
+                    {tr("WS bạn quản lý", "Managed by You")}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                 <Calendar className="size-3" />
                 {tr("Khởi tạo:", "Created:")} {formattedDate}

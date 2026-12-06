@@ -312,9 +312,10 @@ export function RevisionDetailModal({
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {(() => {
-                  const targetAcceptStatus: RequestRevisionStatus = isManagerStep
-                    ? "yes"
-                    : "ok";
+                  // Nếu Host kiêm WS Manager duyệt request từ Thư ký ở bước Host -> gửi thẳng status "yes"
+                  const isHostAndWsManager = canActAsHost && isWorkspaceManager === true;
+                  const targetAcceptStatus: RequestRevisionStatus =
+                    isManagerStep || isHostAndWsManager ? "yes" : "ok";
                   return (
                     <button
                       type="button"
@@ -335,7 +336,7 @@ export function RevisionDetailModal({
                         <CheckCircle2 className="size-3.5" />
                       )}
                       <span>
-                        {isManagerStep
+                        {targetAcceptStatus === "yes"
                           ? tr("Hoàn thành", "Complete")
                           : tr("Chấp nhận", "Accept")}
                       </span>
