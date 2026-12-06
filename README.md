@@ -8,9 +8,16 @@ React 19 · TypeScript · Vite 8 · TanStack Query v5 · Tailwind CSS v4
 </p>
 
 <p align="center">
-<a href="https://drive.google.com/file/d/1JrwFFVWtyyMs9dPOrsBFjjQCsjvIPMPf/view?usp=sharing"><b>Demo Video</b></a> ·
+<a href="https://icams.tanhuynh.me/"><b>Live UI</b></a> ·
+<a href="https://drive.google.com/file/d/1JrwFFVWtyyMs9dPOrsBFjjQCsjvIPMPf/view?usp=sharing"><b>Video</b></a> ·
 <a href="https://github.com/ICAMS-Project/ICAMS-BE"><b>Backend API (ICAMS-BE)</b></a> ·
 <a href="https://github.com/ICAMS-Project/AI-Engine"><b>AI Engine</b></a>
+</p>
+
+<p align="center">
+  <a href="https://icams.tanhuynh.me/">
+    <img src="docs/images/icams-preview.jpg" alt="ICAMS Meeting Preview" width="100%" />
+  </a>
 </p>
 
 ---
