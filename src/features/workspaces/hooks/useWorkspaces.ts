@@ -130,8 +130,14 @@ export function useUpdateWorkspace(options?: { onSuccess?: () => void }) {
       });
       options?.onSuccess?.();
     },
-    onError: () => {
-      toast.error("Cập nhật không gian làm việc thất bại, vui lòng thử lại.");
+    onError: (error: unknown) => {
+      const message =
+        (error as { response?: { data?: { message?: string | string[] } } })
+          ?.response?.data?.message;
+      const formatted = Array.isArray(message) ? message.join(", ") : message;
+      toast.error(
+        formatted || "Cập nhật không gian làm việc thất bại, vui lòng thử lại."
+      );
     },
   });
 }

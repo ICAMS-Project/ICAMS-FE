@@ -19,7 +19,7 @@ import {
   PauseCircle,
 } from "lucide-react";
 import { updateWorkspaceSchema, type UpdateWorkspaceFormData } from "../schema";
-import { useUpdateWorkspace } from "../hooks";
+import { useDeleteWorkspace, useUpdateWorkspace } from "../hooks";
 import type { Workspace } from "../types";
 import { useTranslation } from "@/shared/i18n";
 
@@ -68,19 +68,37 @@ export function EditWorkspaceModal({
     }
   }, [workspace, open, reset]);
 
-  const updateMutation = useUpdateWorkspace({
-    onSuccess: () => {
+  const updateMutation = useUpdateWorkspace();
+  const deleteMutation = useDeleteWorkspace();
+  const isSubmitting = updateMutation.isPending || deleteMutation.isPending;
+
+  const submitUpdate = async (data: UpdateWorkspaceFormData) => {
+    if (!workspace) return;
+    const trimmedName = data.name.trim();
+    const trimmedDesc = (data.description || "").trim();
+    const infoChanged =
+      trimmedName !== (workspace.name || "").trim() ||
+      trimmedDesc !== (workspace.description || "").trim();
+    const statusChanged = Boolean(data.isActive && data.isActive !== initialStatus);
+
+    try {
+      if (infoChanged) {
+        await updateMutation.mutateAsync({
+          id: workspace.id,
+          data: {
+            name: trimmedName,
+            description: data.description,
+          },
+        });
+      }
+      if (statusChanged) {
+        await deleteMutation.mutateAsync(workspace.id);
+      }
       setPendingSubmitData(null);
       onOpenChange(false);
-    },
-  });
-
-  const submitUpdate = (data: UpdateWorkspaceFormData) => {
-    if (!workspace) return;
-    updateMutation.mutate({
-      id: workspace.id,
-      data,
-    });
+    } catch {
+      // Error toast is handled by mutation hooks
+    }
   };
 
   const onSubmit = (data: UpdateWorkspaceFormData) => {
@@ -255,17 +273,17 @@ export function EditWorkspaceModal({
                 variant="outline"
                 size="sm"
                 onClick={() => onOpenChange(false)}
-                disabled={updateMutation.isPending}
+                disabled={isSubmitting}
               >
                 {tr("Hủy", "Cancel")}
               </Button>
               <Button
                 type="submit"
                 size="sm"
-                disabled={updateMutation.isPending || !isDirty}
+                disabled={isSubmitting || !isDirty}
                 className="shadow-sm"
               >
-                {updateMutation.isPending ? (
+                {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 size-3.5 animate-spin" />
                     {tr("Đang lưu...", "Saving...")}
@@ -283,7 +301,7 @@ export function EditWorkspaceModal({
       <Dialog
         open={Boolean(pendingSubmitData)}
         onOpenChange={(nextOpen) => {
-          if (!nextOpen && !updateMutation.isPending) {
+          if (!nextOpen && !isSubmitting) {
             setPendingSubmitData(null);
           }
         }}
@@ -332,7 +350,7 @@ export function EditWorkspaceModal({
               type="button"
               variant="outline"
               size="sm"
-              disabled={updateMutation.isPending}
+              disabled={isSubmitting}
               onClick={() => setPendingSubmitData(null)}
             >
               {tr("Quay lại", "Back")}
@@ -340,13 +358,13 @@ export function EditWorkspaceModal({
             <Button
               type="button"
               size="sm"
-              disabled={updateMutation.isPending}
+              disabled={isSubmitting}
               onClick={() => {
                 if (pendingSubmitData) submitUpdate(pendingSubmitData);
               }}
               className="shadow-sm"
             >
-              {updateMutation.isPending ? (
+              {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 size-3.5 animate-spin" />
                   {tr("Đang cập nhật...", "Updating...")}
