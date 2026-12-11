@@ -3347,7 +3347,10 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             <div className="p-4 rounded-2xl bg-muted/10 border border-border/80 space-y-1">
               <span className="text-muted-foreground">{tr("Số người tham gia", "Participants")}</span>
               <p className="text-base font-bold text-foreground">
-                {meetingUsersData?.meetingUsers?.length ?? participants.length}{" "}
+                {(meetingUsersData?.meetingUsers?.length ?? participants.length) +
+                  (meetingGuests || []).filter(
+                    (g) => !g.deletedAt && Boolean((g.name || "").trim())
+                  ).length}{" "}
                 {tr("người", "participant(s)")}
               </p>
             </div>

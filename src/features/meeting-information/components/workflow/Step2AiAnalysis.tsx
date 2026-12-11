@@ -383,105 +383,58 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           </div>
         )}
 
-        {/* 3 AI Analysis Pipeline Stages */}
-        <div className="space-y-3">
-          {[
-            {
-              key: "diarization",
-              title: tr("1. Phân đoạn người nói", "1. Speaker Segmentation"),
-              description: tr(
-                "Phân chia bản ghi âm thành từng lượt lời của người tham gia.",
-                "Split the audio recording into individual participant turns."
-              ),
-              activeLabel: tr("Đang phân đoạn...", "Segmenting..."),
-              idleLabel: tr("Sẵn sàng", "Ready"),
-              prevThreshold: 0,
-              threshold: 34,
-              isFirst: true,
-            },
-            {
-              key: "identification",
-              title: tr("2. Nhận diện người nói", "2. Speaker Identification"),
-              description: tr(
-                "Đối chiếu giọng nói để xác định người tham gia cuộc họp.",
-                "Match voiceprints to identify meeting participants."
-              ),
-              activeLabel: tr("Đang nhận diện...", "Identifying..."),
-              idleLabel: tr("Chờ xử lý", "Queued"),
-              prevThreshold: 34,
-              threshold: 67,
-              isFirst: false,
-            },
-            {
-              key: "transcription",
-              title: tr("3. Chuyển giọng nói thành văn bản", "3. Speech-to-Text Transcription"),
-              description: tr(
-                "Chuyển nội dung cuộc trò chuyện thành văn bản kèm dấu thời gian.",
-                "Convert conversation audio into timestamped text."
-              ),
-              activeLabel: tr("Đang chuyển văn bản...", "Transcribing..."),
-              idleLabel: tr("Chờ xử lý", "Queued"),
-              prevThreshold: 67,
-              threshold: 100,
-              isFirst: false,
-            },
-          ].map((stage) => {
-            const isStageDone = hasStarted && progress >= stage.threshold;
-            const isStageActive =
-              hasStarted &&
-              !isStageDone &&
-              (stage.isFirst || progress >= stage.prevThreshold);
-
-            return (
-              <div
-                key={stage.key}
-                className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
-                  isStageDone
-                    ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
-                    : isStageActive
-                    ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
-                    : stage.isFirst && !hasStarted
-                    ? "bg-card border-border/80"
-                    : "bg-muted/30 border-border/70 opacity-60"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  {isStageDone ? (
-                    <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  ) : isStageActive ? (
-                    <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-                  ) : stage.isFirst && !hasStarted ? (
-                    <div className="size-5 rounded-full border-2 border-blue-500/40 shrink-0" />
-                  ) : (
-                    <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-                  )}
-                  <div>
-                    <p className="text-xs font-bold text-foreground">
-                      {stage.title}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {stage.description}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`text-xs font-semibold shrink-0 ${
-                    isStageDone
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : isStageActive
-                      ? "text-blue-600 dark:text-blue-400 animate-pulse"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {isStageDone
-                    ? tr("Hoàn tất", "Completed")
-                    : isStageActive
-                    ? stage.activeLabel
-                    : stage.idleLabel}
-                </span>
-              </div>
-            );
-          })}
+        {/* Single Unified AI Analysis Stage Bar */}
+        <div
+          className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+            isDone || (hasStarted && progress >= 100)
+              ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
+              : hasStarted
+              ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
+              : "bg-card border-border/80"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            {isDone || (hasStarted && progress >= 100) ? (
+              <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            ) : hasStarted ? (
+              <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+            ) : (
+              <div className="size-5 rounded-full border-2 border-blue-500/40 shrink-0" />
+            )}
+            <div>
+              <p className="text-xs font-bold text-foreground">
+                {tr(
+                  "Phân tích âm thanh & nhận diện người nói",
+                  "Audio Analysis & Speaker Identification"
+                )}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {tr(
+                  "Phân đoạn người nói, đối chiếu giọng nói và chuyển nội dung thành văn bản kèm dấu thời gian.",
+                  "Split speaker turns, match voiceprints, and transcribe audio with timestamps."
+                )}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`text-xs font-semibold shrink-0 ${
+              isDone || (hasStarted && progress >= 100)
+                ? "text-emerald-700 dark:text-emerald-400"
+                : hasStarted
+                ? "text-blue-600 dark:text-blue-400 animate-pulse"
+                : "text-muted-foreground"
+            }`}
+          >
+            {isDone || (hasStarted && progress >= 100)
+              ? tr("Hoàn tất", "Completed")
+              : hasStarted
+              ? progress < 34
+                ? tr("Đang phân đoạn...", "Segmenting...")
+                : progress < 67
+                ? tr("Đang nhận diện...", "Identifying...")
+                : tr("Đang chuyển văn bản...", "Transcribing...")
+              : tr("Sẵn sàng", "Ready")}
+          </span>
         </div>
 
         {/* Main Action Area */}
