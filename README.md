@@ -8,7 +8,16 @@ React 19 · TypeScript · Vite 8 · TanStack Query v5 · Tailwind CSS v4
 </p>
 
 <p align="center">
-<b>Demo video:</b> [link] · <b>Backend API:</b> [link] · <b>Team:</b> [names]
+<a href="https://icams.tanhuynh.me/"><b>Live UI</b></a> ·
+<a href="https://drive.google.com/file/d/1JrwFFVWtyyMs9dPOrsBFjjQCsjvIPMPf/view?usp=sharing"><b>Video</b></a> ·
+<a href="https://github.com/ICAMS-Project/ICAMS-BE"><b>Backend API (ICAMS-BE)</b></a> ·
+<a href="https://github.com/ICAMS-Project/AI-Engine"><b>AI Engine</b></a>
+</p>
+
+<p align="center">
+  <a href="https://icams.tanhuynh.me/">
+    <img src="docs/images/icams-preview.jpg" alt="ICAMS Meeting Preview" width="100%" />
+  </a>
 </p>
 
 ---
@@ -23,6 +32,7 @@ Mỗi cuộc họp được xử lý qua quy trình 3 bước kết hợp cùng 
 
 - **Tự động hóa từ Audio → Biên bản**: Tách người nói (Speaker Diarization), đối soát mẫu giọng (Voice Biometrics), chuyển giọng nói thành văn bản (STT) và tổng hợp biên bản (`Summary`, `Conclusions`, `Key Decisions`, `Action Items`).
 - **Truy vết ngược lời thoại**: Nhấn vào từng **Key Decision** hoặc **Action Item** trong biên bản để nhảy thẳng tới đoạn audio/transcript gốc và tô sáng các lời thoại liên quan.
+- **Trợ lý AI Cuộc họp (RAG Chatbot)**: Hỏi đáp tự nhiên và tìm kiếm ngữ nghĩa trên toàn bộ lịch sử cuộc họp, trả về câu trả lời kèm trích dẫn đoạn hội thoại và nhảy thẳng tới biên bản/mốc thời gian tương ứng.
 - **Giám sát hạ tầng & AI Workers trực tiếp**: Theo dõi trạng thái kết nối Backend, PostgreSQL, RabbitMQ, RustFS S3 và từng AI Worker (`wk-payannote`, `wk-speechbrain`, `wk-stt`, `wk-llm`, `wk-tran-embedding`) theo thời gian thực.
 
 ## Cách hoạt động (How it works)
@@ -40,10 +50,11 @@ Mỗi cuộc họp được xử lý qua quy trình 3 bước kết hợp cùng 
 | `transcripts`, `audio-segments`, `audio-uploads` | `src/features/transcripts/`, `audio-segments/`, `audio-uploads/` | Tải file ghi âm, phân đoạn audio, sửa lời thoại & gán nhãn người nói |
 | `voice-samples` | `src/features/voice-samples/` | Hồ sơ mẫu giọng nói, kiểm tra chất lượng Web Audio API (>= 10s), trạng thái sử dụng |
 | `pdf` | `src/features/pdf/` | Xem trước, xuất file PDF (`jsPDF`, `html2canvas`) và gửi email biên bản |
-| `workspaces`, `guest-meeting`, `search` | `src/features/workspaces/`, `guest-meeting/`, `search/` | Quản lý Workspace, phân quyền thành viên, khách mời & tìm kiếm toàn cục |
+| `rag-chat-message`, `rag-chat-session` | `src/features/rag-chat-message/`, `rag-chat-session/` | Trợ lý AI Cuộc họp (RAG hỏi đáp, tìm kiếm ngữ nghĩa, trích dẫn & lịch sử phiên chat) |
+| `workspaces`, `guest-meeting`, `recurring-meetings` | `src/features/workspaces/`, `guest-meeting/`, `recurring-meetings/` | Quản lý Workspace, phân quyền thành viên, khách mời, lịch họp định kỳ & tìm kiếm transcript |
 | `ticket-rooms`, `notifications` | `src/features/ticket-rooms/`, `notifications/` | Phòng hỗ trợ trực tuyến, nhắn tin realtime (Socket.IO) & thông báo hệ thống |
 | `admin`, `health` | `src/features/admin/`, `health/` | Admin Console, giám sát DB/RabbitMQ/RustFS/AI Workers & cảnh báo mất kết nối BE |
-| `auditlogs`, `system-setting`, `backups` | `src/features/auditlogs/`, `system-setting/`, `backups/` | Audit Logs realtime (cursor 2s), cấu hình runtime không cần restart & backup `.dump` lên S3 |
+| `auditlogs`, `email-logs`, `system-setting`, `backups` | `src/features/auditlogs/`, `email-logs/`, `system-setting/`, `backups/` | Audit Logs realtime, nhật ký Email, cấu hình runtime không cần restart & backup `.dump` lên S3 |
 | `auth`, `users`, `roles` | `src/features/auth/`, `users/`, `roles/` | Đăng nhập, đăng ký, OTP, quên/đổi mật khẩu, quản lý người dùng & vai trò |
 | `lib/axios.ts`, `shared/` | `src/lib/`, `src/shared/` | Axios client (JWT + hàng đợi refresh token), `API_ENDPOINTS`, `QUERY_KEYS`, i18n (`vi`/`en`), UI primitives |
 
@@ -57,8 +68,8 @@ src/
 ├── shaders/              Hiệu ứng đồ họa cho trang landing
 ├── shared/               UI primitives (Radix/shadcn), layouts (User & Admin), constants, i18n, role utils
 ├── styles/               Global CSS & Tailwind CSS v4 tokens
-└── features/             25 module nghiệp vụ độc lập (admin, auth, health, meeting-information,
-                          meeting-minutes, voice-samples, ticket-rooms, auditlogs, system-setting, ...)
+└── features/             28 module nghiệp vụ độc lập (admin, auth, health, meeting-information,
+                          meeting-minutes, rag-chat-message, voice-samples, ticket-rooms, auditlogs, ...)
 public/                   env-config.js (runtime env injection), favicon, icons
 dockerfile                Multi-stage build (Node 22 builder -> serve runner tạo dist/env-config.js)
 docker-compose.yml        Cấu hình chạy container
@@ -81,7 +92,7 @@ nginx.conf                Cấu hình Nginx phục vụ SPA
 - **Máy phát triển / Build Frontend**: CPU `2+ cores`, RAM tối thiểu `4 GB` (khuyến nghị `8 GB+` khi chạy `npm run build` hoặc `docker compose up --build`), dung lượng trống `>= 2 GB`.
 - **Phần mềm cần cài đặt**: `Node.js >= 20` (hoặc `Node 22`), `npm >= 10`, `Git`; nếu triển khai container cần thêm `Docker` và `Docker Compose`.
 - **Thiết bị người dùng cuối**: Trình duyệt hiện đại (Chrome, Edge, Firefox) hỗ trợ Web Audio API và **Microphone** (để ghi âm trực tiếp hồ sơ giọng nói `>= 10s`).
-- **Backend phụ thuộc**: Cần có **ICAMS Backend API** đang chạy (mặc định cổng `7894`, cùng PostgreSQL, RabbitMQ, RustFS S3 và các AI Workers ở phía server).
+- **Backend &amp; AI phụ thuộc**: Cần có [**ICAMS Backend API**](https://github.com/ICAMS-Project/ICAMS-BE) (mặc định cổng `7894`, cùng PostgreSQL, RabbitMQ, RustFS S3) và [**ICAMS AI Engine**](https://github.com/ICAMS-Project/AI-Engine) (các AI Workers xử lý âm thanh, STT, embedding &amp; LLM) đang chạy.
 
 ## Chạy ở môi trường local (Run it locally)
 
