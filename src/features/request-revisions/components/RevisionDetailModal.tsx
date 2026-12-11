@@ -26,6 +26,7 @@ import { RevisionStatusBadge } from "./RevisionStatusBadge";
 import { EditRevisionModal } from "./EditRevisionModal";
 import { useUpdateRequestRevision } from "../hooks";
 import { useAuthStore } from "@/features/auth/store";
+import { isSystemAdmin } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import type { RequestRevision, RequestRevisionStatus } from "../types";
 
@@ -56,6 +57,8 @@ export function RevisionDetailModal({
   const { tr, isEnglish } = useTranslation();
   const currentUserId = useAuthStore((s) => s.userId || s.user?.id);
   const currentUserEmail = useAuthStore((s) => s.user?.email);
+  const currentUserRole = useAuthStore((s) => s.user?.role || s.role);
+  const isCurrentUserAdmin = isSystemAdmin(currentUserRole);
   const [copied, setCopied] = useState(false);
   const [pendingActionStatus, setPendingActionStatus] = useState<RequestRevisionStatus | null>(null);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
@@ -142,11 +145,17 @@ export function RevisionDetailModal({
   const cleanContent = (revision.content || "")
     .replace(/<!--[\s\S]*?-->/g, "")
     .trim();
+  const isAdminApprovalRequest =
+    Boolean(onAdminDecision) ||
+    isCurrentUserAdmin ||
+    /system admin/i.test(cleanContent) ||
+    /thêm thành viên.*workspace khác/i.test(cleanContent);
   const isHostToManagerRequest =
-    isManagerStep ||
-    normStatus === "yes" ||
-    normStatus === "no" ||
-    /\bhost\b.*(kiểm tra|xác nhận|mana)/i.test(cleanContent);
+    !isAdminApprovalRequest &&
+    (isManagerStep ||
+      normStatus === "yes" ||
+      normStatus === "no" ||
+      /\bhost\b.*(kiểm tra|xác nhận|mana)/i.test(cleanContent));
 
   const createdAtStr = revision.createdAt
     ? new Date(revision.createdAt).toLocaleString(isEnglish ? "en-GB" : "vi-VN")
@@ -166,7 +175,9 @@ export function RevisionDetailModal({
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-foreground">
-                  {isHostToManagerRequest
+                  {isAdminApprovalRequest
+                    ? tr("Chi tiết yêu cầu xét duyệt", "Approval Request Details")
+                    : isHostToManagerRequest
                     ? tr(
                         "Chi tiết yêu cầu xác nhận biên bản",
                         "Minutes Confirmation Request Details"
@@ -217,15 +228,13 @@ export function RevisionDetailModal({
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <User className="size-3 text-blue-500" />
                 <span>
-                  {isHostToManagerRequest
-                    ? tr("Chủ trì gửi yêu cầu", "Submitted by (Host)")
-                    : tr("Thư ký gửi yêu cầu", "Submitted by (Secretary)")}
+                  {tr("Người gửi yêu cầu", "Submitted by")}
                 </span>
               </span>
               <p className="font-semibold text-foreground truncate">
                 {(secretary as { fullName?: string; email?: string } | undefined)?.fullName ||
                   (secretary as { fullName?: string; email?: string } | undefined)?.email ||
-                  (isHostToManagerRequest ? tr("Chủ trì", "Host") : tr("Thư ký", "Secretary"))}
+                  tr("Người gửi", "Sender")}
               </p>
             </div>
 
@@ -233,17 +242,15 @@ export function RevisionDetailModal({
               <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
                 <Shield className="size-3 text-amber-500" />
                 <span>
-                  {isHostToManagerRequest
-                    ? tr("Quản lý Workspace xử lý", "Reviewed by (WS Manager)")
-                    : tr("Chủ trì phê duyệt", "Approved by (Host)")}
+                  {tr("Người xử lý", "Handled by")}
                 </span>
               </span>
               <p className="font-semibold text-foreground truncate">
                 {(manager as { fullName?: string; email?: string } | undefined)?.fullName ||
                   (manager as { fullName?: string; email?: string } | undefined)?.email ||
-                  (isHostToManagerRequest
-                    ? tr("Quản lý Workspace", "WS Manager")
-                    : tr("Chủ trì", "Host"))}
+                  (isAdminApprovalRequest
+                    ? "System Admin"
+                    : tr("Người xử lý", "Handler"))}
               </p>
             </div>
           </div>
@@ -251,7 +258,9 @@ export function RevisionDetailModal({
           {/* Content Description */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              {isHostToManagerRequest
+              {isAdminApprovalRequest
+                ? tr("Nội dung yêu cầu xét duyệt:", "Approval Request Details:")
+                : isHostToManagerRequest
                 ? tr("Nội dung yêu cầu xác nhận:", "Confirmation Request Details:")
                 : tr("Chỉ dẫn nội dung cần chỉnh sửa:", "Revision Instructions:")}
             </span>

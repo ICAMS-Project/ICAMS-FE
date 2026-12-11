@@ -19,7 +19,6 @@ import {
   MicOff,
   AlertTriangle,
   UserX,
-  ExternalLink,
   ChevronDown,
   ChevronUp,
   UserPlus,
@@ -51,6 +50,7 @@ import {
   parseEmbeddingVector,
   DUPLICATE_VOICE_SIMILARITY_THRESHOLD,
 } from "@/features/voice-samples/utils/similarity";
+import { isDeletedVoiceSampleStatus } from "@/features/voice-samples/utils/status";
 import { useAuthStore } from "@/features/auth/store";
 import { useTranslation } from "@/shared/i18n";
 import {
@@ -220,10 +220,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
   const hasOwnVoiceProfile = useMemo(() => {
     const hasDefault =
       Boolean(myDefaultVoiceProfile) &&
-      myDefaultVoiceProfile?.sampleStatus?.toLowerCase() !== "deleted";
+      !isDeletedVoiceSampleStatus(myDefaultVoiceProfile?.sampleStatus);
     const hasActiveProfile =
       Array.isArray(myVoiceProfiles) &&
-      myVoiceProfiles.some((p) => p && p.sampleStatus?.toLowerCase() !== "deleted");
+      myVoiceProfiles.some((p) => p && !isDeletedVoiceSampleStatus(p.sampleStatus));
     return hasDefault || hasActiveProfile;
   }, [myDefaultVoiceProfile, myVoiceProfiles]);
 
@@ -302,7 +302,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
     let allMatchedForParticipant: VoiceSample[] = [];
     if (allVoiceSamples.length > 0) {
       allMatchedForParticipant = allVoiceSamples.filter((s) => {
-        if (s.sampleStatus?.toLowerCase() === "deleted") return false;
+        if (isDeletedVoiceSampleStatus(s.sampleStatus)) return false;
 
         const sUserId = s.userId ? String(s.userId).trim() : "";
         const sObjUserId = s.user?.id ? String(s.user.id).trim() : "";
@@ -365,7 +365,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
     if (
       isMe &&
       myDefaultVoiceProfile &&
-      myDefaultVoiceProfile.sampleStatus?.toLowerCase() !== "deleted" &&
+      !isDeletedVoiceSampleStatus(myDefaultVoiceProfile.sampleStatus) &&
       parseEmbeddingVector(myDefaultVoiceProfile.embedding) !== null
     ) {
       return myDefaultVoiceProfile;
@@ -384,7 +384,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
     if (
       isMe &&
       myDefaultVoiceProfile &&
-      myDefaultVoiceProfile.sampleStatus?.toLowerCase() !== "deleted" &&
+      !isDeletedVoiceSampleStatus(myDefaultVoiceProfile.sampleStatus) &&
       myDefaultVoiceProfile.isDefault !== false
     ) {
       return myDefaultVoiceProfile;
@@ -714,13 +714,13 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
     }
   };
 
-  const isInteractive = canUpload && !isReadOnly;
   const isParticipantRole = Boolean(
     userMeetingRole &&
       !isSecretary(userMeetingRole) &&
       !isManager(userMeetingRole) &&
       !canUpload
   );
+  const isInteractive = canUpload && !isReadOnly && !isParticipantRole;
 
   const filteredParticipants = availableParticipants.filter(
     (p) =>
@@ -878,7 +878,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                       </span>
                     )}
                   </div>
-                  {onOpenManageUsers && (
+                  {onOpenManageUsers && !isParticipantRole && !isReadOnly && (
                     <div className="pt-2">
                       <Button
                         type="button"
@@ -1589,23 +1589,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                     <strong className="text-amber-900 dark:text-amber-100">
                       {missingVoiceParticipants.map((p) => p.name).join(", ")}
                     </strong>
-                    {tr(". Vui lòng tạo mẫu giọng cho họ hoặc bỏ chọn trước khi tải bản ghi.", ". Please create voice samples for them or deselect them before uploading.")}
+                    .
                   </p>
                 </div>
               </div>
-              {isInteractive && (
-                <div className="flex flex-wrap items-center gap-2 pt-1 pl-8">
-                  <a
-                    href="/voice-samples/upload"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
-                  >
-                    <span>{tr("Tới trang tạo mẫu giọng nói", "Go to Voice Sample Upload")}</span>
-                    <ExternalLink className="size-3" />
-                  </a>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -1626,12 +1613,13 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               </label>
               <input
                 type="text"
+                disabled={!isInteractive}
                 value={formData.title}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, title: e.target.value }))
                 }
                 placeholder={tr("Nhập tiêu đề cuộc họp...", "Enter meeting title...")}
-                className="w-full px-3.5 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                className="w-full px-3.5 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-75 disabled:cursor-not-allowed"
               />
             </div>
 

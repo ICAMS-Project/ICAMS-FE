@@ -156,13 +156,16 @@ export function useUpdateMeetingInformation(options?: { onSuccess?: () => void }
   });
 }
 
-export function useDeleteMeetingInformation(options?: { onSuccess?: () => void }) {
+export function useDeleteMeetingInformation(options?: {
+  onSuccess?: () => void;
+  successMessage?: string;
+}) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => meetingInformationService.softDelete(id),
     onSuccess: (_, id) => {
-      toast.success("Đã thay đổi trạng thái cuộc họp thành công!");
+      toast.success(options?.successMessage || "Đã xóa thành công!");
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.MEETING_INFORMATION_DETAIL(id),
@@ -172,7 +175,7 @@ export function useDeleteMeetingInformation(options?: { onSuccess?: () => void }
     onError: (error: unknown) => {
       const message =
         (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        "Thao tác thay đổi trạng thái thất bại, vui lòng thử lại.";
+        "Thao tác thất bại, vui lòng thử lại.";
       toast.error(message);
     },
   });

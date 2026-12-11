@@ -24,6 +24,7 @@ import { useUsers } from "@/features/users/hooks";
 import { useWorkspaces } from "@/features/workspaces/hooks";
 import { useMeetingInformation } from "@/features/meeting-information/hooks";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { isDeletedVoiceSampleStatus } from "@/features/voice-samples/utils/status";
 import { useAudioUploads } from "@/features/audio-uploads/hooks/useAudioUploads";
 import { useSystemHealth } from "@/features/health";
 import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
@@ -145,7 +146,7 @@ export default function AdminDashboardPage() {
   const validVoiceSamples = useMemo(
     () =>
       allVoiceSamples.filter(
-        (s) => s.sampleStatus?.trim().toLowerCase() !== "deleted"
+        (s) => !isDeletedVoiceSampleStatus(s.sampleStatus)
       ),
     [allVoiceSamples]
   );

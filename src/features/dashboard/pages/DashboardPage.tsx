@@ -27,6 +27,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { EditProfileModal } from "@/features/auth/components/EditProfileModal";
 import { useMyWorkspaces } from "@/features/workspaces/hooks";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { isDeletedVoiceSampleStatus } from "@/features/voice-samples/utils/status";
 import { useTicketRooms } from "@/features/ticket-rooms/hooks";
 import { useNotifications } from "@/features/notifications/hooks";
 import { useMeetingInformation } from "@/features/meeting-information/hooks/useMeetingInformation";
@@ -234,7 +235,7 @@ export default function DashboardPage() {
     const currentUserFullName = (currentUser.fullName || "").trim().toLowerCase();
 
     return allVoiceSamples
-      .filter((s) => s.sampleStatus?.trim().toLowerCase() !== "deleted")
+      .filter((s) => !isDeletedVoiceSampleStatus(s.sampleStatus))
       .filter((s) => {
         const sampleUserId = s.userId ? String(s.userId).trim() : "";
         const sampleObjUserId = s.user?.id ? String(s.user.id).trim() : "";

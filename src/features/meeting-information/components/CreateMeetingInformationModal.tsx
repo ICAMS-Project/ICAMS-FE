@@ -12,7 +12,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
-import { CalendarPlus, Loader2, Search, UserPlus, Check } from "lucide-react";
+import { CalendarPlus, Clock, Loader2, Lock, Search, UserPlus, Check } from "lucide-react";
 import { QUERY_KEYS } from "@/shared/constants";
 import {
   createMeetingInformationSchema,
@@ -28,6 +28,7 @@ import {
   MemberWorkspaceBadges,
 } from "@/shared/components/WorkspaceMemberBadges";
 import { useTranslation } from "@/shared/i18n";
+import { isSystemAdmin } from "@/shared/utils/role";
 
 interface CreateMeetingInformationModalProps {
   workspaceId: string;
@@ -42,8 +43,9 @@ export function CreateMeetingInformationModal({
   open,
   onOpenChange,
 }: CreateMeetingInformationModalProps) {
-  const { t, tr } = useTranslation();
+  const { t, tr, isEnglish } = useTranslation();
   const queryClient = useQueryClient();
+  const [currentTime, setCurrentTime] = useState(() => new Date());
   const [memberSearch, setMemberSearch] = useState("");
   const [selectedRolesByUserId, setSelectedRolesByUserId] = useState<
     Record<string, MeetingRole>
@@ -89,6 +91,26 @@ export function CreateMeetingInformationModal({
     }
   }, [open, workspaceId, reset]);
 
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [open]);
+
+  const formattedCreatedAt = currentTime.toLocaleString(
+    isEnglish ? "en-GB" : "vi-VN",
+    {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }
+  );
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       setMemberSearch("");
@@ -118,7 +140,11 @@ export function CreateMeetingInformationModal({
     >();
 
     (usersData || [])
-      .filter((u) => (u.isActive || "").trim().toLowerCase() === "active")
+      .filter(
+        (u) =>
+          (u.isActive || "").trim().toLowerCase() === "active" &&
+          !isSystemAdmin(u.role)
+      )
       .forEach((u) => {
         const inWs = wsUserIds.has(String(u.id));
         map.set(u.id, {
@@ -133,7 +159,7 @@ export function CreateMeetingInformationModal({
     wsUsers.forEach((wu) => {
       if (map.has(wu.userId)) return;
       const status = (wu.user?.isActive || "active").trim().toLowerCase();
-      if (status !== "active") return;
+      if (status !== "active" || isSystemAdmin(wu.user?.role)) return;
       map.set(wu.userId, {
         id: wu.userId,
         fullName: wu.user?.fullName || wu.user?.email || wu.userId,
@@ -364,21 +390,49 @@ export function CreateMeetingInformationModal({
             )}
           </div>
 
-          {/* Thời gian bắt đầu */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              {t("createMeeting.startTime")} <span className="text-destructive">*</span>
-            </label>
-            <input
-              type="datetime-local"
-              {...register("scheduledStart")}
-              className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
-            />
-            {errors.scheduledStart && (
-              <p className="text-[11px] font-medium text-destructive">
-                {errors.scheduledStart.message}
-              </p>
-            )}
+          {/* Thời gian bắt đầu dự kiến (scheduledStart) & Thời gian tạo (createdAt) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <span>
+                  {t("createMeeting.startTime")} <span className="text-destructive">*</span>
+                </span>
+              </label>
+              <input
+                type="datetime-local"
+                {...register("scheduledStart")}
+                className="h-9 w-full rounded-xl border border-input bg-muted/40 px-3 text-xs outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-ring focus:bg-background"
+              />
+              {errors.scheduledStart && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {errors.scheduledStart.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1">
+                  <Clock className="size-3.5 text-muted-foreground" />
+                  {tr("Thời gian tạo", "Created At")}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground border border-border/70">
+                  <Lock className="size-2.5" />
+                  {tr("Thời gian thực", "Live time")}
+                </span>
+              </label>
+              <input
+                type="text"
+                readOnly
+                disabled
+                value={formattedCreatedAt}
+                title={tr(
+                  "Thời gian tạo được lấy tự động theo thời gian thực hiện tại",
+                  "Created time is automatically locked to the current real time"
+                )}
+                className="h-9 w-full rounded-xl border border-input bg-muted/60 px-3 text-xs font-mono text-muted-foreground cursor-not-allowed select-none"
+              />
+            </div>
           </div>
 
           {/* Mô tả cuộc họp */}

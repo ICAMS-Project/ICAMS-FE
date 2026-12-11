@@ -156,36 +156,40 @@ export function resolveNotificationTargetRoute(
       return `${prefix}/workspaces`;
 
     case "meeting_invite":
-      return meetingId
-        ? `${prefix}/meetings/${meetingId}`
-        : `${prefix}/workspaces`;
+      if (isAdmin) return "/admin/workspaces";
+      return meetingId ? `/meetings/${meetingId}` : "/workspaces";
 
     case "upload_completed":
-      return meetingId
-        ? `${prefix}/meetings/${meetingId}?tab=audio`
-        : `${prefix}/workspaces`;
+      if (isAdmin) return "/admin/workspaces";
+      return meetingId ? `/meetings/${meetingId}?tab=audio` : "/workspaces";
 
     case "analyze_completed":
+      if (isAdmin) return "/admin/workspaces";
       return meetingId
-        ? `${prefix}/meetings/${meetingId}?tab=transcripts`
-        : isAdmin
-        ? "/admin/workspaces"
+        ? `/meetings/${meetingId}?tab=transcripts`
         : "/transcripts";
 
     case "summary_completed":
-      return meetingId
-        ? `${prefix}/meetings/${meetingId}?tab=minutes`
-        : `${prefix}/workspaces`;
+      if (isAdmin) return "/admin/workspaces";
+      return meetingId ? `/meetings/${meetingId}?tab=minutes` : "/workspaces";
 
     case "request_revision_created":
     case "request_revision_updated":
+      if (isAdmin) return "/admin/revisions";
       return meetingId
-        ? `${prefix}/meetings/${meetingId}?tab=revisions`
-        : `${prefix}/revisions`;
+        ? `/meetings/${meetingId}?tab=revisions`
+        : "/revisions";
 
     default:
+      if (isAdmin) {
+        const text = `${notification.title || ""} ${notification.message || ""}`.toLowerCase();
+        if (text.includes("phê duyệt") || text.includes("xét duyệt") || text.includes("approval")) {
+          return "/admin/revisions";
+        }
+        return "/admin/workspaces";
+      }
       if (meetingId) {
-        return `${prefix}/meetings/${meetingId}`;
+        return `/meetings/${meetingId}`;
       }
       return null;
   }

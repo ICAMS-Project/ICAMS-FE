@@ -258,7 +258,7 @@ export default function ManageUserList() {
           >
             <option value="ALL">{tr("Tất cả vai trò", "All Roles")}</option>
             <option value="ADMIN">{tr("Quản trị viên", "Admin")}</option>
-            <option value="USER">{tr("Khách hàng", "Customer")}</option>
+            <option value="USER">{tr("Nhân viên", "Employee")}</option>
           </select>
 
           <select

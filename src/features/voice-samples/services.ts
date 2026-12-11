@@ -9,6 +9,7 @@ import type {
   CreateProfileDto,
   UpdateProfileDto,
 } from "./types";
+import { isDeletedVoiceSampleStatus } from "./utils/status";
 
 const extractVoiceSampleListAndMeta = (
   response: unknown,
@@ -217,7 +218,7 @@ export const voiceSampleService = {
         const obj = response as unknown as Record<string, unknown>;
         if (obj.defaultVoiceProfile && typeof obj.defaultVoiceProfile === "object") {
           const def = obj.defaultVoiceProfile as unknown as VoiceSample;
-          return def.isDefault === true && def.sampleStatus?.toLowerCase() !== "deleted"
+          return def.isDefault === true && !isDeletedVoiceSampleStatus(def.sampleStatus)
             ? def
             : null;
         }
@@ -228,7 +229,7 @@ export const voiceSampleService = {
             : Array.isArray(obj.profiles)
             ? (obj.profiles as VoiceSample[])
             : [];
-          const active = list.filter((p) => p && p.sampleStatus?.toLowerCase() !== "deleted");
+          const active = list.filter((p) => p && !isDeletedVoiceSampleStatus(p.sampleStatus));
           return active.find((p) => p.isDefault === true) || null;
         }
         // Chỉ trả về trực tiếp nếu thực sự là đối tượng VoiceSample (có sampleStatus, storageObjectId hoặc embedding)

@@ -40,7 +40,7 @@ import {
   MemberWorkspaceBadges,
 } from "@/shared/components/WorkspaceMemberBadges";
 import { useTranslation } from "@/shared/i18n";
-import { getMeetingRoleDisplayName } from "@/shared/utils/role";
+import { getMeetingRoleDisplayName, isSystemAdmin } from "@/shared/utils/role";
 import type { WorkspaceUser } from "@/features/workspaces/types";
 import type { MeetingInformationUser, MeetingRole } from "../types";
 
@@ -173,7 +173,11 @@ export function AddMeetingInformationUserModal({
     };
 
     (usersData || [])
-      .filter((u) => (u.isActive || "").trim().toLowerCase() === "active")
+      .filter(
+        (u) =>
+          (u.isActive || "").trim().toLowerCase() === "active" &&
+          !isSystemAdmin(u.role)
+      )
       .forEach((u) => {
         const wsMember = workspaceMemberById.get(u.id);
         const assignedMember = currentMeetingUsers.find((m) => m.userId === u.id);
@@ -196,7 +200,7 @@ export function AddMeetingInformationUserModal({
     effectiveWorkspaceUsers.forEach((wu) => {
       if (userMap.has(wu.userId)) return;
       const status = (wu.user?.isActive || "active").trim().toLowerCase();
-      if (status !== "active") return;
+      if (status !== "active" || isSystemAdmin(wu.user?.role)) return;
       const assignedMember = currentMeetingUsers.find((m) => m.userId === wu.userId);
       const assignedMeetingRole = assignedMember?.meetingRole || null;
 

@@ -12,6 +12,7 @@ import {
 import type { VoiceSample } from "../types";
 import { useTranslation } from "@/shared/i18n";
 import { useSetDefaultVoiceSample } from "../hooks/useVoiceSamples";
+import { isDeletedVoiceSampleStatus } from "../utils/status";
 
 interface VoiceSampleTableProps {
   samples: VoiceSample[];
@@ -60,7 +61,7 @@ export function VoiceSampleTable({
             const fileName =
               sample.storageObject?.originalFileName || `${tr("Mẫu giọng", "Voice Sample")} #${sample.id}`;
 
-            const isDeleted = sample.sampleStatus?.toLowerCase() === "deleted";
+            const isDeleted = isDeletedVoiceSampleStatus(sample.sampleStatus);
             const isCompleted = sample.sampleStatus?.toLowerCase() === "completed";
             const isDefault = Boolean(sample.isDefault);
 

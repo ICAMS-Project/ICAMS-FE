@@ -69,7 +69,9 @@ export function MeetingInformationTrashPage() {
     { enabled: isAnyWorkspaceManager }
   );
 
-  const restoreMeetingMutation = useDeleteMeetingInformation();
+  const restoreMeetingMutation = useDeleteMeetingInformation({
+    successMessage: tr("Khôi phục cuộc họp thành công!", "Meeting restored successfully!"),
+  });
 
   const deletedManagedMeetings = useMemo<MeetingInformation[]>(() => {
     if (!isAnyWorkspaceManager) return [];
@@ -151,8 +153,8 @@ export function MeetingInformationTrashPage() {
           </div>
           <p className="text-sm text-muted-foreground mt-1">
             {tr(
-              "Danh sách các cuộc họp đã tạm ngưng/xóa trong các Workspace bạn làm Quản lý.",
-              "List of deleted/suspended meetings in Workspaces you manage."
+              "Danh sách các cuộc họp đã xóa trong các Workspace bạn làm Quản lý.",
+              "List of deleted meetings in Workspaces you manage."
             )}
           </p>
         </div>
@@ -196,8 +198,8 @@ export function MeetingInformationTrashPage() {
         <Info className="size-4 mt-0.5 shrink-0" />
         <p>
           {tr(
-            "Các cuộc họp có trạng thái tạm ngưng/đã xóa sẽ được ẩn khỏi thành viên (Người tham gia, Chủ trì, Thư ký) và chỉ hiển thị tại đây để Quản lý Workspace khôi phục khi cần.",
-            "Suspended/deleted meetings are hidden from participants, hosts, and secretaries, and appear here for Workspace Managers to restore."
+            "Các cuộc họp có trạng thái đã xóa sẽ được ẩn khỏi thành viên (Người tham gia, Chủ trì, Thư ký) và chỉ hiển thị tại đây để Quản lý Workspace khôi phục khi cần.",
+            "Deleted meetings are hidden from participants, hosts, and secretaries, and appear here for Workspace Managers to restore."
           )}
         </p>
       </div>
@@ -242,8 +244,8 @@ export function MeetingInformationTrashPage() {
                   "No deleted meetings match your search query."
                 )
               : tr(
-                  "Chưa có cuộc họp nào ở trạng thái tạm ngưng/đã xóa trong các Workspace bạn quản lý.",
-                  "No suspended/deleted meetings in Workspaces you manage."
+                  "Chưa có cuộc họp nào ở trạng thái đã xóa trong các Workspace bạn quản lý.",
+                  "No deleted meetings in Workspaces you manage."
                 )}
           </p>
         </div>
@@ -308,7 +310,7 @@ export function MeetingInformationTrashPage() {
 
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                          {tr("Đã xóa (Tạm ngưng)", "Deleted (Inactive)")}
+                          {tr("Đã xóa", "Deleted")}
                         </span>
                       </td>
 

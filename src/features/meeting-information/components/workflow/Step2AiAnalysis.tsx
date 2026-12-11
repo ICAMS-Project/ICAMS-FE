@@ -383,227 +383,105 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
           </div>
         )}
 
-        {/* 4 Pipeline Stages matching Swagger API in Image 1 */}
+        {/* 3 AI Analysis Pipeline Stages */}
         <div className="space-y-3">
-          {/* Stage 1: Đọc DB lấy audio segments và profiles */}
-          <div
-            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
-              !hasStarted
-                ? "bg-card border-border/80"
-                : progress >= 25
-                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
-                : "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              {!hasStarted ? (
-                <div className="size-5 rounded-full border-2 border-blue-500/40 shrink-0" />
-              ) : progress >= 25 ? (
-                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              ) : (
-                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-              )}
-              <div>
-                <p className="text-xs font-bold text-foreground">
-                  {tr(
-                    "1. Đọc dữ liệu phân đoạn âm thanh và hồ sơ giọng nói",
-                    "1. Read audio segments and voice profiles from DB"
-                  )}
-                </p>
-                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  {tr(
-                    "Truy xuất audio_segments & voice_profiles từ DB",
-                    "Fetch DB audio segments & speaker profiles"
-                  )}
-                </p>
-              </div>
-            </div>
-            <span
-              className={`text-xs font-semibold shrink-0 ${
-                !hasStarted
-                  ? "text-muted-foreground"
-                  : progress >= 25
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : "text-blue-600 dark:text-blue-400 animate-pulse"
-              }`}
-            >
-              {!hasStarted ? tr("Sẵn sàng", "Ready") : progress >= 25 ? tr("Hoàn tất", "Completed") : tr("Đang đọc DB...", "Reading DB...")}
-            </span>
-          </div>
+          {[
+            {
+              key: "diarization",
+              title: tr("1. Phân đoạn người nói", "1. Speaker Segmentation"),
+              description: tr(
+                "Phân chia bản ghi âm thành từng lượt lời của người tham gia.",
+                "Split the audio recording into individual participant turns."
+              ),
+              activeLabel: tr("Đang phân đoạn...", "Segmenting..."),
+              idleLabel: tr("Sẵn sàng", "Ready"),
+              prevThreshold: 0,
+              threshold: 34,
+              isFirst: true,
+            },
+            {
+              key: "identification",
+              title: tr("2. Nhận diện người nói", "2. Speaker Identification"),
+              description: tr(
+                "Đối chiếu giọng nói để xác định người tham gia cuộc họp.",
+                "Match voiceprints to identify meeting participants."
+              ),
+              activeLabel: tr("Đang nhận diện...", "Identifying..."),
+              idleLabel: tr("Chờ xử lý", "Queued"),
+              prevThreshold: 34,
+              threshold: 67,
+              isFirst: false,
+            },
+            {
+              key: "transcription",
+              title: tr("3. Chuyển giọng nói thành văn bản", "3. Speech-to-Text Transcription"),
+              description: tr(
+                "Chuyển nội dung cuộc trò chuyện thành văn bản kèm dấu thời gian.",
+                "Convert conversation audio into timestamped text."
+              ),
+              activeLabel: tr("Đang chuyển văn bản...", "Transcribing..."),
+              idleLabel: tr("Chờ xử lý", "Queued"),
+              prevThreshold: 67,
+              threshold: 100,
+              isFirst: false,
+            },
+          ].map((stage) => {
+            const isStageDone = hasStarted && progress >= stage.threshold;
+            const isStageActive =
+              hasStarted &&
+              !isStageDone &&
+              (stage.isFirst || progress >= stage.prevThreshold);
 
-          {/* Stage 2: Gửi task lên RabbitMQ Identification */}
-          <div
-            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
-              !hasStarted
-                ? "bg-muted/30 border-border/70 opacity-60"
-                : progress >= 50
-                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
-                : progress >= 25
-                ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
-                : "bg-muted/30 border-border/70 opacity-60"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              {!hasStarted ? (
-                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-              ) : progress >= 50 ? (
-                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              ) : progress >= 25 ? (
-                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-              ) : (
-                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-              )}
-              <div>
-                <p className="text-xs font-bold text-foreground">
-                  {tr(
-                    "2. Gửi tác vụ lên RabbitMQ Identification",
-                    "2. Dispatch task to RabbitMQ Identification"
+            return (
+              <div
+                key={stage.key}
+                className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+                  isStageDone
+                    ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
+                    : isStageActive
+                    ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
+                    : stage.isFirst && !hasStarted
+                    ? "bg-card border-border/80"
+                    : "bg-muted/30 border-border/70 opacity-60"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  {isStageDone ? (
+                    <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : isStageActive ? (
+                    <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+                  ) : stage.isFirst && !hasStarted ? (
+                    <div className="size-5 rounded-full border-2 border-blue-500/40 shrink-0" />
+                  ) : (
+                    <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
                   )}
-                </p>
-                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  {tr(
-                    "Đưa tác vụ vào hàng đợi RabbitMQ broker",
-                    "Queue task to RabbitMQ broker"
-                  )}
-                </p>
+                  <div>
+                    <p className="text-xs font-bold text-foreground">
+                      {stage.title}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {stage.description}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-xs font-semibold shrink-0 ${
+                    isStageDone
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : isStageActive
+                      ? "text-blue-600 dark:text-blue-400 animate-pulse"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {isStageDone
+                    ? tr("Hoàn tất", "Completed")
+                    : isStageActive
+                    ? stage.activeLabel
+                    : stage.idleLabel}
+                </span>
               </div>
-            </div>
-            <span
-              className={`text-xs font-semibold shrink-0 ${
-                !hasStarted
-                  ? "text-muted-foreground"
-                  : progress >= 50
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : progress >= 25
-                  ? "text-blue-600 dark:text-blue-400 animate-pulse"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {!hasStarted
-                ? tr("Chờ xử lý", "Queued")
-                : progress >= 50
-                ? tr("Hoàn tất", "Completed")
-                : progress >= 25
-                ? tr("Đang gửi task...", "Dispatching...")
-                : tr("Chờ xử lý", "Queued")}
-            </span>
-          </div>
-
-          {/* Stage 3: Đợi và nhận kết quả từ AI lại Identification-result */}
-          <div
-            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
-              !hasStarted
-                ? "bg-muted/30 border-border/70 opacity-60"
-                : progress >= 75
-                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
-                : progress >= 50
-                ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
-                : "bg-muted/30 border-border/70 opacity-60"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              {!hasStarted ? (
-                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-              ) : progress >= 75 ? (
-                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              ) : progress >= 50 ? (
-                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-              ) : (
-                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-              )}
-              <div>
-                <p className="text-xs font-bold text-foreground">
-                  {tr(
-                    "3. Đợi & nhận kết quả từ AI (Identification-result)",
-                    "3. Await & receive AI results (Identification-result)"
-                  )}
-                </p>
-                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  {tr(
-                    "Phân tách người nói & đối chiếu sinh trắc học giọng nói",
-                    "Biometric speaker diarization & voice matching"
-                  )}
-                </p>
-              </div>
-            </div>
-            <span
-              className={`text-xs font-semibold shrink-0 ${
-                !hasStarted
-                  ? "text-muted-foreground"
-                  : progress >= 75
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : progress >= 50
-                  ? "text-blue-600 dark:text-blue-400 animate-pulse"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {!hasStarted
-                ? tr("Chờ xử lý", "Queued")
-                : progress >= 75
-                ? tr("Hoàn tất", "Completed")
-                : progress >= 50
-                ? tr("Đang nhận dạng giọng...", "Matching voices...")
-                : tr("Chờ xử lý", "Queued")}
-            </span>
-          </div>
-
-          {/* Stage 4: Tự động lưu person vào bảng audio_segments -> Bắn event complete */}
-          <div
-            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
-              !hasStarted
-                ? "bg-muted/30 border-border/70 opacity-60"
-                : progress >= 100
-                ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
-                : progress >= 75
-                ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/70"
-                : "bg-muted/30 border-border/70 opacity-60"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              {!hasStarted ? (
-                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-              ) : progress >= 100 ? (
-                <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              ) : progress >= 75 ? (
-                <Loader2 className="size-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-              ) : (
-                <div className="size-5 rounded-full border-2 border-muted-foreground/30 shrink-0" />
-              )}
-              <div>
-                <p className="text-xs font-bold text-foreground">
-                  {tr(
-                    "4. Tự động lưu định danh vào bảng audio_segments & hoàn tất",
-                    "4. Save speaker identities to audio_segments & complete"
-                  )}
-                </p>
-                <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                  {tr(
-                    "Lưu danh tính người nói & phát sự kiện hoàn tất",
-                    "Save speaker identities & emit complete event"
-                  )}
-                </p>
-              </div>
-            </div>
-            <span
-              className={`text-xs font-semibold shrink-0 ${
-                !hasStarted
-                  ? "text-muted-foreground"
-                  : progress >= 100
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : progress >= 75
-                  ? "text-blue-600 dark:text-blue-400 animate-pulse"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {!hasStarted
-                ? tr("Chờ xử lý", "Queued")
-                : progress >= 100
-                ? tr("Hoàn tất", "Completed")
-                : progress >= 75
-                ? tr("Đang lưu kết quả...", "Saving results...")
-                : tr("Chờ xử lý", "Queued")}
-            </span>
-          </div>
+            );
+          })}
         </div>
 
         {/* Main Action Area */}

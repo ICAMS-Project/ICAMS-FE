@@ -234,9 +234,12 @@ export const audioUploadService = {
             }
 
             if (eventType === "complete" || p === 100 || parsed.isComplete) {
+              const alreadyCompleted = Boolean(completedResult);
               completedResult = parsed;
-              onProgress?.(100, msg || "Tải lên thành công!", stage || "completed", parsed);
-              onComplete?.(parsed);
+              if (!alreadyCompleted) {
+                onProgress?.(100, msg || "Tải lên thành công!", stage || "completed", parsed);
+                onComplete?.(parsed);
+              }
             } else if (eventType === "error") {
               throw new Error(msg || "Có lỗi xảy ra khi xử lý file âm thanh");
             }

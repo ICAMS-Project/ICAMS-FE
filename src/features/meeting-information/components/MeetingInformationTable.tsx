@@ -12,6 +12,9 @@ import {
   Play,
   MicOff,
   Lock,
+  CheckCircle2,
+  FileText,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
@@ -186,17 +189,20 @@ export function MeetingInformationTable({
     canManageMeetings ?? (wsRole === "mana" || wsRole === "manager");
 
   const { data: myMinutes = [] } = useMyMeetingMinutes();
-  const approvedMeetingIds = useMemo(() => {
-    const set = new Set<string>();
+  const minuteStatusByMeetingId = useMemo(() => {
+    const map = new Map<string, string>();
     for (const min of myMinutes) {
-      if (
-        String(min.status || "").toLowerCase() === "approved" &&
-        min.meetingId
-      ) {
-        set.add(String(min.meetingId));
+      if (!min.meetingId) continue;
+      const key = String(min.meetingId);
+      const status = String(min.status || "").trim().toLowerCase();
+      if (map.get(key) === "approved") continue;
+      if (status) {
+        map.set(key, status);
+      } else if (!map.has(key)) {
+        map.set(key, "active");
       }
     }
-    return set;
+    return map;
   }, [myMinutes]);
 
   const [selectedMeetingForEdit, setSelectedMeetingForEdit] =
@@ -218,6 +224,7 @@ export function MeetingInformationTable({
                 <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colMeeting")}</th>
                 <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colStartTime")}</th>
                 <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colStatus")}</th>
+                <th className="py-3.5 px-4 font-semibold">{tr("Biên bản", "Minutes")}</th>
                 <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colRecording")}</th>
                 <th className="py-3.5 px-4 font-semibold">{t("meetingTable.colMembers")}</th>
                 <th className="py-3.5 px-4 font-semibold text-right">{t("meetingTable.colActions")}</th>
@@ -240,13 +247,21 @@ export function MeetingInformationTable({
                   : "";
 
                 const isActive = m.status === "active";
+                const minuteStatusFromList = minuteStatusByMeetingId.get(String(m.id));
+                const latestMinuteStatus = String(m.latestMeetingMinute?.status || "").trim().toLowerCase();
+                const hasMinutesInArray = (m.meetingMinutes || []).length > 0;
+                const anyApprovedInArray = (m.meetingMinutes || []).some(
+                  (min) => String(min.status || "").trim().toLowerCase() === "approved"
+                );
                 const isMeetingApproved =
-                  approvedMeetingIds.has(String(m.id)) ||
-                  String(m.latestMeetingMinute?.status || "").toLowerCase() === "approved" ||
-                  (m.meetingMinutes || []).some(
-                    (min) => String(min.status || "").toLowerCase() === "approved"
-                  );
-                const canOpenMeeting = isActive || isWorkspaceManager || isAdminPath;
+                  minuteStatusFromList === "approved" ||
+                  latestMinuteStatus === "approved" ||
+                  anyApprovedInArray;
+                const hasMeetingMinutes =
+                  Boolean(minuteStatusFromList) ||
+                  Boolean(m.latestMeetingMinute) ||
+                  hasMinutesInArray;
+                const canOpenMeeting = !isAdminPath && (isActive || isWorkspaceManager);
                 const targetWsId = workspaceId || m.workspaceId;
                 const detailUrl = targetWsId
                   ? isAdminPath
@@ -264,10 +279,15 @@ export function MeetingInformationTable({
                     onClick={canOpenMeeting ? () => navigate(detailUrl) : undefined}
                     title={
                       !canOpenMeeting
-                        ? tr(
-                            "Cuộc họp đang tạm ngưng — chỉ Quản lý Workspace mới có thể xem",
-                            "Meeting is paused — only Workspace Manager can view"
-                          )
+                        ? isAdminPath
+                          ? tr(
+                              "Quản trị viên không có quyền xem chi tiết nội dung cuộc họp",
+                              "System Admin cannot view meeting details"
+                            )
+                          : tr(
+                              "Cuộc họp đang tạm ngưng — chỉ Quản lý Workspace mới có thể xem",
+                              "Meeting is paused — only Workspace Manager can view"
+                            )
                         : undefined
                     }
                     className={
@@ -315,6 +335,18 @@ export function MeetingInformationTable({
                           {meetingTime}
                         </span>
                       )}
+                      {m.createdAt && (
+                        <span className="text-[10px] text-muted-foreground/80 mt-0.5 block pl-5">
+                          {tr("Tạo:", "Created:")}{" "}
+                          {new Date(m.createdAt).toLocaleString(dateLocale, {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      )}
                     </td>
 
                     {/* Trạng thái (active/inactive) */}
@@ -335,6 +367,26 @@ export function MeetingInformationTable({
                       </span>
                     </td>
 
+                    {/* Trạng thái biên bản cuộc họp */}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      {isMeetingApproved ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          <CheckCircle2 className="size-3 shrink-0" />
+                          <span>{tr("Đã phê duyệt", "Approved")}</span>
+                        </span>
+                      ) : hasMeetingMinutes ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                          <Clock className="size-3 shrink-0" />
+                          <span>{tr("Chờ phê duyệt", "Pending Approval")}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-muted/60 text-muted-foreground border border-border/60">
+                          <FileText className="size-3 shrink-0" />
+                          <span>{tr("Chưa có biên bản", "No Minutes")}</span>
+                        </span>
+                      )}
+                    </td>
+
                     {/* Bản ghi âm (Audio recording) */}
                     <td
                       className="py-4 px-4 whitespace-nowrap"
@@ -350,10 +402,15 @@ export function MeetingInformationTable({
                           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 transition-all group/btn cursor-pointer shadow-2xs hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                           title={
                             !canOpenMeeting
-                              ? tr(
-                                  "Cuộc họp đang tạm ngưng — chỉ Quản lý Workspace mới có thể xem",
-                                  "Meeting is paused — only Workspace Manager can view"
-                                )
+                              ? isAdminPath
+                                ? tr(
+                                    "Quản trị viên không có quyền xem chi tiết nội dung cuộc họp",
+                                    "System Admin cannot view meeting details"
+                                  )
+                                : tr(
+                                    "Cuộc họp đang tạm ngưng — chỉ Quản lý Workspace mới có thể xem",
+                                    "Meeting is paused — only Workspace Manager can view"
+                                  )
                               : t("meetingTable.listenAgainTitle")
                           }
                         >
@@ -458,16 +515,20 @@ export function MeetingInformationTable({
                               onClick={() => setSelectedMeetingForDelete(m)}
                               className={`size-8 rounded-lg ${
                                 isActive
-                                  ? "text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10"
-                                  : "text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10"
+                                  ? "text-red-500 hover:text-red-600 hover:bg-red-500/15"
+                                  : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/15"
                               }`}
                               title={
                                 isActive
-                                  ? t("meetingTable.pauseMeeting")
+                                  ? tr("Xóa cuộc họp", "Delete meeting")
                                   : t("meetingTable.reactivateMeeting")
                               }
                             >
-                              <Power className="size-3.5" />
+                              {isActive ? (
+                                <Trash2 className="size-3.5" />
+                              ) : (
+                                <Power className="size-3.5" />
+                              )}
                             </Button>
                           </>
                         )}

@@ -88,7 +88,7 @@ export const vi: Translations = {
     changePassword: "Đổi mật khẩu",
     myMeetings: "Thông tin cuộc họp của tôi",
     systemAdmin: "Quản trị viên",
-    member: "Khách hàng",
+    member: "Nhân viên",
     email: "Email",
     password: "Mật khẩu",
     fullName: "Họ và tên",

@@ -809,6 +809,17 @@ export function VoiceSampleUploadForm({
                   })}
                 </div>
 
+                {/* Suggested Reading Text Box (always visible while recording) */}
+                <div className="w-full max-w-xl p-4 rounded-2xl bg-background/95 border border-red-200/80 dark:border-red-900/50 text-left shadow-2xs">
+                  <p className="text-xs font-bold text-red-600 dark:text-red-400 flex items-center gap-1.5 mb-1.5">
+                    <Mic className="size-3.5" />
+                    {t("voiceProfiles.readingGuide")}
+                  </p>
+                  <p className="text-sm text-foreground font-medium leading-relaxed">
+                    {t("voiceProfiles.readingSampleText")}
+                  </p>
+                </div>
+
                 {/* Stop & Cancel Controls */}
                 <div className="flex items-center gap-3 pt-2">
                   <Button

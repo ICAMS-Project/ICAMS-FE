@@ -14,6 +14,7 @@ import { useGetMeQuery } from "@/features/auth/hooks";
 import { isCustomer, hasAdminAccess } from "@/shared/utils/role";
 
 import { VoiceSampleDetailModal } from "../components/VoiceSampleDetailModal";
+import { isDeletedVoiceSampleStatus } from "../utils/status";
 
 export default function ManageVoiceSampleList() {
   const { t, tr } = useTranslation();
@@ -100,7 +101,7 @@ export default function ManageVoiceSampleList() {
 
     // Với Customer chỉ hiển thị các mẫu giọng chưa bị xóa; với Admin giữ nguyên đủ bản ghi theo trang từ server
     let result = isCustomerUser
-      ? samples.filter((s) => s.sampleStatus?.toLowerCase() !== "deleted")
+      ? samples.filter((s) => !isDeletedVoiceSampleStatus(s.sampleStatus))
       : [...samples];
 
     // Đối với giao diện Customer (hoặc tài khoản không phải Admin):
@@ -196,11 +197,11 @@ export default function ManageVoiceSampleList() {
     // Usage filter (In use / Not in use)
     if (usageFilter === "IN_USE") {
       result = result.filter(
-        (s) => Boolean(s.isDefault) && s.sampleStatus?.toLowerCase() !== "deleted"
+        (s) => Boolean(s.isDefault) && !isDeletedVoiceSampleStatus(s.sampleStatus)
       );
     } else if (usageFilter === "NOT_IN_USE") {
       result = result.filter(
-        (s) => !s.isDefault || s.sampleStatus?.toLowerCase() === "deleted"
+        (s) => !s.isDefault || isDeletedVoiceSampleStatus(s.sampleStatus)
       );
     }
 

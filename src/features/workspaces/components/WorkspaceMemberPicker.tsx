@@ -16,7 +16,7 @@ import {
   buildUserWorkspacesMap,
   MemberWorkspaceBadges,
 } from "@/shared/components/WorkspaceMemberBadges";
-import { getRoleDisplayName, isManager } from "@/shared/utils/role";
+import { getRoleDisplayName, isManager, isSystemAdmin } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
 import type { WorkspaceUser } from "../types";
 
@@ -84,7 +84,9 @@ export function WorkspaceMemberPicker({
 
   const activeUsers = useMemo(() => {
     if (!Array.isArray(usersData)) return [];
-    return usersData.filter((u) => u.isActive === "active");
+    return usersData.filter(
+      (u) => u.isActive === "active" && !isSystemAdmin(u.role)
+    );
   }, [usersData]);
 
   const filteredActiveUsers = useMemo(() => {

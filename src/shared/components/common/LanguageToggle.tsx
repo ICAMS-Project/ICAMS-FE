@@ -34,12 +34,9 @@ export function LanguageToggle({ className, size = "default", showLabel = true }
           <Globe className="size-4 text-primary shrink-0 transition-transform duration-300 group-hover:rotate-12" />
           {showLabel && (
             <span className="text-xs font-bold tracking-wider uppercase text-foreground">
-              {language.toUpperCase()}
+              {language === "vi" ? "VN" : "EN"}
             </span>
           )}
-          <span className="text-[13px] leading-none" role="img" aria-label={isVietnamese ? "Vietnam flag" : "English flag"}>
-            {isVietnamese ? "🇻🇳" : "🇬🇧"}
-          </span>
         </Button>
       </DropdownMenuTrigger>
 
@@ -58,7 +55,9 @@ export function LanguageToggle({ className, size = "default", showLabel = true }
           )}
         >
           <div className="flex items-center gap-2.5">
-            <span className="text-base">🇻🇳</span>
+            <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-muted/80 text-[11px] font-bold tracking-wider">
+              VN
+            </span>
             <span>Tiếng Việt</span>
           </div>
           {isVietnamese && <Check className="size-3.5 text-primary" />}
@@ -74,7 +73,9 @@ export function LanguageToggle({ className, size = "default", showLabel = true }
           )}
         >
           <div className="flex items-center gap-2.5">
-            <span className="text-base">🇬🇧</span>
+            <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-muted/80 text-[11px] font-bold tracking-wider">
+              EN
+            </span>
             <span>English</span>
           </div>
           {!isVietnamese && <Check className="size-3.5 text-primary" />}

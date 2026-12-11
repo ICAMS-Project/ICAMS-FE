@@ -1,4 +1,5 @@
 import type { VoiceSample } from "../types";
+import { isDeletedVoiceSampleStatus } from "./status";
 
 /**
  * Ngưỡng Cosine Similarity để xác định 2 mẫu giọng nói (Voice Profile)
@@ -134,7 +135,7 @@ export function findCrossAccountDuplicateVoices(
 
   // Chỉ xét các mẫu giọng chưa bị xóa và có vector embedding hợp lệ
   const validItems = samples
-    .filter((s) => s && s.sampleStatus?.toLowerCase() !== "deleted")
+    .filter((s) => s && !isDeletedVoiceSampleStatus(s.sampleStatus))
     .map((sample) => ({
       sample,
       vector: parseEmbeddingVector(sample.embedding),

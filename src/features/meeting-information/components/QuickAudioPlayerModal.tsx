@@ -138,14 +138,16 @@ export const QuickAudioPlayerModal: React.FC<QuickAudioPlayerModalProps> = ({
             {tr("Đóng", "Close")}
           </Button>
 
-          <Button
-            type="button"
-            onClick={handleGoToDetail}
-            className="h-9 px-4 text-xs font-bold rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white gap-1.5 shadow-sm cursor-pointer"
-          >
-            <span>{tr("Vào xem chi tiết & AI", "View Details & AI")}</span>
-            <ArrowRight className="size-3.5" />
-          </Button>
+          {!isAdminPath && (
+            <Button
+              type="button"
+              onClick={handleGoToDetail}
+              className="h-9 px-4 text-xs font-bold rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white gap-1.5 shadow-sm cursor-pointer"
+            >
+              <span>{tr("Vào xem chi tiết & AI", "View Details & AI")}</span>
+              <ArrowRight className="size-3.5" />
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -166,7 +166,11 @@ function RecurringMeetingFormContent({
     >();
 
     (usersData || [])
-      .filter((u) => (u.isActive || "").trim().toLowerCase() === "active")
+      .filter(
+        (u) =>
+          (u.isActive || "").trim().toLowerCase() === "active" &&
+          !isSystemAdmin(u.role)
+      )
       .forEach((u) => {
         const inWs = wsUserIds.has(String(u.id));
         map.set(u.id, {
@@ -182,7 +186,7 @@ function RecurringMeetingFormContent({
       const uid = String(wu.userId || wu.user?.id || "");
       if (!uid || map.has(uid)) return;
       const status = (wu.user?.isActive || "active").trim().toLowerCase();
-      if (status !== "active") return;
+      if (status !== "active" || isSystemAdmin(wu.user?.role)) return;
       map.set(uid, {
         id: uid,
         fullName: wu.user?.fullName || wu.user?.email || uid,

@@ -22,6 +22,7 @@ import { useTranslation } from "@/shared/i18n";
 import { useAuthStore } from "@/features/auth/store";
 import { useGetMeQuery } from "@/features/auth/hooks";
 import { hasAdminAccess } from "@/shared/utils/role";
+import { isDeletedVoiceSampleStatus } from "../utils/status";
 
 interface VoiceSampleDetailModalProps {
   id: string | number | null;
@@ -126,7 +127,7 @@ export function VoiceSampleDetailModal({
                     className={`shadow-none gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
                       sample.sampleStatus?.toLowerCase() === "completed"
                         ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                        : sample.sampleStatus?.toLowerCase() === "deleted"
+                        : isDeletedVoiceSampleStatus(sample.sampleStatus)
                           ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                           : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
                     }`}
@@ -136,7 +137,7 @@ export function VoiceSampleDetailModal({
                       ? t("common.completed")
                       : sample.sampleStatus?.toLowerCase() === "pending"
                         ? t("common.pending")
-                        : sample.sampleStatus?.toLowerCase() === "deleted"
+                        : isDeletedVoiceSampleStatus(sample.sampleStatus)
                           ? "Deleted"
                           : sample.sampleStatus}
                   </Badge>
@@ -211,7 +212,7 @@ export function VoiceSampleDetailModal({
               </div>
 
               {/* Bottom Actions */}
-              {sample.sampleStatus?.toLowerCase() !== "deleted" ? (
+              {!isDeletedVoiceSampleStatus(sample.sampleStatus) ? (
                 <div className="space-y-2.5 pt-2">
                   {sample.isDefault ? (
                     <div className="w-full py-2.5 px-3 rounded-full bg-primary/10 border border-primary/20 text-center text-xs font-bold text-primary flex items-center justify-center gap-1.5">

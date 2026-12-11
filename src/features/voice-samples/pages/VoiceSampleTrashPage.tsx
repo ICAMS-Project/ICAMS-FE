@@ -22,6 +22,7 @@ import { useMyWorkspaces } from "@/features/workspaces/hooks";
 import type { Workspace } from "@/features/workspaces/types";
 import { useMyVoiceProfiles, useUpdateVoiceSample } from "../hooks/useVoiceSamples";
 import type { VoiceSample } from "../types";
+import { isDeletedVoiceSampleStatus } from "../utils/status";
 
 const RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -78,7 +79,7 @@ export function VoiceSampleTrashPage() {
   const deletedRecentSamples = useMemo(() => {
     return samples
       .filter((sample) => {
-        if (sample.sampleStatus?.toLowerCase() !== "deleted") return false;
+        if (!isDeletedVoiceSampleStatus(sample.sampleStatus)) return false;
         if (!sample.createdAt) return false;
         const createdMs = new Date(sample.createdAt).getTime();
         if (Number.isNaN(createdMs)) return false;

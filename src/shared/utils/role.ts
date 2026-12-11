@@ -38,7 +38,12 @@ export const isCustomer = (role: RoleInput): boolean => {
   if (!raw) return false;
 
   const normalized = raw.toLowerCase().replace(/[\s_-]+/g, "");
-  return normalized === "customer" || normalized === "khachhang";
+  return (
+    normalized === "customer" ||
+    normalized === "khachhang" ||
+    normalized === "employee" ||
+    normalized === "nhanvien"
+  );
 };
 
 /**
@@ -57,15 +62,15 @@ export const hasAdminAccess = (
 
 /**
  * Tên hiển thị người dùng thân thiện cho role hệ thống:
- * - Tiếng Anh: "Admin" hoặc "Customer"
- * - Tiếng Việt: "Quản trị viên" hoặc "Khách hàng"
+ * - Tiếng Anh: "Admin" hoặc "Employee"
+ * - Tiếng Việt: "Quản trị viên" hoặc "Nhân viên"
  */
 export const getRoleDisplayName = (role: RoleInput, isEnglish?: boolean): string => {
   const en = isEnglish ?? useLanguageStore.getState().language === "en";
   if (isSystemAdmin(role)) return en ? "Admin" : "Quản trị viên";
   const name = extractRoleName(role);
   if (!name || isCustomer(role) || name.toLowerCase() === "user") {
-    return en ? "Customer" : "Khách hàng";
+    return en ? "Employee" : "Nhân viên";
   }
   const normalized = name.toLowerCase().replace(/[\s_-]+/g, "");
   if (normalized === "host" || normalized.includes("chutri") || normalized.includes("chủtrì")) {

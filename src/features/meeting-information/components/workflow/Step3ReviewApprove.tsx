@@ -46,6 +46,7 @@ import type { AudioSegment } from "@/features/audio-segments/types";
 import { useMeetingGuests } from "@/features/guest-meeting";
 import type { ParticipantItem } from "./Step1Upload";
 import { useVoiceSamples } from "@/features/voice-samples/hooks/useVoiceSamples";
+import { isDeletedVoiceSampleStatus } from "@/features/voice-samples/utils/status";
 import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
 import {
   useMeetingMinutes,
@@ -1603,34 +1604,35 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     return map;
   }, [meetingSegments]);
 
-  // Dynamic participant cards linking meeting participants with recognized voice profiles
+  // Dynamic participant cards linking meeting participants (and guests) with recognized voice profiles
   const participantCards = React.useMemo(() => {
     const matchedPersonKeys = new Set<string>();
+
+    const findMatchedStat = (nameLower: string, emailLower: string): SpeakerStat | undefined => {
+      for (const [key, stat] of speakerStats.entries()) {
+        if (key === "unknown") continue;
+        if (
+          key === nameLower ||
+          nameLower.includes(key) ||
+          key.includes(nameLower) ||
+          (emailLower && emailLower.includes(key))
+        ) {
+          matchedPersonKeys.add(key);
+          return stat;
+        }
+      }
+      return undefined;
+    };
 
     // 1. Process members in participants prop
     const list = participants.map((p) => {
       const pNameLower = p.name.trim().toLowerCase();
       const pEmailLower = (p.email || "").trim().toLowerCase();
-
-      // Find speakerStat that matches participant name or email
-      let matchedStat: SpeakerStat | undefined;
-      for (const [key, stat] of speakerStats.entries()) {
-        if (key === "unknown") continue;
-        if (
-          key === pNameLower ||
-          pNameLower.includes(key) ||
-          key.includes(pNameLower) ||
-          (pEmailLower && pEmailLower.includes(key))
-        ) {
-          matchedStat = stat;
-          matchedPersonKeys.add(key);
-          break;
-        }
-      }
+      const matchedStat = findMatchedStat(pNameLower, pEmailLower);
 
       // Check if participant has registered voice profile sample
       const hasVoiceSample = voiceSamples?.some((s) => {
-        if (s.sampleStatus?.toLowerCase() === "deleted") return false;
+        if (isDeletedVoiceSampleStatus(s.sampleStatus)) return false;
         const sUserId = s.userId ? String(s.userId).trim() : "";
         const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
         const pId = String(p.id).trim();
@@ -1664,8 +1666,66 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
           ? formatSeconds(matchedStat.totalDurationSeconds)
           : undefined,
         isFromRoster: true,
+        isGuest: false,
         isUnknown: false,
       };
+    });
+
+    // 1b. Include meeting guests regardless of whether they spoke in the audio
+    (meetingGuests || []).forEach((g) => {
+      if (g.deletedAt) return;
+      const gName = (g.name || "").trim();
+      if (!gName) return;
+      const gNameLower = gName.toLowerCase();
+      const gEmailLower = (g.email || "").trim().toLowerCase();
+
+      const alreadyInList = list.some(
+        (item) =>
+          item.name.trim().toLowerCase() === gNameLower ||
+          (gEmailLower && (item.email || "").trim().toLowerCase() === gEmailLower)
+      );
+      if (alreadyInList) return;
+
+      const matchedStat = findMatchedStat(gNameLower, gEmailLower);
+      const hasVoiceSample = Boolean(
+        g.embedding ||
+          g.storageObjectId ||
+          g.storageId ||
+          g.audioUrl ||
+          g.url ||
+          g.downloadUrl ||
+          g.linkAudio ||
+          g.audioLink ||
+          g.fileUrl ||
+          g.storageObject?.id ||
+          g.storageObject?.url ||
+          g.storageObject?.audioUrl
+      );
+      const voiceMatched = Boolean(matchedStat && matchedStat.segmentCount > 0);
+      const similarityStr =
+        matchedStat && matchedStat.segmentCount > 0
+          ? `${(matchedStat.avgConfidence > 0 ? matchedStat.avgConfidence : 95.0).toFixed(1)}%`
+          : hasVoiceSample
+          ? tr("Chưa phát biểu trong cuộc họp", "No speech in meeting")
+          : tr("Chưa có mẫu giọng nói", "No voice sample");
+
+      list.push({
+        id: `guest-${g.id}`,
+        name: gName,
+        role: tr("Khách mời", "Guest"),
+        email: g.email || undefined,
+        avatarUrl: undefined,
+        voiceMatched,
+        hasVoiceSample,
+        similarity: similarityStr,
+        segmentCount: matchedStat?.segmentCount || 0,
+        speakingDuration: matchedStat
+          ? formatSeconds(matchedStat.totalDurationSeconds)
+          : undefined,
+        isFromRoster: true,
+        isGuest: true,
+        isUnknown: false,
+      });
     });
 
     // 2. Add recognized speakers from audio-segments that were not in participants roster
@@ -1683,6 +1743,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         segmentCount: stat.segmentCount,
         speakingDuration: formatSeconds(stat.totalDurationSeconds),
         isFromRoster: false,
+        isGuest: false,
         isUnknown: false,
       });
     });
@@ -1705,6 +1766,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
         segmentCount: unknownStat.segmentCount,
         speakingDuration: formatSeconds(unknownStat.totalDurationSeconds),
         isFromRoster: false,
+        isGuest: false,
         isUnknown: true,
       });
     }
@@ -1724,13 +1786,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
           segmentCount: 0,
           speakingDuration: undefined,
           isFromRoster: false,
+          isGuest: false,
           isUnknown: false,
         },
       ];
     }
 
     return list;
-  }, [participants, speakerStats, voiceSamples, tr]);
+  }, [participants, meetingGuests, speakerStats, voiceSamples, tr]);
 
   const filteredUtterances = activeUtterances.filter(
     (u) =>
@@ -2704,7 +2767,12 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     meetingInformationId={meetingId}
                     meetingTitle={meetingTitle}
                     managers={meetingManagers}
-                    canCreate={!minutes.isApproved && !isReadOnly && (isUserSecretary || isUserManager)}
+                    canCreate={
+                      !minutes.isApproved &&
+                      !isReadOnly &&
+                      !(isWorkspaceManager && isUserManager) &&
+                      (isUserSecretary || isUserManager)
+                    }
                     isHost={isUserManager}
                     isWorkspaceManager={isWorkspaceManager}
                     onApproved={async () => {
@@ -3228,9 +3296,9 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                     </p>
                     <p
                       className="text-[11px] text-muted-foreground truncate"
-                      title={getMeetingRoleDisplayName(card.role)}
+                      title={card.isGuest ? tr("Khách mời", "Guest") : getMeetingRoleDisplayName(card.role)}
                     >
-                      {getMeetingRoleDisplayName(card.role)}
+                      {card.isGuest ? tr("Khách mời", "Guest") : getMeetingRoleDisplayName(card.role)}
                     </p>
                   </div>
                 </div>

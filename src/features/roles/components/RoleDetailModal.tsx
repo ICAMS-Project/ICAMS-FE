@@ -131,7 +131,7 @@ export function RoleDetailModal({
                 {tr("Phân loại vai trò:", "Role Category:")}
               </span>
               <span className="font-semibold text-foreground">
-                {isSystemAdminRole ? tr("Quản trị viên", "Admin") : tr("Khách hàng", "Customer")}
+                {isSystemAdminRole ? tr("Quản trị viên", "Admin") : tr("Nhân viên", "Employee")}
               </span>
             </div>
 

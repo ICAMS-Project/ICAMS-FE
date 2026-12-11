@@ -23,6 +23,7 @@ import { audioUploadService } from "@/features/audio-uploads/services";
 import { useAudioUploadsByMeeting } from "@/features/audio-uploads/hooks/useAudioUploads";
 import { useAudioSegmentsByUpload } from "@/features/audio-segments/hooks/useAudioSegments";
 import { useTranscripts } from "@/features/transcripts/hooks/useTranscripts";
+import { isDeletedVoiceSampleStatus } from "@/features/voice-samples/utils/status";
 import { useAuthStore } from "@/features/auth/store";
 import {
   isSecretary,
@@ -607,7 +608,7 @@ function MeetingDetailContent() {
         const pEmail = (p.email || "").trim().toLowerCase();
 
         return !voiceSamples.some((s) => {
-          if (s.sampleStatus?.toLowerCase() === "deleted") return false;
+          if (isDeletedVoiceSampleStatus(s.sampleStatus)) return false;
           const sUserId = s.userId ? String(s.userId).trim() : "";
           const sObjUserId = s.user?.id ? String(s.user.id).trim() : "";
           const sSpeakerId = s.speakerId ? String(s.speakerId).trim() : "";
@@ -681,7 +682,10 @@ function MeetingDetailContent() {
           const successMsg =
             String(compData?.message || comp?.message || "Đã upload audio và gửi task lên RabbitMQ. AI đang xử lý ngầm và sẵn sàng để phân tích.");
           setUploadMessage(successMsg);
-          toast.success("Tải lên bản ghi thành công! Nhấn 'Chuyển sang bước Phân tích AI' để tiếp tục.");
+          toast.success(
+            "Tải lên bản ghi thành công! Nhấn 'Chuyển sang bước Phân tích AI' để tiếp tục.",
+            { id: `audio-upload-complete-${currentMeetingId}` }
+          );
 
           // Invalidate cache to refetch updated meeting detail with presigned audioUrl
           queryClient.invalidateQueries({
@@ -977,9 +981,11 @@ function MeetingDetailContent() {
           isReadOnly={isMeetingApproved || isAdminViewOnly}
           userMeetingRole={currentUserMeetingRole}
           secretaryName={secretaryName}
-          onOpenManageUsers={() => {
-            if (!isMeetingApproved && !isAdminViewOnly) setIsManageUsersOpen(true);
-          }}
+          onOpenManageUsers={
+            !isMeetingApproved && !isAdminViewOnly && !isParticipantReadOnly
+              ? () => setIsManageUsersOpen(true)
+              : undefined
+          }
           isUploading={isUploadingAudio}
           uploadProgress={uploadProgress}
           uploadMessage={uploadMessage}

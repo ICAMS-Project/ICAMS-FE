@@ -145,7 +145,7 @@ export function MeetingRevisionsCard({
           </div>
         </div>
 
-        {canCreate && (
+        {canCreate && !(isWorkspaceManager && isHost) && (
           <Button
             type="button"
             size="sm"

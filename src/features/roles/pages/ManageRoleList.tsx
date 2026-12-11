@@ -101,7 +101,7 @@ export default function ManageRoleList() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {tr("Quản lý các vai trò phân quyền (Quản trị viên, Khách hàng...) trong toàn hệ thống.", "Manage authorization roles (Admin, Customer...) across the system.")}
+                {tr("Quản lý các vai trò phân quyền (Quản trị viên, Nhân viên...) trong toàn hệ thống.", "Manage authorization roles (Admin, Employee...) across the system.")}
               </p>
             </div>
           </div>
