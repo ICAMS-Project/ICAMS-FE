@@ -391,7 +391,11 @@ export default function ManageWorkspaceList() {
                         ? (target) => setSelectedWorkspaceForEdit(target)
                         : undefined
                     }
-                    onToggleStatus={(target) => setSelectedWorkspaceForDelete(target)}
+                    onToggleStatus={
+                      canEditWorkspace
+                        ? (target) => setSelectedWorkspaceForDelete(target)
+                        : undefined
+                    }
                   />
                 ))}
               </div>

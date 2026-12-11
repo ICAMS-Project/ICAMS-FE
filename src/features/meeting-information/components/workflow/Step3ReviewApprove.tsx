@@ -71,7 +71,6 @@ import {
   getMeetingRoleDisplayName,
 } from "@/shared/utils/role";
 import { useTranslation } from "@/shared/i18n";
-import { exportMeetingMinutesToPdf } from "../../utils/exportPdf";
 import {
   useMeetingPdfUrl,
   useDownloadMeetingPdf,
@@ -300,7 +299,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   meetingMinuteId,
   meetingTitle = "Biên bản cuộc họp",
   audioFileName = "reviewNhomLan1.wav",
-  workspaceName,
   audioUrl,
   durationSeconds = 2545,
   audioUploadId,
@@ -1172,35 +1170,6 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   };
 
   // PDF Export State & Handler
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
-
-  const handleExportPdf = async () => {
-    try {
-      setIsExportingPdf(true);
-      toast.info("Đang xử lý và tạo tệp PDF biên bản cuộc họp...");
-      const secretaryPerson = (participants || []).find((p) =>
-        p && typeof p.role === "string" && (p.role.toLowerCase().includes("thư ký") || p.role.toLowerCase().includes("secretary"))
-      );
-
-      await exportMeetingMinutesToPdf({
-        meetingTitle,
-        workspaceName,
-        minutes,
-        participants,
-        approvedBy: minutes.approvedBy,
-        approvedAt: minutes.approvedAt,
-        secretaryName: secretaryPerson?.name,
-      });
-      toast.success("Đã xuất và tải tệp PDF biên bản cuộc họp thành công!");
-    } catch (err: unknown) {
-      const error = err as { message?: string };
-      console.error("Lỗi xuất PDF:", err);
-      toast.error(`Có lỗi xảy ra khi tạo tệp PDF: ${error?.message || "Vui lòng thử lại!"}`);
-    } finally {
-      setIsExportingPdf(false);
-    }
-  };
-
   const [isEditingMinutes, setIsEditingMinutes] = useState(false);
   const [draftMinutes, setDraftMinutes] = useState<typeof minutes | null>(null);
 
@@ -2708,8 +2677,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
               <div className="space-y-2 pt-1">
                 <Button
                   type="button"
-                  disabled={!minutes.isApproved || isExportingPdf}
-                  onClick={handleExportPdf}
+                  disabled={!minutes.isApproved || !meetingId || downloadPdfMutation.isPending}
+                  onClick={() => meetingId && downloadPdfMutation.mutate(meetingId)}
                   title={
                     !minutes.isApproved
                       ? tr("Cần phê duyệt chính thức trước khi xuất PDF", "Official approval required before exporting PDF")
@@ -2717,14 +2686,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   }
                   className="w-full h-10 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 text-white font-semibold text-xs rounded-xl shadow-xs gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isExportingPdf ? (
+                  {downloadPdfMutation.isPending ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
                     <FileDown className="size-3.5" />
                   )}
                   <span>
-                    {isExportingPdf
-                      ? tr("Đang tạo tệp PDF...", "Generating PDF...")
+                    {downloadPdfMutation.isPending
+                      ? tr("Đang tải tệp PDF...", "Downloading PDF...")
                       : tr("Xuất Tệp PDF Biên Bản", "Export Minutes as PDF")}
                   </span>
                 </Button>
