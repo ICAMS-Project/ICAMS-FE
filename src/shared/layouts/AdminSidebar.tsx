@@ -1,3 +1,4 @@
+import { IcamsLogo } from "@/shared/components/IcamsLogo";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -106,9 +107,9 @@ export function AdminSidebar({ onCloseMobile }: AdminSidebarProps) {
             onClick={onCloseMobile}
             className="flex items-center gap-3 group transition-transform hover:scale-[1.01]"
           >
-            <div className="relative flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-extrabold shadow-sm">
-              <ShieldCheck className="size-5" />
-              <span className="absolute -bottom-1 -right-1 size-3 rounded-full bg-emerald-500 border-2 border-card" />
+            <div className="relative shrink-0">
+              <IcamsLogo className="size-10" />
+              <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-emerald-500 border-2 border-card" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
