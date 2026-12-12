@@ -23,9 +23,38 @@ export const useUpdateAudioSegment = () => {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string | number; payload: Partial<AudioSegment> }) =>
       audioSegmentsService.updateAudioSegment(id, payload),
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
+      const targetId = String(variables.id);
+      const mergeSegment = (list: AudioSegment[] | undefined) => {
+        if (!Array.isArray(list)) return list;
+        return list.map((seg) =>
+          String(seg.id) === targetId
+            ? {
+                ...seg,
+                ...data,
+                person: data?.person ?? variables.payload.person ?? seg.person,
+                startTime: data?.startTime ?? seg.startTime,
+                endTime: data?.endTime ?? seg.endTime,
+                confidenceScore: data?.confidenceScore ?? seg.confidenceScore,
+                url: data?.url ?? seg.url,
+                segmentStorageObject: data?.segmentStorageObject ?? seg.segmentStorageObject,
+              }
+            : seg
+        );
+      };
+
+      queryClient.setQueryData(QUERY_KEYS.AUDIO_SEGMENTS, mergeSegment);
+      queryClient.setQueriesData<AudioSegment[]>(
+        { queryKey: ["audio-segments", "by-upload"] },
+        mergeSegment
+      );
+
+      queryClient.invalidateQueries({ queryKey: ["audio-segments"] });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENTS });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENT_DETAIL(data.id) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRANSCRIPTS });
+      if (data?.id) {
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AUDIO_SEGMENT_DETAIL(data.id) });
+      }
     },
   });
 };

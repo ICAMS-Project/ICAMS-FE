@@ -1414,8 +1414,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const activeUtterances = React.useMemo(() => {
     if (meetingTranscripts.length > 0) {
       return meetingTranscripts.map((t, idx) => {
-        const segId = String(t.audioSegmentId || "").trim().toLowerCase();
-        const seg = segId ? segmentMap.get(segId) : undefined;
+        const tRec = t as unknown as Record<string, unknown>;
+        const embeddedSeg = (t.audioSegment || tRec.segment) as AudioSegment | undefined;
+        const segId = String(
+          t.audioSegmentId || tRec.audio_segment_id || embeddedSeg?.id || ""
+        )
+          .trim()
+          .toLowerCase();
+        const seg = (segId ? segmentMap.get(segId) : undefined) || embeddedSeg;
 
         let speakerName: string;
         let isUnknown = false;
@@ -1524,7 +1530,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
     }
 
     return [];
-  }, [meetingTranscripts, segmentMap, effectiveAudioUploadId, localTranscriptOverrides]);
+  }, [meetingTranscripts, segmentMap, effectiveAudioUploadId, localTranscriptOverrides, localSpeakerOverrides, tr]);
 
   // Aggregate speaker statistics from audio-segments
   interface SpeakerStat {
