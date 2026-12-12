@@ -683,7 +683,7 @@ function MeetingDetailContent() {
             String(compData?.message || comp?.message || "Đã upload audio và gửi task lên RabbitMQ. AI đang xử lý ngầm và sẵn sàng để phân tích.");
           setUploadMessage(successMsg);
           toast.success(
-            "Tải lên bản ghi thành công! Nhấn 'Chuyển sang bước Phân tích AI' để tiếp tục.",
+            "Tải lên biên bản thành công, xin hãy chờ một lúc để hệ thống nhận diện và phân tách file âm thanh.",
             { id: `audio-upload-complete-${currentMeetingId}` }
           );
 

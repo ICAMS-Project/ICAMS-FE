@@ -65,17 +65,6 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
   );
   const hasStarted = Boolean(job?.hasStarted || isInitialComplete);
   const progress = isDone ? 100 : job?.progress ?? 0;
-  const statusMessage =
-    job?.statusMessage ||
-    (isDone
-      ? tr(
-          "Phân tích AI hoàn tất 100%!",
-          "AI analysis 100% complete!"
-        )
-      : tr(
-          "Chưa xử lý AI — sẵn sàng phân tích & nhận diện người nói",
-          "Not processed — ready for speaker identification"
-        ));
 
   const runAiAnalysis = useCallback(
     async (options?: { reanalyze?: boolean }) => {
@@ -334,10 +323,7 @@ export const Step2AiAnalysis: React.FC<Step2AiAnalysisProps> = ({
 
         {/* Progress Bar Container */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold">
-            <span className="text-muted-foreground">
-              {statusMessage || tr("Tiến trình xử lý", "Processing progress")}
-            </span>
+          <div className="flex items-center justify-end text-xs font-semibold">
             <span className="text-blue-600 dark:text-blue-400">{progress}%</span>
           </div>
           <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">

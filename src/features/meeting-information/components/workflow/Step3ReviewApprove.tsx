@@ -2917,14 +2917,14 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
             </div>
 
             {highlightedTranscriptIds.length > 0 && (
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-500/15 border border-amber-400/70 text-xs">
-                <div className="min-w-0 flex-1">
-                  <span className="font-semibold text-amber-900 dark:text-amber-200">
-                    {tr("Các đoạn transcript liên quan:", "Related transcript segments:")}{" "}
-                  </span>
-                  <span className="text-amber-800 dark:text-amber-300 truncate">
+              <div className="flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-500/15 border border-amber-400/70 text-xs overflow-hidden">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="font-semibold text-amber-900 dark:text-amber-200">
+                    {tr("Các đoạn transcript liên quan:", "Related transcript segments:")}
+                  </p>
+                  <p className="text-amber-800 dark:text-amber-300 break-words leading-relaxed line-clamp-2">
                     {highlightSourceLabel}
-                  </span>
+                  </p>
                 </div>
                 <button
                   type="button"
