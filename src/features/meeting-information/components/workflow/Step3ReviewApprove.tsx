@@ -2396,7 +2396,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                   <thead className="bg-slate-50 dark:bg-muted/40 border-b border-border/80 text-muted-foreground font-mono uppercase text-[11px]">
                     <tr>
                       <th className="py-2.5 px-3 font-semibold w-12 text-center">
-                        {tr("XONG", "DONE")}
+                        {tr("STT", "NO.")}
                       </th>
                       <th className="py-2.5 px-3 font-semibold">{tr("NHIỆM VỤ", "TASK")}</th>
                       <th className="py-2.5 px-3 font-semibold">
@@ -2426,21 +2426,8 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                       ) : (
                         draftMinutes.actionItems.map((item, idx) => (
                           <tr key={item.id} className="bg-blue-50/20 dark:bg-blue-950/10">
-                            <td className="py-2.5 px-3 text-center">
-                              <input
-                                type="checkbox"
-                                checked={item.completed}
-                                onChange={(e) => {
-                                  const checked = e.target.checked;
-                                  setDraftMinutes((prev) => {
-                                    if (!prev) return prev;
-                                    const next = [...prev.actionItems];
-                                    next[idx] = { ...next[idx], completed: checked };
-                                    return { ...prev, actionItems: next };
-                                  });
-                                }}
-                                className="size-4 rounded text-blue-600 accent-blue-600 cursor-pointer"
-                              />
+                            <td className="py-2.5 px-3 text-center font-mono font-semibold text-muted-foreground">
+                              {idx + 1}
                             </td>
                             <td className="py-2.5 px-3">
                               <input
@@ -2553,7 +2540,7 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      minutes.actionItems.map((item) => {
+                      minutes.actionItems.map((item, idx) => {
                         const linkedCount = item.transcriptIds?.length || 0;
                         return (
                           <tr
@@ -2571,23 +2558,12 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
                             )}
                             className="hover:bg-amber-500/10 transition-colors cursor-pointer group"
                           >
-                            <td className="py-3 px-3 text-center">
-                              <input
-                                type="checkbox"
-                                checked={item.completed}
-                                disabled
-                                className="size-4 rounded text-blue-600 accent-blue-600 opacity-80"
-                              />
+                            <td className="py-3 px-3 text-center font-mono font-semibold text-muted-foreground">
+                              {idx + 1}
                             </td>
                             <td className="py-3 px-3">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`text-xs text-foreground group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors ${
-                                    item.completed
-                                      ? "line-through text-muted-foreground"
-                                      : ""
-                                  }`}
-                                >
+                                <span className="text-xs text-foreground group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
                                   {item.task}
                                 </span>
                                 {linkedCount > 0 && (
