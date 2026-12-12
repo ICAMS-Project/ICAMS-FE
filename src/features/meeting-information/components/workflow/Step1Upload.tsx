@@ -1613,13 +1613,11 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               </label>
               <input
                 type="text"
-                disabled={!isInteractive}
+                disabled
+                readOnly
                 value={formData.title}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, title: e.target.value }))
-                }
                 placeholder={tr("Nhập tiêu đề cuộc họp...", "Enter meeting title...")}
-                className="w-full px-3.5 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-75 disabled:cursor-not-allowed"
+                className="w-full px-3.5 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden transition-all opacity-75 cursor-not-allowed"
               />
             </div>
 
@@ -1632,7 +1630,7 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <select
                   value={formData.workspaceName}
                   disabled
-                  className="w-full px-3.5 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground appearance-none cursor-default pr-8"
+                  className="w-full px-3.5 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground appearance-none opacity-75 cursor-not-allowed pr-8"
                 >
                   <option value={formData.workspaceName}>
                     {formData.workspaceName || "Workspace"}
@@ -1656,16 +1654,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <div className="relative flex items-center">
                   <input
                     type="date"
-                    disabled={!isInteractive}
+                    disabled
+                    readOnly
                     value={formData.date}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, date: e.target.value }))
-                    }
-                    className={`w-full pl-3.5 pr-10 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full ${
-                      isInteractive
-                        ? "[&::-webkit-calendar-picker-indicator]:cursor-pointer cursor-pointer"
-                        : "opacity-75 cursor-not-allowed"
-                    }`}
+                    className="w-full pl-3.5 pr-10 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full opacity-75 cursor-not-allowed"
                   />
                   <Calendar className="size-4 text-muted-foreground absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
@@ -1679,19 +1671,10 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
                 <div className="relative flex items-center">
                   <input
                     type="time"
-                    disabled={!isInteractive}
+                    disabled
+                    readOnly
                     value={formData.startTime}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        startTime: e.target.value,
-                      }))
-                    }
-                    className={`w-full pl-3 pr-8 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full ${
-                      isInteractive
-                        ? "[&::-webkit-calendar-picker-indicator]:cursor-pointer cursor-pointer"
-                        : "opacity-75 cursor-not-allowed"
-                    }`}
+                    className="w-full pl-3 pr-8 py-2.5 bg-muted/20 border border-border/80 rounded-xl text-xs font-medium text-foreground focus:outline-hidden transition-all [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full opacity-75 cursor-not-allowed"
                   />
                   <Clock className="size-3.5 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
@@ -1705,16 +1688,11 @@ export const Step1Upload: React.FC<Step1UploadProps> = ({
               </label>
               <textarea
                 rows={3}
-                disabled={!isInteractive}
+                disabled
+                readOnly
                 value={formData.description}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    description: e.target.value,
-                  }))
-                }
-                placeholder={tr("Nhập mục tiêu cuộc họp...", "Enter meeting objectives...")}
-                className="w-full p-3 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none disabled:opacity-75 disabled:cursor-not-allowed"
+                placeholder={tr("Chưa có mô tả mục tiêu", "No meeting objectives")}
+                className="w-full p-3 bg-muted/20 border border-border/80 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden transition-all resize-none opacity-75 cursor-not-allowed"
               />
             </div>
           </div>

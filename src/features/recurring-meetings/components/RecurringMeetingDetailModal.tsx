@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Calendar,
   CalendarClock,
@@ -19,6 +20,8 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { useTranslation } from "@/shared/i18n";
 import { getMeetingRoleDisplayName } from "@/shared/utils/role";
+import { useUsers } from "@/features/users/hooks";
+import { useWorkspaceDetail } from "@/features/workspaces/hooks";
 import { useRecurringMeetingDetail } from "../hooks";
 import type { RecurringMeeting } from "../types";
 import { formatRecurringRule } from "./RecurringMeetingTable";
@@ -46,6 +49,32 @@ export function RecurringMeetingDetailModal({
   });
 
   const detail = liveDetail || schedule;
+  const { data: usersData } = useUsers({ page: 1, limit: 1000 });
+  const { data: wsDetail } = useWorkspaceDetail(detail?.workspaceId || "");
+
+  const userNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const addEntry = (id?: string, fullName?: string | null, email?: string | null) => {
+      if (!id) return;
+      const label = (fullName || "").trim() || (email || "").trim();
+      if (label && !map.has(String(id))) {
+        map.set(String(id), label);
+      }
+    };
+
+    if (detail?.creator) {
+      addEntry(detail.creator.id, detail.creator.fullName, detail.creator.email);
+    }
+    (wsDetail?.workspaceUsers || []).forEach((wu) => {
+      addEntry(wu.userId || wu.user?.id, wu.user?.fullName, wu.user?.email);
+    });
+    const rawUsers = Array.isArray(usersData)
+      ? usersData
+      : (usersData as { data?: Array<{ id: string; fullName?: string; email?: string }> } | undefined)?.data || [];
+    rawUsers.forEach((u) => addEntry(u.id, u.fullName, u.email));
+    return map;
+  }, [detail, wsDetail, usersData]);
+
   if (!detail) return null;
 
   const formatDateTime = (dateStr?: string | null) => {
@@ -165,17 +194,32 @@ export function RecurringMeetingDetailModal({
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
-                  {(detail.defaultMembers || []).map((m, idx) => (
-                    <span
-                      key={`${m.userId}-${idx}`}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-foreground"
-                    >
-                      <span className="font-mono text-[11px]">{m.userId.slice(0, 8)}…</span>
-                      <span className="text-primary font-semibold">
-                        {getMeetingRoleDisplayName(m.meetingRole)}
+                  {(detail.defaultMembers || []).map((m, idx) => {
+                    const mAny = m as {
+                      user?: { fullName?: string; email?: string };
+                      fullName?: string;
+                      email?: string;
+                    };
+                    const memberName =
+                      mAny.user?.fullName ||
+                      mAny.fullName ||
+                      mAny.user?.email ||
+                      mAny.email ||
+                      userNameMap.get(String(m.userId)) ||
+                      `${m.userId.slice(0, 8)}…`;
+
+                    return (
+                      <span
+                        key={`${m.userId}-${idx}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-foreground"
+                      >
+                        <span className="font-medium">{memberName}</span>
+                        <span className="text-primary font-semibold">
+                          {getMeetingRoleDisplayName(m.meetingRole)}
+                        </span>
                       </span>
-                    </span>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

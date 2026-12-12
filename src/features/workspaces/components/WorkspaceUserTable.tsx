@@ -10,11 +10,13 @@ import { isSystemAdmin, getRoleDisplayName } from "@/shared/utils/role";
 interface WorkspaceUserTableProps {
   workspaceUsers?: WorkspaceUser[];
   workspaceId?: string;
+  isAdminView?: boolean;
 }
 
 export function WorkspaceUserTable({
   workspaceUsers = [],
   workspaceId,
+  isAdminView = false,
 }: WorkspaceUserTableProps) {
   const { tr, isEnglish } = useTranslation();
   const [selectedUserForRemove, setSelectedUserForRemove] = useState<{
@@ -45,8 +47,14 @@ export function WorkspaceUserTable({
         <thead>
           <tr className="border-b border-border/70 bg-muted/30 text-muted-foreground font-semibold">
             <th className="p-3.5">{tr("Người dùng", "User")}</th>
-            <th className="p-3.5">{tr("Vai trò Workspace", "Workspace Role")}</th>
-            <th className="p-3.5">{tr("Quyền hệ thống", "System Role")}</th>
+            {!isAdminView && (
+              <th className="p-3.5">{tr("Vai trò Workspace", "Workspace Role")}</th>
+            )}
+            <th className="p-3.5">
+              {isAdminView
+                ? tr("Vai trò hệ thống", "System Role")
+                : tr("Quyền hệ thống", "System Role")}
+            </th>
             <th className="p-3.5">{tr("Ngày tham gia", "Joined Date")}</th>
             {workspaceId && <th className="p-3.5 text-right">{tr("Thao tác", "Actions")}</th>}
           </tr>
@@ -78,23 +86,25 @@ export function WorkspaceUserTable({
                     </div>
                   </div>
                 </td>
-                <td className="p-3.5">
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                      item.workspaceRole === "Mana" ||
-                      item.workspaceRole === "admin" ||
-                      item.workspaceRole === "owner"
-                        ? "bg-primary/10 text-primary border border-primary/20"
-                        : "bg-muted text-muted-foreground border border-border"
-                    }`}
-                  >
-                    {item.workspaceRole === "Mana" || item.workspaceRole === "admin" || item.workspaceRole === "owner"
-                      ? tr("Quản lý", "Manager")
-                      : item.workspaceRole === "member"
-                      ? tr("Thành viên", "Member")
-                      : item.workspaceRole}
-                  </span>
-                </td>
+                {!isAdminView && (
+                  <td className="p-3.5">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        item.workspaceRole === "Mana" ||
+                        item.workspaceRole === "admin" ||
+                        item.workspaceRole === "owner"
+                          ? "bg-primary/10 text-primary border border-primary/20"
+                          : "bg-muted text-muted-foreground border border-border"
+                      }`}
+                    >
+                      {item.workspaceRole === "Mana" || item.workspaceRole === "admin" || item.workspaceRole === "owner"
+                        ? tr("Quản lý", "Manager")
+                        : item.workspaceRole === "member"
+                        ? tr("Thành viên", "Member")
+                        : item.workspaceRole}
+                    </span>
+                  </td>
+                )}
                 <td className="p-3.5">
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold ${

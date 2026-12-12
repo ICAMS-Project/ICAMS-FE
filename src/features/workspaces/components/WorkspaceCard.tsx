@@ -5,9 +5,7 @@ import {
   Folder,
   FolderOpen,
   Users,
-  ChevronRight,
   UserPlus,
-  Clock,
   MoreVertical,
   Edit3,
   Power,
@@ -375,18 +373,6 @@ export function WorkspaceCard({
               </div>
             </div>
           )}
-        </div>
-
-        {/* Footer Call to action: Click to enter */}
-        <div className="pt-2.5 border-t border-border/60 flex items-center justify-between">
-          <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-mono">
-            <Clock className="size-2.5" />
-            ID: {workspace.id.slice(0, 8)}...
-          </span>
-          <span className="text-xs font-semibold text-primary flex items-center gap-0.5 hover:underline">
-            {tr("Nhấn để xem chi tiết", "Click to view details")}
-            <ChevronRight className="size-3.5" />
-          </span>
         </div>
       </HoverCardContent>
     </HoverCard>

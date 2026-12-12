@@ -108,7 +108,7 @@ export function useCreateMeetingInformation(options?: { onSuccess?: () => void }
     mutationFn: (data: CreateMeetingInformationDto) =>
       meetingInformationService.create(data),
     onSuccess: (result) => {
-      toast.success("Tạo biên bản cuộc họp thành công!");
+      toast.success("Tạo thông tin cuộc họp thành công!");
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEETING_INFORMATION });
       if (result.workspaceId) {
         queryClient.invalidateQueries({
@@ -120,7 +120,7 @@ export function useCreateMeetingInformation(options?: { onSuccess?: () => void }
     onError: (error: unknown) => {
       const message =
         (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        "Tạo biên bản cuộc họp thất bại, vui lòng thử lại.";
+        "Tạo thông tin cuộc họp thất bại, vui lòng thử lại.";
       toast.error(message);
     },
   });

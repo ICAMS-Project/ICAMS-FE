@@ -436,7 +436,11 @@ export default function WorkspaceDetail() {
             </Button>
           </div>
 
-          <WorkspaceUserTable workspaceUsers={users} workspaceId={workspace.id} />
+          <WorkspaceUserTable
+            workspaceUsers={users}
+            workspaceId={workspace.id}
+            isAdminView={isAdminPath}
+          />
         </div>
       )}
 

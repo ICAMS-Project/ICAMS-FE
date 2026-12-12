@@ -19,8 +19,8 @@ import {
   Plus,
   Search,
   FileCheck2,
-  FileClock,
   ArrowUpRight,
+  AlertTriangle,
 } from "lucide-react";
 import { useGetMeQuery } from "@/features/auth/hooks/useAuthQuery";
 import { useAuthStore } from "@/features/auth/store";
@@ -34,8 +34,16 @@ import { useMeetingInformation } from "@/features/meeting-information/hooks/useM
 import type { MeetingInformation, MeetingInformationUser } from "@/features/meeting-information/types";
 import { useMyMeetingMinutes } from "@/features/meeting-minutes/hooks/useMeetingMinutes";
 import type { MeetingMinute } from "@/features/meeting-minutes/types";
+import { useRequestRevisions } from "@/features/request-revisions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
 import { useTranslation } from "@/shared/i18n";
 import { getRoleDisplayName, isSecretary } from "@/shared/utils/role";
 import { hasSeenRoleTour } from "@/shared/components/common/meetingRoleTourUtils";
@@ -56,14 +64,9 @@ const isApprovedMinuteStatus = (status?: string): boolean => {
 
 const isPendingMinuteStatus = (status?: string): boolean => {
   const normalized = (status || "").trim().toLowerCase();
-  return (
-    !normalized ||
-    normalized === "pending" ||
-    normalized === "pending_approval" ||
-    normalized === "draft" ||
-    normalized === "in_review" ||
-    normalized === "waiting"
-  );
+  if (!normalized) return true;
+  if (isApprovedMinuteStatus(normalized)) return false;
+  return normalized !== "deleted" && normalized !== "inactive" && normalized !== "rejected";
 };
 
 const getMeetingMemberName = (member?: MeetingInformationUser): string => {
@@ -362,27 +365,129 @@ export default function DashboardPage() {
     return filteredMeetings.slice(start, start + MEETINGS_PAGE_SIZE);
   }, [filteredMeetings, safePage]);
 
+  // Gom biên bản theo từng cuộc họp đang hoạt động (đồng bộ với trạng thái ở bảng Workspace)
+  const latestMinutesByMeeting = useMemo(() => {
+    const activeMeetings = userMeetings.filter(
+      (mt) => (mt.status || "").toLowerCase() === "active"
+    );
+    const activeMeetingIds = new Set(activeMeetings.map((mt) => String(mt.id)));
+    const hasMeetingsLoaded = userMeetings.length > 0;
+
+    const grouped = new Map<string, typeof myMinutes[number]>();
+    const upsertMinute = (min: typeof myMinutes[number], fallbackMeetingId?: string) => {
+      const mId = String(min.meetingId || min.meeting?.id || fallbackMeetingId || "");
+      if (hasMeetingsLoaded && mId && !activeMeetingIds.has(mId)) {
+        return;
+      }
+      const key = mId || `single-${min.id}`;
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, min);
+        return;
+      }
+
+      const existingApproved = isApprovedMinuteStatus(existing.status);
+      const currentApproved = isApprovedMinuteStatus(min.status);
+
+      if (currentApproved && !existingApproved) {
+        grouped.set(key, min);
+      } else if (currentApproved === existingApproved) {
+        const verA = Number(existing.version || 0);
+        const verB = Number(min.version || 0);
+        const timeA = new Date(existing.generatedAt || 0).getTime();
+        const timeB = new Date(min.generatedAt || 0).getTime();
+        if (verB > verA || (verB === verA && timeB > timeA)) {
+          grouped.set(key, min);
+        }
+      }
+    };
+
+    if (Array.isArray(myMinutes)) {
+      for (const min of myMinutes) {
+        upsertMinute(min);
+      }
+    }
+
+    // Bổ sung biên bản gắn trực tiếp trên từng cuộc họp trong userMeetings (nếu chưa có trong myMinutes)
+    for (const mt of activeMeetings) {
+      if (mt.latestMeetingMinute) {
+        upsertMinute(
+          {
+            ...mt.latestMeetingMinute,
+            meetingId: mt.latestMeetingMinute.meetingId || mt.id,
+            meeting: mt.latestMeetingMinute.meeting || { id: mt.id, title: mt.title },
+          } as typeof myMinutes[number],
+          mt.id
+        );
+      }
+      for (const min of mt.meetingMinutes || []) {
+        upsertMinute(
+          {
+            ...min,
+            meetingId: min.meetingId || mt.id,
+            meeting: min.meeting || { id: mt.id, title: mt.title },
+          } as typeof myMinutes[number],
+          mt.id
+        );
+      }
+    }
+
+    return Array.from(grouped.values());
+  }, [myMinutes, userMeetings]);
+
   const pendingMinutes = useMemo(
-    () =>
-      Array.isArray(myMinutes)
-        ? myMinutes.filter((m) => isPendingMinuteStatus(m.status))
-        : [],
-    [myMinutes]
+    () => latestMinutesByMeeting.filter((m) => isPendingMinuteStatus(m.status)),
+    [latestMinutesByMeeting]
   );
 
   const approvedMinutes = useMemo(
-    () =>
-      Array.isArray(myMinutes)
-        ? myMinutes.filter((m) => isApprovedMinuteStatus(m.status))
-        : [],
-    [myMinutes]
+    () => latestMinutesByMeeting.filter((m) => isApprovedMinuteStatus(m.status)),
+    [latestMinutesByMeeting]
   );
 
-  const totalMinutesCount = Array.isArray(myMinutes) ? myMinutes.length : 0;
-  const approvedPercent =
-    totalMinutesCount > 0 ? Math.round((approvedMinutes.length / totalMinutesCount) * 100) : 0;
+  const [approvalBlockedReason, setApprovalBlockedReason] = useState<
+    "no_request" | "host_pending" | null
+  >(null);
 
   const topPendingMinute = pendingMinutes[0];
+  const topPendingMeetingId = topPendingMinute
+    ? String(topPendingMinute.meetingId || topPendingMinute.meeting?.id || "").trim()
+    : "";
+
+  const { data: topPendingRevisions = [] } = useRequestRevisions(
+    topPendingMeetingId ? { meetingInformationId: topPendingMeetingId } : undefined
+  );
+
+  const handleReviewPendingClick = () => {
+    if (!topPendingMinute) return;
+    if (!topPendingMeetingId) {
+      setApprovalBlockedReason("no_request");
+      return;
+    }
+
+    const meetingRevs = topPendingRevisions
+      .filter((r) => String(r.meetingInformationId || "") === topPendingMeetingId)
+      .sort((a, b) => {
+        const tA = new Date(a.createdAt || 0).getTime();
+        const tB = new Date(b.createdAt || 0).getTime();
+        return tB - tA;
+      });
+
+    const latestRev = meetingRevs[0];
+    const latestStatus = String(latestRev?.status || "").trim().toLowerCase();
+
+    if (!latestRev || latestStatus === "no" || latestStatus === "rejected") {
+      setApprovalBlockedReason("no_request");
+      return;
+    }
+
+    if (latestStatus === "new" || latestStatus === "pending") {
+      setApprovalBlockedReason("host_pending");
+      return;
+    }
+
+    navigate(getMinuteMeetingLink(topPendingMinute));
+  };
 
   const roleName = getRoleDisplayName(currentUser?.role || "customer", isEnglish);
 
@@ -545,29 +650,12 @@ export default function DashboardPage() {
                 <span>{tr("Vào Workspace", "Go to Workspaces")}</span>
               </Link>
             </Button>
-
-            {pendingMinutes.length > 0 && topPendingMinute && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-9 text-xs rounded-xl gap-1.5 border-rose-500/30 hover:bg-rose-500/10"
-              >
-                <Link to={getMinuteMeetingLink(topPendingMinute)}>
-                  <FileCheck2 className="size-3.5 text-rose-500" />
-                  <span>{tr("Xem biên bản cần duyệt", "Review Pending")}</span>
-                  <span className="ml-0.5 inline-flex items-center justify-center size-4 rounded-full bg-rose-500 text-white text-[10px] font-bold">
-                    {pendingMinutes.length}
-                  </span>
-                </Link>
-              </Button>
-            )}
           </div>
         </div>
       </div>
 
-      {/* ================= 3 KPI SUMMARY CARDS ================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* ================= 2 KPI SUMMARY CARDS ================= */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* KPI 1: Tổng số cuộc họp */}
         <Link
           to="/workspaces"
@@ -598,65 +686,6 @@ export default function DashboardPage() {
               {activeMeetingsCount} {tr("đang hoạt động", "active")} • {myWorkspaces.length}{" "}
               {tr("không gian làm việc", "workspaces")}
             </p>
-          </div>
-
-          <div className="grid grid-cols-4 gap-1.5 pt-1">
-            <div className="h-1.5 rounded-full bg-primary" />
-            <div className="h-1.5 rounded-full bg-primary/70" />
-            <div className="h-1.5 rounded-full bg-primary/40" />
-            <div className="h-1.5 rounded-full bg-muted" />
-          </div>
-        </Link>
-
-        {/* KPI 2: Biên bản chờ duyệt */}
-        <Link
-          to={topPendingMinute ? getMinuteMeetingLink(topPendingMinute) : "/revisions"}
-          className="group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs hover:border-rose-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-4"
-        >
-          <div className="flex items-center justify-between">
-            <div className="size-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <FileClock className="size-5" />
-            </div>
-            <span
-              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                pendingMinutes.length > 0
-                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-              }`}
-            >
-              {pendingMinutes.length > 0
-                ? tr("Ưu tiên cao", "High Priority")
-                : tr("Đã xử lý hết", "All Clear")}
-            </span>
-          </div>
-
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {tr("BIÊN BẢN CHỜ DUYỆT", "PENDING MINUTES")}
-            </p>
-            <div className="flex items-baseline gap-1.5 mt-1">
-              <span className="text-3xl font-extrabold text-rose-600 dark:text-rose-400">
-                {isLoadingMinutes ? "..." : String(pendingMinutes.length).padStart(2, "0")}
-              </span>
-              <span className="text-xs text-muted-foreground font-medium">
-                {tr("hồ sơ biên bản", "minutes")}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {tr("Cần kiểm tra nội dung và phê duyệt", "Requires review and approval")}
-            </p>
-          </div>
-
-          <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden pt-0">
-            <div
-              className="h-full rounded-full bg-rose-500 transition-all duration-500"
-              style={{
-                width:
-                  totalMinutesCount > 0
-                    ? `${Math.min(100, Math.round((pendingMinutes.length / totalMinutesCount) * 100))}%`
-                    : "0%",
-              }}
-            />
           </div>
         </Link>
 
@@ -689,18 +718,6 @@ export default function DashboardPage() {
             <p className="text-xs text-muted-foreground mt-1">
               {tr("Đã lưu trữ & sẵn sàng tra cứu", "Archived & ready for lookup")}
             </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                style={{ width: `${approvedPercent}%` }}
-              />
-            </div>
-            <span className="text-[11px] font-semibold text-muted-foreground">
-              {approvedPercent}%
-            </span>
           </div>
         </Link>
       </div>
@@ -1163,20 +1180,15 @@ export default function DashboardPage() {
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 pt-1">
-                  <Button asChild size="sm" className="flex-1 h-9 text-xs rounded-xl gap-1.5">
-                    <Link to={getMinuteMeetingLink(topPendingMinute)}>
-                      <FileCheck2 className="size-3.5" />
-                      <span>{tr("Xem & Phê duyệt", "Review & Approve")}</span>
-                    </Link>
-                  </Button>
+                <div className="pt-1">
                   <Button
-                    asChild
-                    variant="outline"
+                    type="button"
                     size="sm"
-                    className="h-9 text-xs rounded-xl px-3"
+                    onClick={handleReviewPendingClick}
+                    className="w-full h-9 text-xs rounded-xl gap-1.5 cursor-pointer"
                   >
-                    <Link to="/revisions">{tr("Yêu cầu sửa", "Revisions")}</Link>
+                    <FileCheck2 className="size-3.5" />
+                    <span>{tr("Xem & Phê duyệt", "Review & Approve")}</span>
                   </Button>
                 </div>
               </div>
@@ -1251,7 +1263,7 @@ export default function DashboardPage() {
                 </h2>
               </div>
               <Link
-                to="/profile"
+                to="/tickets"
                 className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
               >
                 {tr("Chi tiết", "Details")} <ChevronRight className="size-3.5" />
@@ -1302,6 +1314,49 @@ export default function DashboardPage() {
         onOpenChange={setIsEditModalOpen}
         currentUser={currentUser}
       />
+
+      {/* Popup thông báo chưa thể phê duyệt biên bản */}
+      <Dialog
+        open={Boolean(approvalBlockedReason)}
+        onOpenChange={(open) => {
+          if (!open) setApprovalBlockedReason(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md border-amber-500/40">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2.5 text-base font-bold text-amber-600 dark:text-amber-400">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                <AlertTriangle className="size-5" />
+              </div>
+              <span>
+                {tr("Chưa thể phê duyệt biên bản", "Cannot Approve Minutes Yet")}
+              </span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground pt-1 leading-relaxed">
+              {approvalBlockedReason === "no_request"
+                ? tr(
+                    "Thư ký của cuộc họp chưa gửi yêu cầu xét duyệt biên bản. Vui lòng chờ Thư ký hoàn tất và gửi yêu cầu trước khi phê duyệt.",
+                    "The meeting's Secretary has not sent an approval request yet. Please wait for the Secretary to submit a request before approving."
+                  )
+                : tr(
+                    "Chủ trì (Host) chưa xử lý yêu cầu xét duyệt biên bản từ Thư ký. Vui lòng chờ Chủ trì xác nhận trước khi phê duyệt.",
+                    "The meeting Host has not processed the Secretary's approval request yet. Please wait for the Host to review it before approving."
+                  )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border/60">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setApprovalBlockedReason(null)}
+              className="h-9 text-xs rounded-xl font-semibold cursor-pointer"
+            >
+              {tr("Đã hiểu", "Got it")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
