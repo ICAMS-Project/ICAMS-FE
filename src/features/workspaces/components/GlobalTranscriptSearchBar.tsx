@@ -241,7 +241,7 @@ export function GlobalTranscriptSearchBar({
             isDateOrderInvalid ? "text-destructive" : "text-primary/80"
           }`}
         />
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <input
             ref={startDateRef}
             type="date"
@@ -249,9 +249,9 @@ export function GlobalTranscriptSearchBar({
             onChange={(e) => setStartDate(e.target.value)}
             title={tr("Từ ngày (Start date) *", "Start date *")}
             aria-label={tr("Từ ngày", "Start date")}
-            className={`h-7 w-[115px] rounded-md bg-transparent px-1 text-[11px] font-medium outline-none transition-colors hover:bg-muted/70 focus:bg-muted/70 cursor-pointer ${
+            className={`h-7 w-[118px] rounded-lg border border-border/60 bg-background/70 dark:bg-muted/60 px-2 text-[11px] font-medium outline-none transition-colors hover:border-primary/50 focus:border-primary cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-75 hover:[&::-webkit-calendar-picker-indicator]:opacity-100 ${
               isDateOrderInvalid
-                ? "text-destructive font-semibold"
+                ? "text-destructive font-semibold border-destructive/60"
                 : "text-foreground"
             }`}
           />
@@ -259,7 +259,7 @@ export function GlobalTranscriptSearchBar({
             className={`size-3 shrink-0 ${
               isDateOrderInvalid
                 ? "text-destructive"
-                : "text-muted-foreground/60"
+                : "text-muted-foreground"
             }`}
           />
           <input
@@ -269,9 +269,9 @@ export function GlobalTranscriptSearchBar({
             onChange={(e) => setEndDate(e.target.value)}
             title={tr("Đến ngày (End date) *", "End date *")}
             aria-label={tr("Đến ngày", "End date")}
-            className={`h-7 w-[115px] rounded-md bg-transparent px-1 text-[11px] font-medium outline-none transition-colors hover:bg-muted/70 focus:bg-muted/70 cursor-pointer ${
+            className={`h-7 w-[118px] rounded-lg border border-border/60 bg-background/70 dark:bg-muted/60 px-2 text-[11px] font-medium outline-none transition-colors hover:border-primary/50 focus:border-primary cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-75 hover:[&::-webkit-calendar-picker-indicator]:opacity-100 ${
               isDateOrderInvalid
-                ? "text-destructive font-semibold"
+                ? "text-destructive font-semibold border-destructive/60"
                 : "text-foreground"
             }`}
           />

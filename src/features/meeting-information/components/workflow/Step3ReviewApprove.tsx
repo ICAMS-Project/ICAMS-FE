@@ -931,10 +931,48 @@ export const Step3ReviewApprove: React.FC<Step3ReviewApproveProps> = ({
   const [isCustomSpeakerMode, setIsCustomSpeakerMode] = useState<boolean>(false);
   const [localTranscriptOverrides, setLocalTranscriptOverrides] = useState<Record<string, string>>({});
   const [localSpeakerOverrides, setLocalSpeakerOverrides] = useState<Record<string, string>>({});
-  const [highlightedTranscriptIds, setHighlightedTranscriptIds] = useState<string[]>([]);
-  const [highlightSourceLabel, setHighlightSourceLabel] = useState<string>("");
+  const urlTranscriptIdParam = searchParams.get("transcriptId") || "";
+  const initialTranscriptIds = urlTranscriptIdParam
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const [highlightedTranscriptIds, setHighlightedTranscriptIds] = useState<string[]>(
+    initialTranscriptIds
+  );
+  const [highlightSourceLabel, setHighlightSourceLabel] = useState<string>(
+    initialTranscriptIds.length > 0
+      ? tr("Kết quả tìm kiếm transcript", "Transcript search result")
+      : ""
+  );
+  const [prevUrlTranscriptIdParam, setPrevUrlTranscriptIdParam] = useState(
+    urlTranscriptIdParam
+  );
   const utteranceRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
-  const pendingScrollHighlightRef = React.useRef<boolean>(false);
+  const pendingScrollHighlightRef = React.useRef<boolean>(
+    initialTranscriptIds.length > 0
+  );
+
+  if (urlTranscriptIdParam !== prevUrlTranscriptIdParam) {
+    setPrevUrlTranscriptIdParam(urlTranscriptIdParam);
+    const ids = urlTranscriptIdParam
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ids.length > 0) {
+      setHighlightedTranscriptIds(ids);
+      setHighlightSourceLabel(
+        tr("Kết quả tìm kiếm transcript", "Transcript search result")
+      );
+      setTranscriptSearch("");
+      setActiveTab("audio_transcript");
+    }
+  }
+
+  React.useEffect(() => {
+    if (urlTranscriptIdParam) {
+      pendingScrollHighlightRef.current = true;
+    }
+  }, [urlTranscriptIdParam]);
 
   const speakerOptions = React.useMemo(() => {
     const names = new Set<string>();

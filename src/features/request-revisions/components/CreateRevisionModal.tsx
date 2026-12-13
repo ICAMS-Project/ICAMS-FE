@@ -362,7 +362,7 @@ export function CreateRevisionModal({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <ShieldCheck className="size-3.5 text-amber-500" />
-              <span>{tr("Quản lý / Người duyệt nhận yêu cầu (Manager) *", "Manager / Reviewer *")}</span>
+              <span>{tr("Người nhận yêu cầu *", "Recipient *")}</span>
             </label>
             {availableManagers.length > 0 ? (
               <select

@@ -105,6 +105,7 @@ export default function TranscriptSearchPage() {
   const [searchParams] = useSearchParams();
   const isAdminPath = location.pathname.startsWith("/admin");
   const basePath = isAdminPath ? "/admin/workspaces" : "/workspaces";
+  const searchReturnUrl = `${location.pathname}${location.search}`;
 
   const { user, role, userId: storeUserId } = useAuthStore();
   const currentUserId = String(user?.id || storeUserId || "").trim();
@@ -416,12 +417,14 @@ export default function TranscriptSearchPage() {
       item["meeting-information-name"] ||
       tr("Cuộc họp", "Meeting");
     const duration = Math.max(0, (item.endTime || 0) - (item.startTime || 0));
-    const keywordQuery = queryKeyword ? `&q=${encodeURIComponent(queryKeyword)}` : "";
+    const transcriptTargetQuery = item.id
+      ? `&transcriptId=${encodeURIComponent(item.id)}`
+      : "";
     const meetingLink =
       wsId && meetingId
-        ? `${basePath}/${wsId}/meetings/${meetingId}?tab=transcripts${keywordQuery}`
+        ? `${basePath}/${wsId}/meetings/${meetingId}?tab=transcripts${transcriptTargetQuery}`
         : meetingId
-        ? `/meetings/${meetingId}?tab=transcripts${keywordQuery}`
+        ? `/meetings/${meetingId}?tab=transcripts${transcriptTargetQuery}`
         : basePath;
 
     return (
@@ -451,6 +454,7 @@ export default function TranscriptSearchPage() {
 
             <Link
               to={meetingLink}
+              state={{ fromSearch: searchReturnUrl }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-muted/70 px-2.5 py-1 text-xs font-bold text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
             >
               <FileAudio className="size-3.5 text-primary" />
@@ -508,7 +512,7 @@ export default function TranscriptSearchPage() {
             </span>
           </div>
 
-          <Link to={meetingLink} className="shrink-0">
+          <Link to={meetingLink} state={{ fromSearch: searchReturnUrl }} className="shrink-0">
             <Button
               variant="outline"
               size="sm"
@@ -826,10 +830,17 @@ export default function TranscriptSearchPage() {
         /* Chế độ Nhóm theo từng cuộc họp */
         <div className="space-y-6">
           {groupedByMeetingList.map((group) => {
-            const keywordQuery = queryKeyword ? `&q=${encodeURIComponent(queryKeyword)}` : "";
+            const groupTranscriptIds = group.items
+              .map((i) => i.id)
+              .filter(Boolean)
+              .map((id) => encodeURIComponent(id))
+              .join(",");
+            const transcriptTargetQuery = groupTranscriptIds
+              ? `&transcriptId=${groupTranscriptIds}`
+              : "";
             const groupMeetingLink =
               group.workspaceId && group.meetingId
-                ? `${basePath}/${group.workspaceId}/meetings/${group.meetingId}?tab=transcripts${keywordQuery}`
+                ? `${basePath}/${group.workspaceId}/meetings/${group.meetingId}?tab=transcripts${transcriptTargetQuery}`
                 : `${basePath}`;
 
             return (
@@ -846,6 +857,7 @@ export default function TranscriptSearchPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <Link
                           to={groupMeetingLink}
+                          state={{ fromSearch: searchReturnUrl }}
                           className="text-base font-bold text-foreground hover:text-primary transition-colors"
                         >
                           {group.meetingName}
@@ -865,7 +877,7 @@ export default function TranscriptSearchPage() {
                     </div>
                   </div>
 
-                  <Link to={groupMeetingLink}>
+                  <Link to={groupMeetingLink} state={{ fromSearch: searchReturnUrl }}>
                     <Button size="sm" className="rounded-xl text-xs h-9">
                       {tr("Đi tới cuộc họp", "Go to Meeting")}
                       <ArrowUpRight className="ml-1.5 size-3.5" />

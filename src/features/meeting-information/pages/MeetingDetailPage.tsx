@@ -875,16 +875,34 @@ function MeetingDetailContent() {
       {/* Top Header & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/70">
         <div className="space-y-1">
-          <Link
-            to={backUrl}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group mb-0.5"
-          >
-            <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
-            <span>
-              {tr("Quay lại Không gian làm việc", "Back to Workspace")}
-              {formData.workspaceName ? ` (${formData.workspaceName})` : ""}
-            </span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 mb-0.5">
+            {((location.state as { fromSearch?: string } | null)?.fromSearch ||
+              searchParams.get("transcriptId")) && (
+              <Link
+                to={
+                  (location.state as { fromSearch?: string } | null)
+                    ?.fromSearch ||
+                  `${isAdminPath ? "/admin/workspaces" : "/workspaces"}/transcripts/search`
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors group"
+              >
+                <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
+                <span>
+                  {tr("Quay lại trang tìm kiếm", "Back to Search Results")}
+                </span>
+              </Link>
+            )}
+            <Link
+              to={backUrl}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group"
+            >
+              <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
+              <span>
+                {tr("Quay lại Không gian làm việc", "Back to Workspace")}
+                {formData.workspaceName ? ` (${formData.workspaceName})` : ""}
+              </span>
+            </Link>
+          </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {formData.title || tr("Chi Tiết Cuộc Họp", "Meeting Details")}
           </h1>
@@ -937,7 +955,11 @@ function MeetingDetailContent() {
             </span>
           ) : null}
 
-          {!isMeetingApproved && !isParticipantReadOnly && !isAdminViewOnly && (
+          {!isMeetingApproved &&
+            !isParticipantReadOnly &&
+            !isAdminViewOnly &&
+            !isUserSecretary &&
+            !isUserManager && (
             <Button
               variant="outline"
               size="sm"
@@ -982,7 +1004,11 @@ function MeetingDetailContent() {
           userMeetingRole={currentUserMeetingRole}
           secretaryName={secretaryName}
           onOpenManageUsers={
-            !isMeetingApproved && !isAdminViewOnly && !isParticipantReadOnly
+            !isMeetingApproved &&
+            !isAdminViewOnly &&
+            !isParticipantReadOnly &&
+            !isUserSecretary &&
+            !isUserManager
               ? () => setIsManageUsersOpen(true)
               : undefined
           }
