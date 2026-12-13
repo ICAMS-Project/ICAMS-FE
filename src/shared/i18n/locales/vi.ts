@@ -111,7 +111,7 @@ export const vi: Translations = {
     defaultCurrentUser: "-- Mặc định (Tài khoản đang đăng nhập) --",
     yourAccount: "Tài khoản của bạn",
     uploadAndProcess: "Đang tải lên và xử lý mẫu giọng...",
-    uploadSuccess: "Tải lên bản ghi mẫu giọng nói thành công!",
+    uploadSuccess: "Tải lên mẫu giọng nói thành công!",
     uploadError: "Tải lên thất bại, vui lòng thử lại.",
     deleteSuccess: "Xóa bản ghi mẫu giọng nói thành công!",
     deleteError: "Xóa bản ghi mẫu thất bại, vui lòng thử lại.",

@@ -124,7 +124,7 @@ export function useUploadVoiceSample(options?: { onSuccess?: (data: VoiceSample)
       return newProfile;
     },
     onSuccess: (profile) => {
-      toast.success("Tải lên bản ghi mẫu giọng nói thành công và đã đặt làm mặc định!");
+      toast.success("Tải lên mẫu giọng nói thành công!");
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLES_MY });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VOICE_SAMPLE_MY_DEFAULT });
